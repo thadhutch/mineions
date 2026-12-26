@@ -4,7 +4,7 @@ A private survival world for Mac and Xbox, with autonomous builders planned.
 
 ## Start on a Mac
 
-Install Docker Desktop and run these commands from the repository root.
+Install Docker with Compose and run these commands from the repository root.
 
 ```sh
 sh fetch.sh
@@ -61,3 +61,10 @@ Run `docker compose down` to stop. The world persists in `data/`.
   the bot version. Give the first builder a separate account and no operator rights.
 - Start with a small fenced plot. Build a shelter from a blueprint, verify
   each block and stop on player edits. Add persistent jobs after that works.
+
+## Health checks
+
+Run `sh check.sh` to query the Java and Bedrock listeners inside Docker
+and print the current allowlist. This does not test Xbox discovery or account
+linking. The local defaults use a 512 MiB initial heap, a 1536 MiB maximum
+and short view and simulation distances to share Docker memory with other apps.

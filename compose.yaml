@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:25565:25565/tcp"
       - "${BEDROCK_HOST:-127.0.0.1}:19132:19132/udp"
       - "${BEDROCK_HOST:-127.0.0.1}:19132:19132/tcp"
+    tmpfs:
+      - /tmp:exec,size=128m,mode=1777
     volumes:
       - ./data:/data
       - ./runtime/plugins:/plugins:ro
@@ -15,7 +17,11 @@ services:
       CUSTOM_SERVER: /opt/paper.jar
       VERSION: "26.4.1"
       EULA: "${EULA:-FALSE}"
-      MEMORY: 4G
+      INIT_MEMORY: 512M
+      MAX_MEMORY: 1536M
+      VIEW_DISTANCE: "6"
+      SIMULATION_DISTANCE: "4"
+      JVM_OPTS: "-XX:ActiveProcessorCount=2"
       MOTD: Mineions | A world with a mind of its own
       ONLINE_MODE: "TRUE"
       ENABLE_WHITELIST: "TRUE"
