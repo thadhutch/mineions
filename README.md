@@ -2,6 +2,12 @@
 
 A private survival world for Mac and Xbox, with autonomous builders planned.
 
+## Live companions
+
+See the [companion guide](bridge/README.md) for installation and controls.
+Press T in Java Edition, type `Alder, follow me` and press Return.
+The live code uses server-side players. Mineflayer is only an offline prototype.
+
 ## Start on a Mac
 
 Install Docker with Compose and run these commands from the repository root.
@@ -57,8 +63,7 @@ Run `docker compose down` to stop. The world persists in `data/`.
 ## Next milestones
 
 - Verify Mac → Xbox → Mac with a shared inventory and a server restart.
-- Test a Mineflayer client against the chosen Java protocol before choosing
-  the bot version. Give the first builder a separate account and no operator rights.
+- Extend the live companions to handle elevation changes and routes around obstacles.
 - Start with a small fenced plot. Build a shelter from a blueprint, verify
   each block and stop on player edits. Add persistent jobs after that works.
 
@@ -83,7 +88,7 @@ eat, flee or return. The scenarios are independent examples, not a world
 simulation. The body adapter has only been tested against a fake bot. It cannot
 yet build a shelter, find food, defend itself or guarantee a route to safety.
 
-### Before a live run
+### Optional Mineflayer client experiment
 
 1. Verify a compatible client in an isolated test world. Mineflayer 4.39.1
    lists 26.1 as its latest tested version and lacks 26.4.1 data. Keep the

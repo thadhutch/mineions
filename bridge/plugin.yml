@@ -1,0 +1,9 @@
+name: Mineions
+main: world.mineions.Mineions
+version: '0.1.0'
+api-version: '1.21'
+depend: [fakeplayer]
+commands:
+  mineions:
+    description: Manage personal Survival companions
+    usage: /mineions <status|summon|stop|alder|willow> [message]
