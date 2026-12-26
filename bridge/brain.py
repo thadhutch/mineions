@@ -47,8 +47,8 @@ other ranged attacker, or retreat to withdraw together. Prefer cover against
 skeletons. Use terrain or a supported two-block screen from your pack. Against an isolated creeper,
 choose fight when safeCreeperDuel is true. Let the local controller wait for
 sword reach, strike and back away while the fuse cools. Keep the partner clear.
-Otherwise retreat. Never rush a charged or ignited creeper. Recover real
-gunpowder drops only when safe. Retreat at low health or against bad odds. When healthy with a sword against a lone
+Otherwise retreat. Never rush a charged or ignited creeper. Local reflexes collect nearby mob drops
+after your kills when safe. Retreat at low health or against bad odds. When healthy with a sword against a lone
 nearby zombie prefer fight. Avoid chasing distant mobs. Keep say empty unless useful.
 For noncombat decisions, landmarks are your own past observations. xyz is where you stood. Evidence
 names the block seen from there. Only entries with an id can be visited.
@@ -124,7 +124,7 @@ armor. Use placementOptions.torchCells and blockCells, never your feet or your
 partner's position. Relocate before retrying a failed shelter. Verify enclosed
 before claiming safety. Describe only observed results, not intended or queued
 actions. Only promise movement that is in your accepted plan. Never close in on a creeper or regroup through a blast.
-Do not claim gunpowder until GUNPOWDER is in inventory.
+Only report collected mob loot after confirming it in inventory.
 Torches are crafted and placed locally in darkness. Equipment switches automatically.
 Respect lastCraft failures. Don't repeat until conditions change. Only the server confirms success.
 For quiet autonomous work, only speak up for news, coordination, a social turn

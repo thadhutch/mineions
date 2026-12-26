@@ -8,13 +8,14 @@ import org.bukkit.event.entity.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.Vector;
 
-/** Track hostile shots and actual creeper drops. No generated items or simulated damage. */
+/** Track hostile shots and actual mob drops. No generated items or simulated damage. */
 final class CombatReflexes implements Listener {
     private final Mineions plugin;
     private final Set<AbstractArrow> shots=new HashSet<>();
     private final Map<UUID,Integer> blocking=new HashMap<>();
     private final Map<UUID,Recovery> loot=new HashMap<>();
-    private record Recovery(Location at,int expires,Work route){}
+    private record Drop(Item item,Location at,int expires){}
+    private record Recovery(List<Drop> drops,Work route){}
     CombatReflexes(Mineions plugin){this.plugin=plugin;}
 
     @EventHandler(ignoreCancelled=true,priority=EventPriority.MONITOR)
@@ -65,39 +66,72 @@ final class CombatReflexes implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR)
     public void killed(EntityDeathEvent event){
-        if(!(event.getEntity() instanceof Creeper c) || event.isCancelled())return;
-        if(c.getKiller()==null)return;
-        Player killer=c.getKiller();
+        if(event.isCancelled() || !(event.getEntity() instanceof Mob mob))return;
+        Player killer=mob.getKiller();
+        if(killer==null)return;
         for(String n:List.of("Alder","Willow"))if(killer.equals(plugin.bot(n))){
-            int count=event.getDrops().stream().filter(s->s.getType()==Material.GUNPOWDER).mapToInt(s->s.getAmount()).sum();
-            plugin.getLogger().info(n+" defeated creeper at "+plugin.coords(c.getLocation())+" dropped "+count+" gunpowder");
-            if(count==0)return;
-            clear(killer);
-            loot.put(killer.getUniqueId(),new Recovery(c.getLocation(),Bukkit.getCurrentTick()+220,new Work(plugin,n)));
+            Location at=mob.getLocation();
+            if(mob instanceof Creeper){
+                int count=event.getDrops().stream().filter(s->s.getType()==Material.GUNPOWDER).mapToInt(s->s.getAmount()).sum();
+                plugin.getLogger().info(n+" defeated creeper at "+plugin.coords(at)+" dropped "+count+" gunpowder");
+            }
+            var expected=event.getDrops().stream().filter(s->!s.isEmpty()).map(s->s.clone()).toList();
+            if(expected.isEmpty())return;
+            // Paper spawns the drops after the death event. Track the new entities
+            // once, so later items thrown at the same spot cannot become targets.
+            Bukkit.getScheduler().runTask(plugin,()->{
+                if(!killer.isValid() || killer.isDead() || !killer.equals(plugin.bot(n)) ||
+                   killer.getWorld()!=at.getWorld() || killer.getLocation().distanceSquared(at)>=100)return;
+                var remaining=new ArrayList<>(expected);
+                for(Item item:at.getNearbyEntitiesByType(Item.class,1.5)){
+                    if(item.getTicksLived()>2 || item.getThrower()!=null || !eligible(killer,item))continue;
+                    var match=remaining.stream().filter(s->s.isSimilar(item.getItemStack())).findFirst();
+                    if(match.isEmpty())continue;
+                    remaining.remove(match.get());
+                    var r=loot.computeIfAbsent(killer.getUniqueId(),id->new Recovery(new ArrayList<>(),new Work(plugin,n)));
+                    r.drops.add(new Drop(item,at,Bukkit.getCurrentTick()+220));
+                }
+            });
         }
+    }
+    private static boolean eligible(Player p,Item item){
+        if(!item.isValid() || PackManager.ignore(p,item) ||
+            item.getOwner()!=null && !item.getOwner().equals(p.getUniqueId()))return false;
+        var stack=item.getItemStack();
+        var bag=p.getInventory();
+        for(var held:bag.getStorageContents()){
+            if(held!=null && held.isSimilar(stack) && held.getAmount()<held.getMaxStackSize())return true;
+        }
+        // Leave space for tools and supplies. Avoid filling the pack with
+        // duplicate damaged bows or extra stacks of low-value drops.
+        return switch(stack.getType()){
+            case ROTTEN_FLESH,SPIDER_EYE,BOW,CROSSBOW -> PackManager.free(bag)>2 && !bag.contains(stack.getType());
+            default -> bag.firstEmpty()>=0;
+        };
     }
     void clear(Player p){
         var r=loot.remove(p.getUniqueId());
         if(r!=null)r.route.release();
     }
     boolean looting(Player p){return loot.containsKey(p.getUniqueId());}
+    private static boolean nearby(Player p,Drop d){
+        return Bukkit.getCurrentTick()<d.expires && p.getWorld()==d.at.getWorld() &&
+            d.item.getWorld()==d.at.getWorld() && d.item.getLocation().distanceSquared(d.at)<=16 &&
+            p.getLocation().distanceSquared(d.at)<100 && eligible(p,d.item);
+    }
     boolean recoveringDrop(Player p,Item item){
         var r=loot.get(p.getUniqueId());
-        return r!=null && Bukkit.getCurrentTick()<r.expires && r.at.getWorld()==item.getWorld() &&
-            r.at.distanceSquared(item.getLocation())<=16;
+        return r!=null && r.drops.stream().anyMatch(d->d.item.equals(item) && nearby(p,d));
     }
     boolean collect(Player p){
         var r=loot.get(p.getUniqueId());
         if(r==null)return false;
-        if(Bukkit.getCurrentTick()<r.expires && p.getWorld()==r.at.getWorld() &&
-           p.getLocation().distanceSquared(r.at)<100 && p.getHealth()>=14 && p.getFoodLevel()>12 &&
-           p.getFireTicks()<=0 && !p.isInWater() && (p.getInventory().firstEmpty()>=0 ||
-           p.getInventory().contains(Material.GUNPOWDER))){
-            for(var entity:p.getNearbyEntities(9,4,9)){
-                if(!(entity instanceof Item i) || i.getItemStack().getType()!=Material.GUNPOWDER ||
-                   i.getLocation().distanceSquared(r.at)>16 || i.getOwner()!=null && !i.getOwner().equals(p.getUniqueId()) ||
-                   !Work.safe(i.getLocation().getBlock()))continue;
-                if(r.route.approach(p,i.getLocation().getBlock(),.7))return true;
+        if(p.getHealth()>=14 && p.getFoodLevel()>12 && p.getFireTicks()<=0 && !p.isInWater()){
+            r.drops.removeIf(d->!nearby(p,d));
+            r.drops.sort(Comparator.comparingDouble(d->p.getLocation().distanceSquared(d.item.getLocation())));
+            for(var d:r.drops){
+                var block=d.item.getLocation().getBlock();
+                if(Work.safe(block) && r.route.approach(p,block,.7))return true;
             }
         }
         clear(p);

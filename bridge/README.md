@@ -74,8 +74,16 @@ A healthy, fed companion with a serviceable stone sword or better may face
 a lone creeper on clear ground. They wait for sword reach, hit once, then
 back away. Charged, ignited or short-fuse creepers, an obstructed escape lane,
 nearby players and other enemies trigger retreat. Opus can request a retreat
-but cannot bypass these checks. After a kill, a companion can spend up to 11
-seconds retrieving nearby gunpowder if there is a safe route. Drops are random.
+but cannot bypass these checks. Drops are random.
+
+After killing a mob, a companion can spend up to 11 seconds retrieving its
+nearby drops, including bones, arrows, gunpowder, meat and rare loot. This
+works while guarding too. Combat, eating and recovery take priority, and
+stay orders prevent pursuit. They only approach safe ground with space in
+their pack. They skip duplicate bows and crossbows, limit rotten flesh and
+spider eyes to one stack each, and avoid starting those stacks or picking up
+bows when only two slots remain. Ordinary walk-by pickup rules still apply
+separately.
 
 Companions track incoming enemy arrows each tick and turn shields toward
 projected hits. They still need a usable shield and enough time to raise it.

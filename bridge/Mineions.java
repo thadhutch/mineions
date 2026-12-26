@@ -247,7 +247,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         if(reflexes.guarding(p))activity(q,"defense","Blocking incoming arrow");
         else if(!cover.isEmpty())activity(q,"defense",cover);
         else if(threat!=null)activity(q,"defense","Defending against "+threat.getType());
-        else if(reflexes.looting(p))activity(q,"loot","Collecting gunpowder");
+        else if(reflexes.looting(p))activity(q,"loot","Collecting mob drops");
         else if(p.hasActiveItem() && FOOD.contains(p.getActiveItem().getType().name()))
             activity(q,"eating","Eating "+p.getActiveItem().getType().name().toLowerCase(Locale.ROOT).replace('_',' '));
         else if(mine && plan.night.paused() && !plan.night.working())
@@ -365,7 +365,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             String type=item.getItemStack().getType().name();
             boolean work=current(n).equals("mine") || Crew.ERRANDS.contains(current(n));
             if((item.getOwner()!=null && !p.getUniqueId().equals(item.getOwner())) || (!FOOD.contains(type) &&
-                !(type.equals("GUNPOWDER") && reflexes.recoveringDrop(p,item)) &&
+                !reflexes.recoveringDrop(p,item) &&
                 !(work && (Meals.RAW.contains(item.getItemStack().getType()) || type.endsWith("_LOG") || type.endsWith("_PLANKS") || type.endsWith("_PICKAXE") ||
                     type.endsWith("_SHOVEL") || type.endsWith("_HOE") || type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("SHIELD") ||
                     Set.of("DIAMOND","LAPIS_LAZULI","STRING","BOOK","OBSIDIAN","GOLD_INGOT","NETHERITE_SCRAP","NETHERITE_INGOT","NETHERITE_UPGRADE_SMITHING_TEMPLATE","BOW","ARROW","BUCKET","WATER_BUCKET","DIAMOND_HELMET","DIAMOND_CHESTPLATE","DIAMOND_LEGGINGS","DIAMOND_BOOTS","COBBLESTONE","COAL","RAW_IRON","IRON_INGOT","COBBLED_DEEPSLATE","WHEAT","WHEAT_SEEDS","CHEST",
