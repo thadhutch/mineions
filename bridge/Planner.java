@@ -70,6 +70,13 @@ final class Planner {
         physical.reset();
     }
     void provisioned(){if(wantsFood())done("Food in pack");}
+    boolean canUnload(){
+        if(night.paused())return false;
+        // Never unload stock promised for a delivery, placement or construction.
+        for(var s:steps)if(!Set.of("mine","stone","iron","diamond","coal","wood","surface","food","visit","bench")
+                .contains(s.get("action").getAsString()))return false;
+        return true;
+    }
     boolean mining(){return Set.of("mine","iron","coal","diamond").contains(action());}
     boolean wantsFood(){return action().equals("food")&&retry==0;}
     boolean building(Pavilion design){

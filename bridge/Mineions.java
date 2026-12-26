@@ -24,7 +24,7 @@ public final class Mineions extends JavaPlugin implements Listener {
     private final Map<String,String> tasks = new HashMap<>();
     private final Map<String,Long> alerts = new HashMap<>();
     private final Map<String,Pending> waiting = new HashMap<>();
-    private record Pending(String id, long time, UUID player,boolean autonomous,UUID enemy,boolean social,int revision) {}
+    private record Pending(String id, long time, UUID player,boolean autonomous,UUID enemy,boolean social,int revision,ItemStack[] slots) {}
     private final Map<String,String> lastState=new HashMap<>(), notes=new HashMap<>();
     private final Map<String,Long> nextTurn=new HashMap<>();
     private final Map<String,Deque<Long>> turns=new HashMap<>();
@@ -43,6 +43,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             Files.deleteIfExists(queue.resolve(old.id()+".reply"));
         }catch(Exception e){getLogger().warning(e.toString());}
     }
+    private final Map<String,PackManager> packs=new HashMap<>();
     private final Map<String,Meals> meals=new HashMap<>();
     private final Map<String,Defense> defenses=new HashMap<>();
     private final Map<String,Planner> planners=new HashMap<>();
@@ -265,7 +266,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         state.addProperty("job",current(n));
         Player p=bot(n);
         planners.get(n).night.describe(state);
-        if(p!=null)Progression.observe(p,state);
+        if(p!=null){Progression.observe(p,state);packs.get(n).describe(p,state);}
         StationAwareness.observe(this,n,p,state);
         describeActivity(n,p,state);
         state.addProperty("thinking",waiting.containsKey(n));
@@ -284,6 +285,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         base=getConfig().getLocation("home");
         crew=new Crew(this);
         for(String n:NAMES){
+            packs.put(n,new PackManager());
             defenses.put(n,new Defense(this,n));
             planners.put(n,new Planner(this,n));
             meals.put(n,new Meals(this,n));
@@ -353,6 +355,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         if(!(event.getEntity() instanceof Player p)) return;
         for(String n:NAMES) if(p.getName().equals("NPC_"+n)) {
             var item=event.getItem();
+            if(PackManager.ignore(p,item)){event.setCancelled(true);return;}
             String type=item.getItemStack().getType().name();
             boolean work=current(n).equals("mine") || Crew.ERRANDS.contains(current(n));
             if((item.getOwner()!=null && !p.getUniqueId().equals(item.getOwner())) || (!FOOD.contains(type) &&
@@ -549,6 +552,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         if(enemy==null)planners.get(n).prompt(p,q);
         if(base!=null)q.addProperty("home",coords(base));
         if(enemy==null){
+            packs.get(n).describe(p,q);
             Progression.observe(p,q);
             homestead.observe(n,p,q);
             StationAwareness.observe(this,n,p,q);
@@ -608,7 +612,8 @@ public final class Mineions extends JavaPlugin implements Listener {
             Path tmp=queue.resolve(id+".writing");
             Files.writeString(tmp,q.toString());
             Files.move(tmp,queue.resolve(id+".ask"),StandardCopyOption.ATOMIC_MOVE);
-            waiting.put(n,new Pending(id,System.currentTimeMillis(),p.getUniqueId(),sender==null,enemy==null?null:enemy.getUniqueId(),social,planners.get(n).revision()));
+            waiting.put(n,new Pending(id,System.currentTimeMillis(),p.getUniqueId(),sender==null,enemy==null?null:enemy.getUniqueId(),social,planners.get(n).revision(),
+                Arrays.stream(p.getInventory().getStorageContents()).map(i->i==null?null:i.clone()).toArray(ItemStack[]::new)));
             if(sender!=null)sender.sendMessage(n+" is thinking...");
         } catch(Exception e) {getLogger().warning(e.toString());}
     }
@@ -659,6 +664,11 @@ public final class Mineions extends JavaPlugin implements Listener {
                 if(crafting==null || pend.enemy()!=null || !lab && Bukkit.getPlayer(owner)==null)return;
                 if(contacts.containsKey(n) || p.hasActiveItem()){
                     if(!pend.autonomous())say(n,"Busy defending or eating. Try again shortly.");
+                    return;
+                }
+                if(q.has("grid") && !Arrays.equals(pend.slots(),p.getInventory().getStorageContents())){
+                    if(!pend.autonomous())say(n,"My pack changed. I need to check the crafting slots again.");
+                    reconsider(n);
                     return;
                 }
                 String status=crafting.request(p,n,q,pend.autonomous());
@@ -929,6 +939,9 @@ public final class Mineions extends JavaPlugin implements Listener {
         Player leader=Bukkit.getPlayer(owner);
         if(danger!=null || defenses.get(n).recovering(p))return;
         if(!lab && leader==null)return;
+        // Housekeeping runs locally even if the model is busy or unavailable.
+        if(job.equals("mine") || Crew.ERRANDS.contains(job))
+            packs.get(n).tick(this,n,p,job.equals("mine") && planners.get(n).canUnload());
         if(Crew.ERRANDS.contains(job)){
             Work w=workers.computeIfAbsent(n,k->new Work(this,k));
             if(planners.get(n).night.tick(p,w,job)){think(n,p);return;}

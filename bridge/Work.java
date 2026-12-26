@@ -776,7 +776,7 @@ final class Work {
         return hit!=null && dest.equals(hit.getHitBlock());
     }
     private boolean collect(Player p){
-        for(Entity e:p.getNearbyEntities(4,2,4)) if(e instanceof Item item && item.getOwner()==null){
+        for(Entity e:p.getNearbyEntities(4,2,4)) if(e instanceof Item item && item.getOwner()==null && !PackManager.ignore(p,item)){
             Material t=item.getItemStack().getType();
             if((Tag.LOGS.isTagged(t)||t==Material.COBBLESTONE||t==Material.COBBLED_DEEPSLATE||t==Material.COAL||t==Material.CRAFTING_TABLE||t==Material.FURNACE||t==Material.RAW_IRON||t==Material.DIAMOND) &&
                safe(item.getLocation().getBlock()) && item.getLocation().distanceSquared(p.getLocation())>1 &&

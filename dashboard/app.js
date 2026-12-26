@@ -478,6 +478,8 @@ function cards() {
       '</ol>' +
       (b.blocked ? '<p class="blocked">' + esc(b.blocked) + '</p>' : '') +
       (b.lastResult ? '<p>' + esc(b.lastResult) + '</p>' : '') +
+      (online && b.pack ? '<p>Pack · ' + esc(b.pack.freeSlots) + ' free slots' +
+        (b.pack.lastCleanup ? ' · Last cleanup · ' + esc(b.pack.lastCleanup) : '') + '</p>' : '') +
       (online ? '<p>' + esc(b.progress) + '</p>' + stationDetails(b) : '') +
       (b.death ? '<p>Last death · ' + esc(b.death) + '</p>' : '')
     const watch = $('watch' + i)

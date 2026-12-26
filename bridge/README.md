@@ -283,6 +283,33 @@ Run `python3 lab/planner_check.py` in the isolated hillside lab to exercise
 a missing recipe ingredient, queue insertion, duplicate prevention, cutting
 a bench recess and cancellation. This replaces lab terrain and inventory.
 
+## Automatic inventory management
+
+Working companions check their packs every two seconds when safe to do so.
+They merge matching plain stacks and bring their best sword, pickaxe, shovel,
+axe, torches, building blocks and food into available hotbar slots. They keep
+the selected slot, armor and offhand intact. A crafting grid from Opus is
+rejected if the pack changed while the response was pending.
+
+During routine mining, each companion keeps up to two stacks of cobblestone
+and cobbled deepslate combined, plus 32 dirt, before treating extras as
+surplus. They stop collecting more loose building stone once carrying 192.
+When the marked shared pantry is visible and within reach, they deposit excess
+stone, dirt, gravel, andesite, diorite, granite and tuff. Automatic deposits
+use at most 384 common blocks of pantry capacity. They skip occupied, locked,
+blocked and unmarked containers.
+
+With two or fewer slots free after consolidation, they can drop whole surplus
+stacks of those materials until four slots are available. Both companions
+ignore these ground drops. They can despawn. Gear, food, ores, wood, fuel and
+modified stacks are never automatic discard candidates. The bots leave stored
+and carried supplies alone during construction, deliveries, night shifts and
+other plans that may need them. If there is nothing safe to unload, they can
+still run out of room. The dashboard shows free slots and the last cleanup.
+
+Run `python3 lab/pack_check.py` on a fresh isolated hill lab to verify hotbar
+organization, protection of valuables, pickup behavior and pantry storage.
+
 ## Food runs
 
 While working, companions look for food at 17 hunger or below. Opus can also
