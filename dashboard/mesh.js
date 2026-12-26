@@ -8,15 +8,24 @@ const linear = colors.map((c) =>
   [16, 8, 0].map((i) => (((c >> i) & 255) / 255) ** 2.2),
 )
 const top = bottom + stride - 1
+// Rebuild only when zoom crosses a band boundary.
+export function caveRadius(distance) {
+  return distance <= 30 ? 16 : distance <= 60 ? 32 : distance <= 96 ? 48 : 72
+}
 export function buildVolume(
   tile,
-  cap,
+  centerY,
   edits = [],
   cutTrees = false,
   section = null,
+  radius = 16,
 ) {
   const data = tile.bytes.slice(),
-    surface = cap === null
+    surface = centerY === null,
+    cave = !surface && !section,
+    minY = cave ? Math.max(bottom, centerY - radius) : bottom,
+    maxY = cave ? Math.min(top, centerY + radius - 1) : top,
+    levels = cave ? Array.from({ length: N * N }, () => []) : null
   for (const [x, y, z, name] of edits) {
     const a = x - tile.left,
       b = z - tile.top
@@ -50,7 +59,7 @@ export function buildVolume(
       let air = 0
       for (let y = top; y >= bottom; y--) {
         const m = data[base + y - bottom]
-        if (m === 2 && (surface || (y <= cap && y > cap - 18)))
+        if (m === 2 && (surface || (y <= maxY + 1 && y >= minY)))
           torches.push([x, y, z])
         if (!solid(m)) {
           air++
@@ -58,29 +67,30 @@ export function buildVolume(
         }
         if (tops[i] === -1000) tops[i] = y
         if (m !== 5 && m !== 6 && surfaces[i] === -1000) surfaces[i] = y
+        // Keep each walkable deck, excluding the outdoor surface above the cave.
         if (
           m !== 5 &&
           m !== 6 &&
-          floors[i] === -1000 &&
-          (surface || (y < cap && y >= cap - 17 && air >= 2))
+          (surface || (y < surfaces[i] && y <= maxY && y >= minY && air >= 2))
         ) {
-          floors[i] = y
+          if (floors[i] === -1000) floors[i] = y
           heights.push(y)
-          break
+          if (surface) break
+          levels[i].push(y)
         }
-        if (!surface && y < cap - 17) break
+        if (cave && y <= minY) break
         air = 0
       }
     }
-  heights.sort((a, b) => a - b)
+  if (surface) heights.sort((a, b) => a - b)
   const mid = surface
     ? (heights[Math.floor(heights.length / 2)] ?? 80)
-    : cap - 8
+    : centerY
   const low = section
     ? bottom
     : surface
       ? Math.max(bottom, Math.min(mid - 9, (heights[0] ?? mid) - 1))
-      : cap - 21
+      : minY
   const visible = (x, y, z) => {
     if (x < 0 || z < 0 || x >= N || z >= N || y < low || y < bottom || y > top)
       return 0
@@ -91,8 +101,8 @@ export function buildVolume(
       const m = data[index(x, y, z)]
       return solid(m) ? m : 0
     }
+    if (cave) return levels[j].includes(y) ? data[index(x, y, z)] : 0
     if (y <= h) {
-      if (!surface && y < h - 3) return 0
       const m = data[index(x, y, z)]
       if (y < h && (!solid(m) || m === 3 || m === 4)) return 1
       return m
@@ -138,17 +148,22 @@ export function buildVolume(
                 ].map((v) => v ?? low),
               ),
             )
-          : h - 3
+          : levels[j].at(-1)
       const last = surface && !cutTrees ? tops[j] : h
       let heat = 0
-      if (!section)
-        for (const [a, y, b] of torches) {
-          const d = (x - a) ** 2 + (z - b) ** 2 + (y - h - 1) ** 2 * 0.4
-          if (d < 49) heat = Math.max(heat, (1 - Math.sqrt(d) / 7) ** 2)
-        }
       for (let y = first; y <= last; y++) {
         const m = visible(x, y, z)
         if (!m) continue
+        if (cave || (surface && y === first)) {
+          heat = 0
+          for (const [a, lightY, b] of torches) {
+            const d =
+              (x - a) ** 2 +
+              (z - b) ** 2 +
+              (lightY - (cave ? y : h) - 1) ** 2 * 0.4
+            if (d < 49) heat = Math.max(heat, (1 - Math.sqrt(d) / 7) ** 2)
+          }
+        }
         let s =
           (1 + Math.sin(x * 337 + z * 241 + y * 7) * 0.074) *
           (section
@@ -157,7 +172,7 @@ export function buildVolume(
               : 1.5
             : surface
               ? 1
-              : 0.55 + (0.45 * (y - cap + 18)) / 18)
+              : 0.85 + (0.36 * (y - centerY)) / radius)
         const t = m === 4 ? 1 : heat,
           X = x + 1,
           Y = y + 1,
@@ -192,11 +207,19 @@ export function buildVolume(
     mid,
     low,
     floors,
+    levels,
+    minY,
+    maxY,
+    radius,
     tops,
     surfaces,
-    torches: section
-      ? torches
-      : torches.filter(([x, y, z]) => Math.abs(floors[z * N + x] - y) < 6),
+    torches: cave
+      ? torches.filter(([x, y, z]) =>
+          levels[z * N + x].some((h) => Math.abs(h - y) < 6),
+        )
+      : section
+        ? torches
+        : torches.filter(([x, y, z]) => Math.abs(floors[z * N + x] - y) < 6),
     count: heights.length,
   }
 }

@@ -35,13 +35,13 @@ log and SQLite history live in the ignored runtime directory.
 - Pick a companion, yourself or a nearby mob in **Free camera**. **Orbit** circles
   the current target. Selecting a companion card also filters the journal.
   The camera switches between surface and cave views as the target moves.
-- **Caves** displays the highest exposed floor with two blocks of headroom
-  in a 17-block band below the chosen Y. Type a ceiling or use **− / +**.
-  In 3D, choose **Side view** for a one-block vertical cross-section. Drag to
-  pan vertically or sideways, scroll to zoom, and use **↻** to turn 90°.
-  **− / +** now steps through adjacent X or Z planes. Follow a companion to
-  keep the cut on their block. Dragging or stepping releases follow. Toggle
-  **Side view** off to inspect the floors around the center height.
+- **Caves** shows stacked passages in 3D. Zooming out widens the vertical
+  range from 32 to 144 blocks around Y, bounded by world height. Use **Side view**
+  for a low-angle 3D overview. Drag to rotate, Shift-drag to pan vertically,
+  or follow a companion to keep their level in view. Y labels show heights at
+  the center of the camera view. Type Y or use **− / +** for fine adjustment.
+  **Slice** isolates one vertical plane. Drag to pan, use **↻** to turn 90°,
+  and **− / +** to step through X or Z. Toggle **Slice** off to return to 3D.
   The cutaway and tree shapes are approximations. Ores look like stone.
   **Layers** toggles wildlife, hostiles, trees, trails, bases and death markers.
 - Models track real Overworld entities with interpolated motion and simplified

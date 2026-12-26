@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
 import { parts } from './models.js'
-import { buildVolume } from './mesh.js'
+import { buildVolume, caveRadius } from './mesh.js'
 import { size as N, stride } from './blocks.js'
 
 const $ = (id) => document.getElementById(id)
@@ -56,8 +56,9 @@ export function createViewer() {
     frame,
     seq = 0,
     enabled = false,
-    cap = null,
+    centerY = null,
     section = null,
+    side = false,
     savedDistance,
     follow = '',
     orbit = false,
@@ -122,10 +123,14 @@ export function createViewer() {
     const b = frame.bots[n]
     return b && !b.online && b.pos?.world === frame.world ? b.pos : null
   }
-  function ground(x, z) {
+  function ground(x, z, y) {
     const a = Math.floor(x) - tile.left,
       b = Math.floor(z) - tile.top
-    return a < 0 || a >= N || b < 0 || b >= N ? -1000 : mesh.floors[b * N + a]
+    if (a < 0 || a >= N || b < 0 || b >= N) return -1000
+    const i = b * N + a
+    if (!mesh.levels) return mesh.floors[i]
+    if (y < mesh.minY || y > mesh.maxY + 2 || y > mesh.surfaces[i]) return -1000
+    return mesh.levels[i].find((floor) => floor < y + 0.5) ?? -1000
   }
   function rebuild() {
     if (!tile) return
@@ -136,10 +141,11 @@ export function createViewer() {
     world.clear()
     mesh = buildVolume(
       tile,
-      cap,
+      centerY,
       frame.edits,
       $('canopy').checked === false,
       section,
+      caveRadius(distance),
     )
     world.position.set(tile.left, 0, tile.top)
     const geometry = new T.BufferGeometry()
@@ -163,15 +169,15 @@ export function createViewer() {
     grid.position.set(N / 2, mesh.low - 0.5, N / 2)
     grid.visible = !section
     world.add(grid)
-    if (!follow && !section)
-      ty = cap === null ? mesh.mid - 3 : Math.max(-64, cap - 6)
+    if (!follow && !section && !(side && drag?.pan))
+      ty = centerY === null ? mesh.mid - 3 : centerY
     if (pendingFocus) {
       pendingFocus = false
       aim()
     }
     notify(
       !mesh.count
-        ? cap === null
+        ? centerY === null
           ? 'No saved terrain here'
           : section
             ? 'Empty section · try a nearby coordinate'
@@ -224,7 +230,7 @@ export function createViewer() {
     }
   }
   function level() {
-    return section ? clamp(Math.floor(ty) + (follow ? 1 : 2), -63, 319) : cap
+    return section ? clamp(Math.floor(ty), -64, 319) : centerY
   }
   function inPlane(p) {
     return Math.floor(p[section.axis]) === section.at
@@ -233,20 +239,23 @@ export function createViewer() {
     const input = $('depth')
     const axis = section?.axis.toUpperCase() ?? 'Y'
     $('axisName').textContent = axis
-    $('axis').hidden = $('ruler').hidden = !section
+    $('axis').hidden = !section
+    $('side').hidden = !!section
+    $('side').setAttribute('aria-pressed', side)
+    $('ruler').hidden = !section && !side
     $('section').title = section
       ? 'Return to the cave floor at this height'
       : 'See a vertical cross-section. Drag to pan up and down.'
     $('axis').textContent = '↻ ' + (axis === 'X' ? 'Z' : 'X')
     $('section').setAttribute('aria-pressed', !!section)
     $('orbit').hidden = !!section
-    input.min = section ? -29999984 : enabled ? -63 : -64
+    input.min = section ? -29999984 : -64
     input.max = section ? 29999984 : 319
     input.setAttribute(
       'aria-label',
-      section ? axis + ' coordinate' : 'Y ceiling',
+      section ? axis + ' coordinate' : 'Center Y level',
     )
-    if (cap !== null) input.value = section?.at ?? cap
+    if (centerY !== null) input.value = section?.at ?? centerY
   }
   function turn(axis) {
     orbit = false
@@ -267,12 +276,16 @@ export function createViewer() {
   }
   function layer(y) {
     leaveSection()
-    cap = y === null ? null : clamp(y, -63, 319)
-    $('surface').setAttribute('aria-pressed', cap === null)
-    $('caves').setAttribute('aria-pressed', cap !== null)
-    $('slice').hidden = cap === null
+    if (y === null && (side || pitch < 0.24)) {
+      side = false
+      pitch = 0.56
+    }
+    centerY = y === null ? null : clamp(y, -64, 319)
+    $('surface').setAttribute('aria-pressed', centerY === null)
+    $('caves').setAttribute('aria-pressed', centerY !== null)
+    $('slice').hidden = centerY === null
     controls()
-    canvas.classList.toggle('underground', cap !== null)
+    canvas.classList.toggle('underground', centerY !== null)
     rebuild()
   }
   function aim() {
@@ -291,13 +304,14 @@ export function createViewer() {
     const i = (Math.floor(p.z) - tile.top) * N + Math.floor(p.x) - tile.left
     const under = mesh.surfaces[i] > p.y + 1.5
     if (
-      under &&
-      (cap === null || p.y < cap - 12 || p.y >= cap - 1 || mesh.floors[i] > p.y)
+      (under || side) &&
+      (centerY === null ||
+        Math.abs(p.y - centerY) >= 8 ||
+        mesh.radius !== caveRadius(distance))
     ) {
-      const next = clamp(Math.floor(p.y) + 2, -63, 319)
-      if (cap !== next) layer(next)
+      layer(Math.floor(p.y))
     }
-    if (!under && cap !== null) layer(null)
+    if (!under && centerY !== null && !side) layer(null)
   }
   function focus(n) {
     follow = n
@@ -310,7 +324,7 @@ export function createViewer() {
       tx = p.x
       tz = p.z
       ty = p.y + 1
-      distance = 23
+      if (!side || section) distance = 23
       pendingFocus = true
       load()
     }
@@ -322,7 +336,7 @@ export function createViewer() {
   }
   function home(center) {
     focus('')
-    if (section) layer(null)
+    if (centerY !== null) layer(null)
     tx = center.x
     tz = center.z
     angle = 0.68
@@ -398,7 +412,9 @@ export function createViewer() {
         let prev
         for (const p of frame.trails[n]) {
           if (
-            section ? !inPlane(p) : Math.abs(p.y - ground(p.x, p.z) - 1) > 3
+            section
+              ? !inPlane(p)
+              : Math.abs(p.y - ground(p.x, p.z, p.y) - 1) > 3
           ) {
             prev = null
             continue
@@ -431,14 +447,14 @@ export function createViewer() {
       if (
         !p ||
         (p.world && p.world !== frame.world) ||
-        (section ? !inPlane(p) : ground(p.x, p.z) === -1000)
+        (section ? !inPlane(p) : ground(p.x, p.z, p.y) === -1000)
       )
         return
-      const y = section ? p.y : ground(p.x, p.z) + 1
-      if (!section && cap !== null && (p.y < cap - 17 || p.y > cap + 1)) return
+      const y = section ? p.y : ground(p.x, p.z, p.y) + 1
+
       tags.push({ p: { ...p, y: Math.max(p.y, y) }, text, cls, n })
     }
-    if ($('bases').checked && cap === null) {
+    if ($('bases').checked && centerY === null) {
       add(frame.camp, '⚑ Camp', 'place')
       add(frame.home, '⌂ Home', 'place')
     }
@@ -453,7 +469,7 @@ export function createViewer() {
           p,
           n +
             (frame.bots[n].online && frame.connected ? '' : ' · last seen') +
-            (!section && p.y < ground(p.x, p.z) - 2 ? ' ↓' : ''),
+            (!section && p.y < ground(p.x, p.z, p.y) - 2 ? ' ↓' : ''),
           'companion ' + n,
           n,
         )
@@ -491,14 +507,10 @@ export function createViewer() {
         !$(q.kind === 'hostile' ? 'enemies' : 'wild').checked
       )
         continue
-      const floor = ground(p.x, p.z)
+      const floor = ground(p.x, p.z, p.y)
       if (
         keyFor(q) !== follow &&
-        (section
-          ? !inPlane(p)
-          : floor === -1000 ||
-            p.y < floor - 1.4 ||
-            (cap !== null && (p.y < cap - 17 || p.y > cap + 1)))
+        (section ? !inPlane(p) : floor === -1000 || p.y < floor - 1.4)
       )
         continue
       const size = section
@@ -562,9 +574,9 @@ export function createViewer() {
       tip ||
       (section
         ? 'Y ' + Math.floor(ty) + ' · Drag to pan'
-        : cap === null
+        : centerY === null
           ? 'Surface'
-          : 'Y ' + (cap - 17) + '…' + (cap - 1)) +
+          : 'Y ' + mesh.minY + '…' + mesh.maxY) +
         ' · ' +
         num +
         ' mob' +
@@ -596,11 +608,13 @@ export function createViewer() {
       }
     }
     const width =
-      distance < 60 ? distance : Math.max(distance, ((distance * w) / h) * 0.71)
+      distance *
+      (1 + Math.max(0, (w / h) * 0.71 - 1) * clamp((distance - 25) / 55, 0, 1))
     camera.left = -width / 2
     camera.right = width / 2
     camera.top = (width * h) / w / 2
     camera.bottom = -camera.top
+    if (side && !section) drawRuler(width / w / Math.cos(pitch))
     if (section) {
       camera.position.set(
         tx + (section.axis === 'x' ? 190 : 0),
@@ -623,7 +637,7 @@ export function createViewer() {
       const a = m.n && [...actors.values()].find((a) => a.to.label === m.n)
       const p = a ? sample(a, t) : m.p
       let [x, y] = screen(
-        section ? p : { ...p, y: Math.max(p.y, ground(p.x, p.z) + 1) },
+        section ? p : { ...p, y: Math.max(p.y, ground(p.x, p.z, p.y) + 1) },
         m.n ? Math.min(5, Math.max(2.25, distance * 0.06)) : 1,
       )
       m.el.hidden = x < 0 || x > w || y < 0 || y > h
@@ -672,7 +686,8 @@ export function createViewer() {
   new ResizeObserver(resize).observe(canvas)
   requestAnimationFrame(loop)
   function zoom(f) {
-    distance = clamp(distance * f, 9, 175)
+    distance = clamp(distance * f, 9, 205)
+    if (mesh?.levels && mesh.radius !== caveRadius(distance)) rebuild()
     dirty = true
   }
   canvas.onwheel = (e) => {
@@ -708,13 +723,24 @@ export function createViewer() {
         else tz += dx * u
         return
       }
+      if (side) {
+        tx -= dx * u * Math.cos(angle)
+        tz += dx * u * Math.sin(angle)
+        ty = clamp(ty + (dy * u) / Math.cos(pitch), -64, 319)
+        $('depth').value = Math.round(ty)
+        return
+      }
       tx -=
         u * (dx * Math.cos(angle) + (dy * Math.sin(angle)) / Math.sin(pitch))
       tz -=
         u * (-dx * Math.sin(angle) + (dy * Math.cos(angle)) / Math.sin(pitch))
     } else {
       angle -= dx * 0.009
-      pitch = clamp(pitch + dy * 0.007, 0.24, 1.48)
+      pitch = clamp(
+        pitch + dy * 0.007,
+        centerY === null ? 0.24 : 0.08,
+        side ? 1.15 : 1.48,
+      )
     }
   }
   canvas.onpointerleave = () => {
@@ -722,6 +748,8 @@ export function createViewer() {
     dirty = true
   }
   canvas.onlostpointercapture = () => {
+    if (drag?.pan && side && !section && Math.round(ty) !== centerY)
+      layer(Math.round(ty))
     if (drag?.pan) load()
     drag = null
   }
@@ -734,6 +762,14 @@ export function createViewer() {
     $('follow').blur()
   }
   $('canopy').onchange = rebuild
+  $('side').onclick = () => {
+    side = !side
+    pitch = side ? 0.2 : 0.56
+    if (side) distance = Math.max(96, distance)
+    controls()
+    if (mesh?.radius !== caveRadius(distance)) rebuild()
+    dirty = true
+  }
   $('section').onclick = () => (section ? layer(level()) : turn('z'))
   $('axis').onclick = () => turn(section.axis === 'x' ? 'z' : 'x')
   for (const id of ['enemies', 'wild']) $(id).onchange = () => (dirty = true)
@@ -742,10 +778,9 @@ export function createViewer() {
     layer,
     level,
     caves() {
-      if (cap !== null) return
+      if (centerY !== null) return
       const p = posAt(follow)
-      if (p) focus('')
-      layer(p ? clamp(Math.floor(p.y) + 2, -63, 319) : Number($('depth').value))
+      layer(p ? clamp(Math.floor(p.y), -64, 319) : Number($('depth').value))
     },
     sectionAt(value) {
       if (!section) return false
@@ -771,11 +806,15 @@ export function createViewer() {
       $('markers').replaceChildren()
       if (!enabled) {
         leaveSection()
+        if (side) {
+          side = false
+          pitch = 0.56
+        }
         controls()
         return
       }
       tile = mesh = null
-      cap = y
+      centerY = y
       layer(y)
       resize()
       update(s, center)

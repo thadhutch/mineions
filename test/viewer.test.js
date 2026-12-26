@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { size, stride, index, material } from '../dashboard/blocks.js'
-import { buildVolume } from '../dashboard/mesh.js'
+import { buildVolume, caveRadius } from '../dashboard/mesh.js'
 import { parts } from '../dashboard/models.js'
 
 function volume() {
@@ -11,13 +11,18 @@ function volume() {
   return v
 }
 
-test('3D floor selection separates stacked passages and handles negative Y', () => {
+test('3D caves show stacked passages above and below the center Y', () => {
   const v = volume()
   for (const y of [-4, -3, 10, 11]) v.bytes[index(32, y, 32)] = 0
   const i = 32 * size + 32
   assert.equal(buildVolume(v, null).floors[i], 23)
   assert.equal(buildVolume(v, 13).floors[i], 9)
-  assert.equal(buildVolume(v, -1).floors[i], -5)
+  const stacked = buildVolume(v, -1)
+  assert.deepEqual(stacked.levels[i], [9, -5])
+  assert.equal(stacked.count, 2)
+  assert.ok(stacked.pos.some((y, k) => k % 3 === 1 && y === -4))
+  assert.ok(stacked.pos.some((y, k) => k % 3 === 1 && y === 10))
+  assert.equal(buildVolume(v, -10).floors[i], -5)
   assert.equal(buildVolume(v, 13).surfaces[i], 23)
 })
 
@@ -102,4 +107,28 @@ test('vertical sections preserve stacked openings, narrow shafts, and live edits
   assert.equal(adjacent.count, 1)
   assert.deepEqual(adjacent.torches, [])
   assert.equal(adjacent.pos[1], 3)
+})
+
+test('zoom expands the cave band without rendering an outdoor roof or losing lower torches', () => {
+  const v = volume()
+  const i = 32 * size + 32
+  for (let y = -64; y < -10; y++) v.bytes[index(32, y, 32)] = 1
+  const edits = [-60, -24, 10].flatMap((y) => [
+    [0, y, 0, 'TORCH'],
+    [0, y + 1, 0, 'AIR'],
+  ])
+  const zoom = (d) => buildVolume(v, 0, edits, false, null, caveRadius(d))
+  assert.deepEqual(zoom(23).levels[i], [9])
+  assert.deepEqual(zoom(42).levels[i], [9, -25])
+  assert.equal(zoom(96).minY, -48)
+  const wide = zoom(121)
+  assert.equal(wide.minY, -64)
+  assert.equal(wide.maxY, 71)
+  assert.deepEqual(wide.levels[i], [9, -25, -61])
+  assert.deepEqual(
+    wide.torches.map((t) => t[1]),
+    [10, -24, -60],
+  )
+  assert.equal(wide.surfaces[i], 23)
+  assert.equal(buildVolume(v, 319, [], false, null, 72).maxY, 319)
 })
