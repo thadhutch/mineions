@@ -1,4 +1,12 @@
-import { size as N, stride, bottom, index, material } from './blocks.js'
+import {
+  size as N,
+  stride,
+  bottom,
+  index,
+  voxel,
+  families,
+  faceIndex,
+} from './blocks.js'
 
 const colors = [
   0, 0x8796a2, 0xffba45, 0x39a1bc, 0xfb722d, 0x488967, 0x805130, 0x92b963,
@@ -36,8 +44,12 @@ export function buildVolume(
     const a = x - tile.left,
       b = z - tile.top
     if (a >= 0 && b >= 0 && a < N && b < N && y >= bottom && y <= top)
-      data[index(a, y, b)] = material(name)
+      data[index(a, y, b)] = voxel(name)
   }
+  // Preserve the detailed ID only for the local resource view.
+  const ids = interior ? data.slice() : null
+  for (let i = 0; i < data.length; i++)
+    if (data[i] >= 16) data[i] = families[data[i]] ?? 1
   const floors = new Int16Array(N * N).fill(-1000),
     tops = floors.slice(),
     surfaces = floors.slice()
@@ -150,7 +162,9 @@ export function buildVolume(
     const m = data[index(x, y, z)]
     return m === 5 || m === 6 ? m : 0
   }
-  const uv = [],
+  const clientUV = [],
+    illumination = [],
+    uv = [],
     pos = [],
     rgb = [],
     indices = []
@@ -172,6 +186,7 @@ export function buildVolume(
     samples.set(key, result)
     return result
   }
+  let voxelID
   const face = (a, b, c, d, tint, shade, heat) => {
     const first = pos.length / 3
     pos.push(...a, ...b, ...c, ...d)
@@ -183,10 +198,32 @@ export function buildVolume(
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3)
     const col = linear[tint]
     if (interior) {
+      const id = faceIndex(
+        voxelID,
+        a[1] !== c[1],
+        a[0] !== b[0] && a[1] === c[1],
+      )
+      const left = (id % 8) / 8,
+        base = Math.floor(id / 8) / 8
+      clientUV.push(
+        left,
+        base,
+        left + 0.125,
+        base,
+        left + 0.125,
+        base + 0.125,
+        left,
+        base + 0.125,
+      )
       for (const point of [a, b, c, d]) {
         const { glow, ao } = lighting(...point)
         const light = tint === 4 ? 1 : glow
         const ambient = shade * ao
+        illumination.push(
+          ambient + light * 1.9 * ao,
+          ambient + light * 1.15 * ao,
+          ambient + light * 0.45 * ao,
+        )
         rgb.push(
           ambient * col[0] + light * 0.98 * ao,
           ambient * col[1] + light * 0.46 * ao,
@@ -258,6 +295,7 @@ export function buildVolume(
           (1 + Math.sin(x * 337 + z * 241 + y * 7) * 0.074) *
           (surface ? 1 : 0.85 + (0.36 * (y - centerY)) / radius)
         if (interior) {
+          voxelID = ids[index(x, y, z)]
           s = y >= surfaces[j] ? 1.2 : 0.58
         }
         const t = m === 4 ? 1 : heat,
@@ -285,6 +323,8 @@ export function buildVolume(
   return {
     pos,
     uv,
+    clientUV,
+    illumination,
     rgb,
     indices,
     walls,

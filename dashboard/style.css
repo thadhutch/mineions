@@ -1115,3 +1115,197 @@ select {
     padding: 6px;
   }
 }
+
+.watch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  background: #204b40;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.watch:hover:not(:disabled),
+.watch:focus-visible {
+  background: #326452;
+}
+.watch:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.watch:focus-visible {
+  outline-offset: -4px;
+}
+.map .camera #pov {
+  background: #ffcd84;
+  color: #202e26;
+  min-height: 40px;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.map .camera #pov:hover {
+  background: #ffdfa9;
+}
+.map .camera #pov[aria-pressed='true'] {
+  background: #e9f3e8;
+  color: #133a2c;
+}
+.camera {
+  gap: 4px;
+}
+@container (max-width:390px) {
+  .camera #follow {
+    max-width: 91px;
+  }
+  .map .camera #pov {
+    padding: 6px 8px;
+  }
+  .camera #orbit {
+    padding: 5px;
+  }
+}
+@container (max-width:340px) {
+  .camera #follow {
+    max-width: 77px;
+  }
+  .map .camera #pov {
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+
+.map.eyes .camera {
+  left: 10px;
+  right: auto;
+  top: 10px;
+  bottom: auto;
+}
+.map.eyes #coords {
+  display: none;
+}
+#eyeHud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#eyeHud .survival {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  align-items: center;
+  padding: 5px 8px;
+  background: #08121a66;
+  border-radius: 5px;
+}
+#healthBar,
+#foodBar {
+  display: flex;
+  filter: drop-shadow(1px 2px 0 #0008);
+  color: #fd433b;
+}
+#foodBar {
+  flex-direction: row-reverse;
+  color: #ffb962;
+}
+.survival span,
+.survival span img {
+  display: block;
+  width: clamp(10px, 2.45cqw, 18px);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+#eyeHud #handSlot {
+  width: 34px;
+  height: 34px;
+  background: #222a;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px #141410;
+}
+#handSlot .sprite {
+  width: 100%;
+  height: 100%;
+}
+#eyeHud #handItem {
+  position: absolute;
+  right: 10%;
+  bottom: 7%;
+  width: 22cqw;
+  height: auto;
+  max-height: 37%;
+  object-fit: contain;
+  filter: drop-shadow(4px 6px 0 #0004);
+  transform-origin: 25% 80%;
+  transform: perspective(360px) rotateY(-24deg) rotate(14deg);
+}
+#eyeHud #handItem.tool {
+  width: 32cqw;
+  max-height: 54%;
+  bottom: 3%;
+}
+#eyeHud .survival span {
+  background-size: 100% 100%;
+}
+#eyeHud #handSlot.missing {
+  flex: none;
+  width: 54px;
+  max-width: 75px;
+  height: auto;
+  padding: 3px;
+  overflow-wrap: anywhere;
+}
+#handSlot {
+  font-size: 10px;
+  color: white;
+  overflow: hidden;
+  text-align: center;
+}
+#handItem.walking {
+  animation: step 0.62s ease-in-out infinite alternate;
+}
+#handItem.swinging {
+  animation: strike 0.36s ease-out;
+}
+@keyframes step {
+  to {
+    translate: -3px 7px;
+  }
+}
+@keyframes strike {
+  50% {
+    rotate: -47deg;
+    translate: -18% 6%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #eyeHud #handItem {
+    animation: none;
+  }
+}
+@container (max-width:550px) {
+  .map.eyes .camera #follow {
+    max-width: 145px;
+  }
+  .map.eyes .camera {
+    top: 60px;
+  }
+  #eyeHud .survival {
+    gap: 6px;
+    bottom: 10px;
+  }
+  #eyeHud #handItem,
+  #eyeHud #handItem.tool {
+    right: 15%;
+    bottom: 15%;
+  }
+  .map.eyes .zoom {
+    bottom: 60px;
+  }
+}

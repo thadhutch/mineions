@@ -1,3 +1,4 @@
+import { blockFaces } from './blocks.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -15,7 +16,14 @@ const jar =
 const prefix = 'assets/minecraft/'
 const local = (id) => id?.replace(/^minecraft:/, '')
 const slots = ['helmet', 'chestplate', 'leggings', 'boots', 'shield', 'sword']
-const hud = { hud_heart: 'heart/full', hud_food: 'food_full' }
+const hud = {
+  hud_heart: 'heart/full',
+  hud_heart_half: 'heart/half',
+  hud_heart_empty: 'heart/container',
+  hud_food: 'food_full',
+  hud_food_half: 'food_half',
+  hud_food_empty: 'food_empty',
+}
 
 // Project the top, front and side using the vanilla cube GUI angles.
 // Pixel sampling preserves sharp edges even on a high-DPI display.
@@ -107,6 +115,11 @@ export function clientIcons(file = jar) {
     return bytes ? JSON.parse(Buffer.from(bytes).toString()) : null
   }
   function resolve(name) {
+    // Only serve explicitly mapped faces from this player's installed client.
+    if (name.startsWith('terrain_')) {
+      const key = name.slice(8)
+      return blockFaces.includes(key) ? texture('block/' + key) : null
+    }
     if (Object.hasOwn(hud, name)) return texture('gui/sprites/hud/' + hud[name])
     if (name.startsWith('empty_') && slots.includes(name.slice(6)))
       return texture('gui/sprites/container/slot/' + name.slice(6))

@@ -36,11 +36,16 @@ test('inventory icons use only local client textures and resolve inherited block
         textures: { up: '#all', east: '#all', north: '#all' },
       }),
       'assets/minecraft/textures/block/fill.png': white,
+      'assets/minecraft/textures/block/stone.png': white,
+      'assets/minecraft/textures/gui/sprites/hud/heart/half.png': white,
       'private.png': white,
     }),
   )
   const get = clientIcons(file)
   assert.deepEqual(Buffer.from(get('tool')), white)
+  assert.deepEqual(Buffer.from(get('terrain_stone')), white)
+  assert.deepEqual(Buffer.from(get('hud_heart_half')), white)
+  assert.equal(get('terrain_fill'), null)
   const cube = PNG.sync.read(get('rock'))
   assert.equal(cube.width, 64)
   assert.equal(cube.data[3], 0)

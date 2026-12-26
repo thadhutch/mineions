@@ -1,13 +1,62 @@
 import * as T from './three.module.min.js'
 import { parts } from './models.js'
 import { buildVolume, caveRadius, blockAtlas } from './mesh.js'
-import { size as N, stride } from './blocks.js'
+import { size as N, stride, blockFaces } from './blocks.js'
 
 const $ = (id) => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
 
 const names = ['Alder', 'Willow']
 const format = (a) => a.label || a.type.replaceAll('_', ' ').toLowerCase()
+// The local dashboard reads only the allowed block faces from the installed
+// client. Keep the generated atlas for machines without that installation.
+async function loadClientFaces() {
+  const image = document.createElement('canvas')
+  image.width = image.height = 128
+  const ctx = image.getContext('2d')
+  ctx.imageSmoothingEnabled = false
+  const faces = await Promise.all(
+    blockFaces.map(async (name) => {
+      if (!name) return null
+      const img = new Image()
+      img.src = '/icons/terrain_' + name + '.png'
+      try {
+        await img.decode()
+        return img
+      } catch {
+        return null
+      }
+    }),
+  )
+  if (!faces[1]) return null
+  for (let id = 1; id < faces.length; id++) {
+    const src = faces[id] ?? faces[1],
+      x = (id % 8) * 16,
+      y = 112 - Math.floor(id / 8) * 16
+    const name = blockFaces[id]
+    ctx.drawImage(src, 0, 0, src.width, src.width, x, y, 16, 16)
+    const tint =
+      name === 'grass_block_top'
+        ? '#8bcb59'
+        : name === 'water_still'
+          ? '#4484e0'
+          : name.endsWith('_leaves') && name !== 'cherry_leaves'
+            ? '#65aa49'
+            : null
+    if (tint) {
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = tint
+      ctx.fillRect(x, y, 16, 16)
+      ctx.globalCompositeOperation = 'source-over'
+    }
+  }
+  const map = new T.CanvasTexture(image)
+  map.colorSpace = T.SRGBColorSpace
+  map.magFilter = T.NearestFilter
+  map.minFilter = T.NearestMipmapLinearFilter
+  return map
+}
+
 export function createViewer(syncDepth) {
   const canvas = $('world3d'),
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
@@ -72,12 +121,38 @@ export function createViewer(syncDepth) {
   }
   const wallMaterial = glass(0x5595bb, 0.24),
     ceilingMaterial = glass(0x89cdef, 0.18)
+  let clientMap, loadingFaces, terrain
   function texture() {
     const on = $('textures').checked
     textureSettings[Number(eye)] = on
-    material.map = on ? atlas : null
-    material.color.setScalar(on ? 1.19 : 1)
-    material.needsUpdate = true
+    const useClient = eye && on && clientMap
+    if (eye && on && !loadingFaces) {
+      loadingFaces = loadClientFaces()
+        .then((map) => {
+          clientMap = map
+          if (eye && map) texture()
+        })
+        .catch((error) => console.warn('Local block faces unavailable', error))
+    }
+    const map = on ? useClient || atlas : null
+    if (material.map !== map) {
+      material.map = map
+      material.needsUpdate = true
+    }
+    material.color.setScalar(on && !useClient ? 1.19 : 1)
+    if (terrain && mesh) {
+      terrain.setAttribute(
+        'color',
+        new T.Float32BufferAttribute(
+          useClient ? mesh.illumination : mesh.rgb,
+          3,
+        ),
+      )
+      terrain.setAttribute(
+        'uv',
+        new T.Float32BufferAttribute(useClient ? mesh.clientUV : mesh.uv, 2),
+      )
+    }
     dirty = true
   }
   $('textures').onchange = texture
@@ -182,8 +257,8 @@ export function createViewer(syncDepth) {
     world.position.set(tile.left, 0, tile.top)
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(mesh.pos, 3))
-    geometry.setAttribute('color', new T.Float32BufferAttribute(mesh.rgb, 3))
-    geometry.setAttribute('uv', new T.Float32BufferAttribute(mesh.uv, 2))
+    terrain = geometry
+    texture()
     geometry.setIndex(mesh.indices)
     world.add(new T.Mesh(geometry, material))
     scene.fog = eye
@@ -323,6 +398,67 @@ export function createViewer(syncDepth) {
     }
     if (!under && centerY !== null && !side) layer(null)
   }
+  function meter(id, icon, value, label) {
+    const el = $(id)
+    el.hidden = value == null
+    if (value == null || el.dataset.value === String(value)) return
+    el.dataset.value = String(value)
+    el.setAttribute('role', 'img')
+    el.setAttribute('aria-label', label + ' ' + value + ' of 20')
+    el.replaceChildren()
+    for (let i = 0; i < 10; i++) {
+      const unit = document.createElement('span')
+      const amount = Math.ceil(value) - 2 * i
+      const img = new Image()
+      img.alt = ''
+      if (amount > 0)
+        unit.style.backgroundImage = 'url(/icons/hud_' + icon + '_empty.png)'
+      img.src =
+        '/icons/hud_' +
+        icon +
+        (amount < 1 ? '_empty' : amount === 1 ? '_half' : '') +
+        '.png'
+      img.onerror = () => (unit.textContent = amount > 0 ? '◆' : '◇')
+      unit.append(img)
+      el.append(unit)
+    }
+  }
+  function survival(a, moving) {
+    const bot = frame.bots[a.label]
+    meter('healthBar', 'heart', a.health, 'Health')
+    meter('foodBar', 'food', bot?.food, 'Hunger')
+    const item = $('handItem'),
+      slot = $('handSlot')
+    const id =
+      /^[A-Z0-9_]{1,80}$/.test(a.held) && a.held !== 'AIR' ? a.held : ''
+    if (item.dataset.id !== id) {
+      item.dataset.id = id
+      item.hidden = slot.hidden = !id
+      slot.replaceChildren()
+      slot.classList.remove('missing')
+      if (id) {
+        const name = id.toLowerCase().replaceAll('_', ' ')
+        item.alt = name
+        item.classList.toggle(
+          'tool',
+          /_(SWORD|AXE|PICKAXE|SHOVEL|HOE|SPEAR)$/.test(id),
+        )
+        item.src = '/icons/' + id.toLowerCase() + '.png'
+        const icon = item.cloneNode()
+        icon.removeAttribute('id')
+        icon.alt = ''
+        slot.title = name
+        icon.onerror = () => {
+          if (!slot.contains(icon)) return
+          slot.classList.add('missing')
+          slot.textContent = name
+        }
+        slot.append(icon)
+      }
+    }
+    item.classList.toggle('walking', moving)
+    item.classList.toggle('swinging', !!a.swing)
+  }
   function switchEye(value) {
     eye = value
     camera = eye ? lens : overview
@@ -331,7 +467,7 @@ export function createViewer(syncDepth) {
     orbit = false
     canvas.parentElement.classList.toggle('eyes', eye)
     $('pov').setAttribute('aria-pressed', eye)
-    $('pov').textContent = eye ? 'Exit POV' : '1st person'
+    $('pov').textContent = eye ? 'Exit view' : 'First person'
     $('pov').title = eye ? 'Return to 3D overview' : 'Follow at eye level'
     canvas.title = eye ? 'Drag to look around · Double-click to reset' : ''
     canvas.setAttribute(
@@ -341,8 +477,8 @@ export function createViewer(syncDepth) {
         : '3D world. Drag to rotate, shift-drag to pan, scroll to zoom.',
     )
     $('crosshair').hidden = !eye
+    $('eyeHud').hidden = !eye
     $('textures').checked = textureSettings[Number(eye)]
-    texture()
     syncButtons()
   }
   $('pov').onclick = () => {
@@ -357,12 +493,15 @@ export function createViewer(syncDepth) {
       aim()
       return
     }
-    const target = [follow, ...names, 'You'].find((n) => n && posAt(n)?.type)
-    if (!target) {
+    watch([follow, ...names, 'You'].find((n) => n && posAt(n)?.type))
+  }
+  function watch(target) {
+    if (!target || !posAt(target)?.type) {
       notify('First person needs a live companion or player')
       return
     }
     if (target !== follow) focus(target)
+    if (eye) return
     switchEye(true)
     rebuild()
     aim()
@@ -386,6 +525,7 @@ export function createViewer(syncDepth) {
       if (!side && !eye) distance = 23
       pendingFocus = true
       load()
+      if (eye) decorate()
     }
     dirty = true
   }
@@ -509,6 +649,8 @@ export function createViewer(syncDepth) {
     )
     trails.visible = !eye && points.length > 0
     if (eye) {
+      const target = [...actors.values()].find((a) => keyFor(a.to) === follow)
+      if (target) survival(target.to, target.moving)
       dirty = true
       return
     }
@@ -847,6 +989,12 @@ export function createViewer(syncDepth) {
     if (drag?.pan) load()
     drag = null
   }
+  canvas.parentElement.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && eye && !document.fullscreenElement) {
+      $('pov').click()
+      $('pov').focus()
+    }
+  })
   $('orbit').onclick = () => {
     orbit = !orbit
     syncButtons()
@@ -868,6 +1016,7 @@ export function createViewer(syncDepth) {
   return {
     update,
     layer,
+    watch,
     level: () => centerY,
     caves() {
       if (centerY !== null) return

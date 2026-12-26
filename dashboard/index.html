@@ -29,6 +29,14 @@
               aria-label="3D world. Drag to rotate, shift-drag to pan, scroll to zoom."
             ></canvas>
             <div id="markers"></div>
+            <div id="eyeHud" hidden>
+              <img id="handItem" class="sprite" alt="" hidden />
+              <div class="survival">
+                <div id="healthBar"></div>
+                <div id="handSlot"></div>
+                <div id="foodBar"></div>
+              </div>
+            </div>
             <div id="crosshair" hidden aria-hidden="true">+</div>
             <div class="layers cluster">
               <button id="surface" aria-pressed="true">Surface</button
@@ -131,7 +139,7 @@
                 aria-pressed="false"
                 title="First person · Drag to look around, double-click to reset"
               >
-                1st person
+                First person
               </button>
               <button id="orbit" aria-pressed="false" title="Cinematic orbit">
                 Orbit

@@ -1,4 +1,4 @@
-import { material, index, size as side, stride, bottom } from './blocks.js'
+import { voxel, index, size as side, stride, bottom } from './blocks.js'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import nbt from 'prismarine-nbt'
@@ -102,7 +102,7 @@ export function terrain({ x, z, y, volume = false }) {
           const palette = new Map()
           for (const { base, get } of sections) {
             if (base < bottom || base >= bottom + stride) continue
-            const uniform = get.uniform ? material(get(0)) : null
+            const uniform = get.uniform ? voxel(get(0)) : null
             if (uniform === 0) continue
             for (let j = 0; j < 256; j++) {
               const start = index(col + (j & 15), base, row + (j >> 4))
@@ -112,7 +112,7 @@ export function terrain({ x, z, y, volume = false }) {
               }
               for (let k = 0; k < 16; k++) {
                 const b = get(j + k * 256)
-                if (!palette.has(b)) palette.set(b, material(b))
+                if (!palette.has(b)) palette.set(b, voxel(b))
                 pixels[start + k] = palette.get(b)
               }
             }

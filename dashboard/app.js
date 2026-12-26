@@ -417,6 +417,11 @@ function cards() {
       (b.lastResult ? '<p>' + esc(b.lastResult) + '</p>' : '') +
       (online ? '<p>' + esc(b.progress) + '</p>' : '') +
       (b.death ? '<p>Last death · ' + esc(b.death) + '</p>' : '')
+    const watch = $('watch' + i)
+    watch.disabled = !online || !state.actors?.some((a) => a.label === n)
+    watch.title = watch.disabled
+      ? n + ' is offline'
+      : 'Watch ' + n + ' in first person'
     $('loc' + i).textContent = xyz(b.pos)
     $('status' + i).innerHTML =
       '<i class="dot ' +
@@ -751,6 +756,13 @@ $('pair').innerHTML = names
       '"></small><span class="status" id="status' +
       i +
       '"></span></button>' +
+      '<button class="watch" id="watch' +
+      i +
+      '" aria-label="Watch ' +
+      n +
+      ' in first person" disabled><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Watch ' +
+      n +
+      '</button>' +
       '<div class="info"><div id="info' +
       i +
       '"></div><div class="pack" id="pack' +
@@ -784,6 +796,13 @@ for (const [i, n] of names.entries()) {
   }
   packNode.onpointerleave = clear
   packNode.addEventListener('focusout', clear)
+  $('watch' + i).onclick = async () => {
+    if (!three) await switchMode(true)
+    if (!three) return
+    viewer.watch(n)
+    $('pov').focus({ preventScroll: true })
+    $('world3d').scrollIntoView({ block: 'nearest' })
+  }
   $('p' + i).onclick = () => select(n === selected ? '' : n)
   $('expand' + i).onclick = (e) => {
     const d = $('d' + i)

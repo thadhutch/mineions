@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { size, stride, index, material } from '../dashboard/blocks.js'
+import {
+  size,
+  stride,
+  index,
+  material,
+  voxel,
+  blockFaces,
+  faceIndex,
+} from '../dashboard/blocks.js'
 import { buildVolume, caveRadius, blockAtlas } from '../dashboard/mesh.js'
 import { parts } from '../dashboard/models.js'
 
@@ -182,4 +190,41 @@ test('block textures are deterministic and toggle without changing terrain', () 
     assert.ok(mesh.uv.length > 0)
     assert.equal(mesh.uv.length * 3, mesh.pos.length * 2)
   }
+})
+
+test('first person uses distinct local faces for common blocks and preserves ore masking', () => {
+  assert.ok(blockFaces.length <= 64)
+  for (const name of [
+    'granite',
+    'diorite',
+    'andesite',
+    'deepslate',
+    'spruce_log',
+    'birch_leaves',
+  ]) {
+    assert.equal(blockFaces[voxel(name)], name)
+  }
+  assert.equal(voxel('DIAMOND_ORE'), voxel('STONE'))
+  assert.equal(
+    blockFaces[faceIndex(voxel('GRASS_BLOCK'), true, false)],
+    'grass_block_side',
+  )
+  assert.equal(blockFaces[faceIndex(voxel('GRASS_BLOCK'), false, true)], 'dirt')
+  assert.equal(
+    blockFaces[faceIndex(voxel('SPRUCE_LOG'), false, false)],
+    'spruce_log_top',
+  )
+  const v = volume()
+  const view = buildVolume(v, 10, [[0, 10, 0, 'GRANITE']], false, 8, true)
+  assert.equal(view.clientUV.length, view.uv.length)
+  assert.equal(view.illumination.length, view.rgb.length)
+  assert.ok(view.illumination.every(Number.isFinite))
+  assert.ok(view.clientUV.every((n) => n >= 0 && n <= 1))
+  assert.ok(
+    view.clientUV.some(
+      (u, i) =>
+        i % 8 === 0 &&
+        u * 8 + Math.round(view.clientUV[i + 1] * 8) * 8 === voxel('GRANITE'),
+    ),
+  )
 })
