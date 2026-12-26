@@ -1068,3 +1068,50 @@ select {
     inset: 94px auto 98px 0;
   }
 }
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  text-shadow: 0 1px 3px black;
+  font: 20px monospace;
+  pointer-events: none;
+}
+.map.eyes :is(#markers, #ruler, #caveControls, .layers, #orbit) {
+  display: none;
+}
+.map.eyes #world3d {
+  background: linear-gradient(#88adcf, #b4cbdd 48%);
+}
+.map.eyes #world3d.underground {
+  background: #151c27;
+}
+.camera {
+  white-space: nowrap;
+}
+.choices {
+  max-height: calc(100% - 75px);
+  overflow-y: auto;
+}
+.map {
+  container-type: inline-size;
+}
+@container (max-width: 590px) {
+  .three #coords {
+    bottom: 61px;
+    left: 10px;
+  }
+  .camera {
+    left: 10px;
+    right: auto;
+    bottom: 10px;
+  }
+  .camera #follow {
+    max-width: 112px;
+  }
+  .camera button {
+    padding: 6px;
+  }
+}

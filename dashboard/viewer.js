@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
 import { parts } from './models.js'
-import { buildVolume, caveRadius } from './mesh.js'
+import { buildVolume, caveRadius, blockAtlas } from './mesh.js'
 import { size as N, stride } from './blocks.js'
 
 const $ = (id) => document.getElementById(id)
@@ -13,7 +13,18 @@ export function createViewer(syncDepth) {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-50, 50, 50, -50, 0.1, 700)
+    lens = new T.PerspectiveCamera(74, 1, 0.035, 90),
+    overview = new T.OrthographicCamera(-50, 50, 50, -50, 0.1, 700)
+  let camera = overview,
+    eye = false,
+    lookX = 0,
+    lookY = 0
+  const textureSettings = [false, true]
+  const atlas = new T.DataTexture(blockAtlas(), 64, 64)
+  atlas.magFilter = T.NearestFilter
+  atlas.minFilter = T.LinearMipmapLinearFilter
+  atlas.generateMipmaps = true
+  atlas.needsUpdate = true
   // Project actors in a separate pass so trees and foreground walls don't obscure them.
   const figures = new T.Scene()
   renderer.autoClear = false
@@ -61,6 +72,15 @@ export function createViewer(syncDepth) {
   }
   const wallMaterial = glass(0x5595bb, 0.24),
     ceilingMaterial = glass(0x89cdef, 0.18)
+  function texture() {
+    const on = $('textures').checked
+    textureSettings[Number(eye)] = on
+    material.map = on ? atlas : null
+    material.color.setScalar(on ? 1.19 : 1)
+    material.needsUpdate = true
+    dirty = true
+  }
+  $('textures').onchange = texture
   const lineMat = new T.LineBasicMaterial({ color: 0xffd780 })
   const trails = new T.LineSegments(new T.BufferGeometry(), lineMat)
   scene.add(trails)
@@ -150,20 +170,27 @@ export function createViewer(syncDepth) {
       if (child.isGridHelper) child.material.dispose()
     }
     world.clear()
+    const eyeY = eye ? Math.floor(posAt(follow)?.y ?? ty) : null
     mesh = buildVolume(
       tile,
-      centerY,
+      eyeY ?? centerY,
       frame.edits,
       $('canopy').checked === false,
-      caveRadius(distance),
+      eye ? 24 : caveRadius(distance),
+      eye,
     )
     world.position.set(tile.left, 0, tile.top)
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(mesh.pos, 3))
     geometry.setAttribute('color', new T.Float32BufferAttribute(mesh.rgb, 3))
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(mesh.uv, 2))
     geometry.setIndex(mesh.indices)
     world.add(new T.Mesh(geometry, material))
-    scene.fog = centerY === null ? null : haze
+    scene.fog = eye
+      ? new T.Fog(centerY === null ? 0xb4cbdd : 0x151c27, 9, 26)
+      : centerY === null
+        ? null
+        : haze
     for (const [vertices, mat] of [
       [mesh.walls, wallMaterial],
       [mesh.ceilings, ceilingMaterial],
@@ -175,20 +202,27 @@ export function createViewer(syncDepth) {
     }
     for (const [x, y, z] of mesh.torches) {
       const light = new T.Sprite(halo)
-      light.position.set(x + 0.5, y + 1, z + 0.5)
-      const glow = centerY === null ? 8 : 10
+      light.position.set(x + 0.5, y + (eye ? 0.65 : 1), z + 0.5)
+      const glow = eye ? 1.1 : centerY === null ? 8 : 10
       light.scale.set(glow, glow, 1)
       light.renderOrder = 1
       world.add(light)
       const head = new T.Mesh(box, torch)
       head.position.set(x + 0.5, y + 0.65, z + 0.5)
-      head.scale.set(0.24, 1, 0.24)
+      if (eye) {
+        const handle = new T.Mesh(box, wood)
+        handle.scale.set(0.12, 0.54, 0.12)
+        handle.position.set(x + 0.5, y + 0.27, z + 0.5)
+        world.add(handle)
+        head.scale.set(0.15, 0.22, 0.15)
+      } else head.scale.set(0.24, 1, 0.24)
       world.add(head)
     }
     const grid = new T.GridHelper(N, 20, 0xb1dacf, 0x8aabb3)
     grid.material.transparent = true
     grid.material.opacity = 0.15
     grid.position.set(N / 2, mesh.low - 0.5, N / 2)
+    grid.visible = !eye
     world.add(grid)
     if (!follow && !(side && drag?.pan))
       ty = centerY === null ? mesh.mid - 3 : centerY
@@ -206,6 +240,7 @@ export function createViewer(syncDepth) {
     decorate()
     dirty = true
   }
+  const wood = new T.MeshBasicMaterial({ color: 0x985635 })
   const torch = new T.MeshBasicMaterial({ color: 0xffe298 })
   async function load(force = false) {
     const x = Math.floor(tx),
@@ -254,7 +289,7 @@ export function createViewer(syncDepth) {
     if (centerY !== null) syncDepth(centerY)
   }
   function layer(y) {
-    if (y === null && (side || pitch < 0.24)) {
+    if (!eye && y === null && (side || pitch < 0.24)) {
       side = false
       pitch = 0.56
     }
@@ -273,6 +308,11 @@ export function createViewer(syncDepth) {
     ty = p.y + 1
     const i = (Math.floor(p.z) - tile.top) * N + Math.floor(p.x) - tile.left
     const under = mesh.surfaces[i] > p.y + 1.5
+    if (eye) {
+      if (under !== (centerY !== null)) layer(under ? Math.floor(p.y) : null)
+      else if (Math.abs(p.y - mesh.mid) > 6) rebuild()
+      return
+    }
     if (
       (under || side) &&
       (centerY === null ||
@@ -283,7 +323,56 @@ export function createViewer(syncDepth) {
     }
     if (!under && centerY !== null && !side) layer(null)
   }
+  function switchEye(value) {
+    eye = value
+    camera = eye ? lens : overview
+    lookX = lookY = 0
+    lens.fov = 74
+    orbit = false
+    canvas.parentElement.classList.toggle('eyes', eye)
+    $('pov').setAttribute('aria-pressed', eye)
+    $('pov').textContent = eye ? 'Exit POV' : '1st person'
+    $('pov').title = eye ? 'Return to 3D overview' : 'Follow at eye level'
+    canvas.title = eye ? 'Drag to look around · Double-click to reset' : ''
+    canvas.setAttribute(
+      'aria-label',
+      eye
+        ? 'First person. Drag to look around, double-click to reset, scroll to zoom.'
+        : '3D world. Drag to rotate, shift-drag to pan, scroll to zoom.',
+    )
+    $('crosshair').hidden = !eye
+    $('textures').checked = textureSettings[Number(eye)]
+    texture()
+    syncButtons()
+  }
+  $('pov').onclick = () => {
+    if (eye) {
+      switchEye(false)
+      if (centerY === null && side) {
+        side = false
+        pitch = 0.56
+        controls()
+      }
+      rebuild()
+      aim()
+      return
+    }
+    const target = [follow, ...names, 'You'].find((n) => n && posAt(n)?.type)
+    if (!target) {
+      notify('First person needs a live companion or player')
+      return
+    }
+    if (target !== follow) focus(target)
+    switchEye(true)
+    rebuild()
+    aim()
+  }
   function focus(n) {
+    if (eye && !posAt(n)?.type) {
+      switchEye(false)
+      layer(centerY)
+    }
+    lookX = lookY = 0
     follow = n
     orbit = false
     syncButtons()
@@ -294,7 +383,7 @@ export function createViewer(syncDepth) {
       tx = p.x
       tz = p.z
       ty = p.y + 1
-      if (!side) distance = 23
+      if (!side && !eye) distance = 23
       pendingFocus = true
       load()
     }
@@ -324,6 +413,16 @@ export function createViewer(syncDepth) {
       x: p.x + (q.x - p.x) * f,
       y: p.y + (q.y - p.y) * f,
       z: p.z + (q.z - p.z) * f,
+      yaw:
+        p.yaw +
+        ((Math.atan2(
+          Math.sin(((q.yaw - p.yaw) * Math.PI) / 180),
+          Math.cos(((q.yaw - p.yaw) * Math.PI) / 180),
+        ) *
+          180) /
+          Math.PI) *
+          f,
+      pitch: (p.pitch ?? 0) + ((q.pitch ?? 0) - (p.pitch ?? 0)) * f,
     }
   }
   function update(s, center) {
@@ -357,7 +456,8 @@ export function createViewer(syncDepth) {
     }
     if (follow) {
       const p = posAt(follow)
-      if (p) {
+      if (eye && !p?.type) focus('')
+      else if (p) {
         if (
           Math.abs(p.x - tile.left - N / 2) > 16 ||
           Math.abs(p.z - tile.top - N / 2) > 16
@@ -407,7 +507,11 @@ export function createViewer(syncDepth) {
       'position',
       new T.Float32BufferAttribute(points, 3),
     )
-    trails.visible = points.length > 0
+    trails.visible = !eye && points.length > 0
+    if (eye) {
+      dirty = true
+      return
+    }
     const tags = []
     function add(p, text, cls, n) {
       if (
@@ -460,6 +564,10 @@ export function createViewer(syncDepth) {
     projected.set(p.x, p.y + dy, p.z).project(camera)
     return [((projected.x + 1) * w) / 2, ((1 - projected.y) * h) / 2]
   }
+  function screenPointBehind(p) {
+    const z = projected.set(p.x, p.y + 1, p.z).project(camera).z
+    return z < -1 || z > 1
+  }
   function people(t) {
     let count = 0,
       num = 0,
@@ -473,14 +581,20 @@ export function createViewer(syncDepth) {
         !$(q.kind === 'hostile' ? 'enemies' : 'wild').checked
       )
         continue
-      const floor = ground(p.x, p.z, p.y)
-      if (keyFor(q) !== follow && (floor === -1000 || p.y < floor - 1.4))
+      if (eye && (keyFor(q) === follow || screenPointBehind(p))) continue
+      const floor = eye ? null : ground(p.x, p.z, p.y)
+      if (
+        !eye &&
+        keyFor(q) !== follow &&
+        (floor === -1000 || p.y < floor - 1.4)
+      )
         continue
-      const size = (q.small ? 0.58 : 1) * clamp(distance / 29, 1, 2.25)
+      const size =
+        (q.small ? 0.58 : 1) * (eye ? 1 : clamp(distance / 29, 1, 2.25))
       const [x, y] = screen(p, size)
       if (x < -30 || x > w + 30 || y < -30 || y > h + 30) continue
       if (q.kind !== 'player') num++
-      if (hover) {
+      if (hover && !eye) {
         const d = Math.hypot(x - hover.x, y - hover.y)
         if (d < near) {
           near = d
@@ -560,8 +674,33 @@ export function createViewer(syncDepth) {
         tx = p.x
         tz = p.z
         ty = p.y + 1
+        if (eye && actor) {
+          const a = actor.to
+          lens.aspect = w / h
+          lens.position.set(
+            tx,
+            p.y +
+              (a.eyeHeight ??
+                (a.kind === 'player' ? 1.62 : a.small ? 0.55 : 1.25)),
+            tz,
+          )
+          lens.rotation.set(
+            clamp(lookY - (p.pitch * Math.PI) / 180, -1.55, 1.55),
+            Math.PI - (p.yaw * Math.PI) / 180 + lookX,
+            0,
+            'YXZ',
+          )
+          lens.updateProjectionMatrix()
+          lens.updateMatrixWorld()
+          people(t)
+          renderer.clear()
+          renderer.render(scene, lens)
+          renderer.render(figures, lens)
+          return
+        }
       }
     }
+    if (eye) return
     const width =
       distance *
       (1 + Math.max(0, (w / h) * 0.71 - 1) * clamp((distance - 25) / 55, 0, 1))
@@ -633,6 +772,11 @@ export function createViewer(syncDepth) {
   new ResizeObserver(resize).observe(canvas)
   requestAnimationFrame(loop)
   function zoom(f) {
+    if (eye) {
+      lens.fov = clamp(lens.fov * f, 35, 100)
+      dirty = true
+      return
+    }
     distance = clamp(distance * f, 9, 205)
     if (mesh?.levels && mesh.radius !== caveRadius(distance)) rebuild()
     dirty = true
@@ -641,13 +785,19 @@ export function createViewer(syncDepth) {
     e.preventDefault()
     zoom(Math.exp(clamp(e.deltaY * 0.001, -0.3, 0.3)))
   }
+  canvas.ondblclick = () => {
+    if (eye) {
+      lookX = lookY = 0
+      dirty = true
+    }
+  }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
     drag = {
       x: e.clientX,
       y: e.clientY,
-      pan: e.shiftKey || e.button === 2 || $('pan').checked,
+      pan: !eye && (e.shiftKey || e.button === 2 || $('pan').checked),
     }
     orbit = false
     syncButtons()
@@ -661,6 +811,11 @@ export function createViewer(syncDepth) {
       dy = e.clientY - drag.y
     drag.x = e.clientX
     drag.y = e.clientY
+    if (eye) {
+      lookX -= dx * 0.006
+      lookY = clamp(lookY - dy * 0.006, -1.55, 1.55)
+      return
+    }
     if (drag.pan) {
       const u = (camera.right - camera.left) / w
       if (side) {
@@ -731,6 +886,7 @@ export function createViewer(syncDepth) {
       delete $('markers').dataset.render
       $('markers').replaceChildren()
       if (!enabled) {
+        if (eye) switchEye(false)
         if (side) {
           side = false
           pitch = 0.56

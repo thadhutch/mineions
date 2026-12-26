@@ -86,6 +86,8 @@ final class Telemetry implements Listener {
         a.addProperty("y",Math.round(l.getY()*100)/100.0);
         a.addProperty("z",Math.round(l.getZ()*100)/100.0);
         a.addProperty("yaw",Math.round(l.getYaw()));
+        a.addProperty("pitch",Math.round(l.getPitch()));
+        a.addProperty("eyeHeight",Math.round(e.getEyeHeight()*100)/100.0);
         a.addProperty("health",Math.round(e.getHealth()*10)/10.0);
         if(e instanceof Ageable animal && !animal.isAdult())a.addProperty("small",true);
         if(e.getFireTicks()>0)a.addProperty("burning",true);

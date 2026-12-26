@@ -24,12 +24,13 @@ export function buildVolume(
   edits = [],
   cutTrees = false,
   radius = 16,
+  interior = false,
 ) {
   const data = tile.bytes.slice(),
     surface = centerY === null,
-    cave = !surface,
-    minY = cave ? Math.max(bottom, centerY - radius) : bottom,
-    maxY = cave ? Math.min(top, centerY + radius - 1) : top,
+    cave = !surface && !interior,
+    minY = !surface ? Math.max(bottom, centerY - radius) : bottom,
+    maxY = !surface ? Math.min(top, centerY + radius - 1) : top,
     levels = cave ? Array.from({ length: N * N }, () => []) : null
   for (const [x, y, z, name] of edits) {
     const a = x - tile.left,
@@ -94,6 +95,10 @@ export function buildVolume(
         }
         if (tops[i] === -1000) tops[i] = y
         if (m !== 5 && m !== 6 && surfaces[i] === -1000) surfaces[i] = y
+        if (interior) {
+          if (y <= minY) break
+          continue
+        }
         // Keep each walkable deck, excluding the outdoor surface above the cave.
         if (
           m !== 5 &&
@@ -118,8 +123,20 @@ export function buildVolume(
     ? Math.max(bottom, Math.min(mid - 9, (heights[0] ?? mid) - 1))
     : minY
   const visible = (x, y, z) => {
-    if (x < 0 || z < 0 || x >= N || z >= N || y < low || y < bottom || y > top)
+    if (
+      x < 0 ||
+      z < 0 ||
+      x >= N ||
+      z >= N ||
+      (!interior && y < low) ||
+      y < bottom ||
+      y > top
+    )
       return 0
+    if (interior) {
+      const m = data[index(x, y, z)]
+      return solid(m) ? m : 0
+    }
     const j = z * N + x,
       h = floors[j]
     if (h === -1000) return 0
@@ -133,14 +150,51 @@ export function buildVolume(
     const m = data[index(x, y, z)]
     return m === 5 || m === 6 ? m : 0
   }
-  const pos = [],
+  const uv = [],
+    pos = [],
     rgb = [],
     indices = []
+  // Share a light sample across adjoining faces to soften torch falloff.
+  const samples = new Map()
+  function lighting(x, y, z) {
+    const key = (z * (N + 1) + x) * (stride + 1) + y - bottom
+    if (samples.has(key)) return samples.get(key)
+    let occlusion = 0,
+      glow = 0
+    for (let i = x - 1; i <= x; i++)
+      for (let j = y - 1; j <= y; j++)
+        for (let k = z - 1; k <= z; k++) if (visible(i, j, k)) occlusion++
+    for (const [a, b, c] of torches) {
+      const d = (x - a - 0.5) ** 2 + (y - b - 0.65) ** 2 + (z - c - 0.5) ** 2
+      if (d < 49) glow = Math.max(glow, (1 - Math.sqrt(d) / 7) ** 3)
+    }
+    const result = { glow, ao: 1 - 0.14 * Math.max(0, occlusion - 4) }
+    samples.set(key, result)
+    return result
+  }
   const face = (a, b, c, d, tint, shade, heat) => {
     const first = pos.length / 3
     pos.push(...a, ...b, ...c, ...d)
+    // Grass sides have a thin, irregular turf edge.
+    const tileID = tint === 7 && a[1] !== c[1] ? 14 : tint
+    const u = (tileID % 4) / 4,
+      v = Math.floor(tileID / 4) / 4
+    uv.push(u, v, u + 0.25, v, u + 0.25, v + 0.25, u, v + 0.25)
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3)
     const col = linear[tint]
+    if (interior) {
+      for (const point of [a, b, c, d]) {
+        const { glow, ao } = lighting(...point)
+        const light = tint === 4 ? 1 : glow
+        const ambient = shade * ao
+        rgb.push(
+          ambient * col[0] + light * 0.98 * ao,
+          ambient * col[1] + light * 0.46 * ao,
+          ambient * col[2] + light * 0.135 * ao,
+        )
+      }
+      return
+    }
     const factor = shade * (1 - heat * 0.68)
     let r = col[0] * factor + heat * 1.35,
       g = col[1] * factor + heat * 0.51,
@@ -158,43 +212,60 @@ export function buildVolume(
     for (let x = 0; x < N; x++) {
       const j = z * N + x,
         h = floors[j]
-      if (h === -1000) continue
-      const first = surface
-        ? Math.max(
-            low,
-            Math.min(
-              h,
-              ...[
-                floors[j - 1],
-                floors[j + 1],
-                floors[j - N],
-                floors[j + N],
-              ].map((v) => v ?? low),
-            ),
-          )
-        : levels[j].at(-1)
-      const last = surface && !cutTrees ? tops[j] : h
+      if (!interior && h === -1000) continue
+      const first = interior
+        ? minY
+        : surface
+          ? Math.max(
+              low,
+              Math.min(
+                h,
+                ...[
+                  floors[j - 1],
+                  floors[j + 1],
+                  floors[j - N],
+                  floors[j + N],
+                ].map((v) => v ?? low),
+              ),
+            )
+          : levels[j].at(-1)
+      const last = interior ? maxY : surface && !cutTrees ? tops[j] : h
       let heat = 0
       for (let y = first; y <= last; y++) {
         const m = visible(x, y, z)
         if (!m) continue
+        if (
+          interior &&
+          visible(x + 1, y, z) &&
+          visible(x - 1, y, z) &&
+          visible(x, y + 1, z) &&
+          visible(x, y - 1, z) &&
+          visible(x, y, z - 1) &&
+          visible(x, y, z + 1)
+        )
+          continue
         if (cave || (surface && y === first)) {
           heat = 0
           for (const [a, lightY, b] of torches) {
             const d =
               (x - a) ** 2 +
               (z - b) ** 2 +
-              (lightY - (cave ? y : h) - 1) ** 2 * 0.4
+              (lightY - (surface ? h : y) - 1) ** 2 * 0.4
             if (d < 49) heat = Math.max(heat, (1 - Math.sqrt(d) / 7) ** 2)
           }
         }
         let s =
           (1 + Math.sin(x * 337 + z * 241 + y * 7) * 0.074) *
           (surface ? 1 : 0.85 + (0.36 * (y - centerY)) / radius)
+        if (interior) {
+          s = y >= surfaces[j] ? 1.2 : 0.58
+        }
         const t = m === 4 ? 1 : heat,
           X = x + 1,
           Y = y + 1,
           Z = z + 1
+        if (interior && !visible(x, y - 1, z))
+          face([x, y, z], [X, y, z], [X, y, Z], [x, y, Z], m, s * 0.57, t)
         if (!visible(x, Y, z)) {
           let ambient =
             (visible(x - 1, Y, z) ? 0.78 : 1) *
@@ -213,6 +284,7 @@ export function buildVolume(
     }
   return {
     pos,
+    uv,
     rgb,
     indices,
     walls,
@@ -226,11 +298,56 @@ export function buildVolume(
     radius,
     tops,
     surfaces,
-    torches: cave
-      ? torches.filter(([x, y, z]) =>
-          levels[z * N + x].some((h) => Math.abs(h - y) < 6),
-        )
-      : torches.filter(([x, y, z]) => Math.abs(floors[z * N + x] - y) < 6),
-    count: heights.length,
+    torches: interior
+      ? torches
+      : cave
+        ? torches.filter(([x, y, z]) =>
+            levels[z * N + x].some((h) => Math.abs(h - y) < 6),
+          )
+        : torches.filter(([x, y, z]) => Math.abs(floors[z * N + x] - y) < 6),
+    count: interior ? indices.length / 6 : heights.length,
   }
+}
+
+// Original 16-pixel material patterns. Scalar values modulate the baked face lighting.
+export function blockAtlas() {
+  const pixels = new Uint8Array(64 * 64 * 4)
+  let seed = 919
+  const random = () =>
+    (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  for (let tile = 0; tile < 16; tile++) {
+    const cells = Array.from({ length: 256 }, () => random())
+    const at = (x, y) => cells[(y & 15) * 16 + (x & 15)]
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        const fine = at(x, y),
+          grain = at(x >> 1, y >> 1)
+        const band = at((x + (y >> 2) * 3) >> 2, y >> 1)
+        let value = 0.83 + 0.25 * (grain - 0.5) + 0.24 * (fine - 0.5)
+        if (tile === 1 || tile === 12) {
+          const row = (y + (x > 9 ? 1 : 0)) >> 2
+          const chip = at((x + row * 3) >> 2, row)
+          value = 0.65 + 0.3 * chip + 0.22 * (band - 0.5) + 0.13 * (fine - 0.5)
+          if (tile === 12 && (y % 4 === 0 || (x + row * 3) % 7 === 0))
+            value *= 0.55
+          if (fine < 0.06) value *= 0.75
+        } else if (tile === 6) value = 0.62 + 0.34 * at(x, y >> 3) + 0.08 * fine
+        else if (tile === 11)
+          value = y % 4 === 0 ? 0.42 : 0.7 + 0.25 * at(x >> 3, y)
+        else if (tile === 3 || tile === 4)
+          value = 0.6 + 0.44 * at(x >> 2, y) + 0.1 * fine
+        else if (tile === 5 || tile === 7)
+          value = 0.53 + 0.34 * grain + 0.25 * fine
+        if (x === 0 || y === 0) value *= 0.84
+        const i =
+          4 * ((Math.floor(tile / 4) * 16 + y) * 64 + (tile % 4) * 16 + x)
+        pixels.fill(Math.min(255, Math.round(value * 255)), i, i + 3)
+        if (tile === 14 && y < 12 + Math.floor(at(x, 1) * 3)) {
+          pixels[i + 1] *= 0.26
+          pixels[i + 2] *= 0.36
+        }
+        pixels[i + 3] = 255
+      }
+  }
+  return pixels
 }

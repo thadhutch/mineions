@@ -29,6 +29,7 @@
               aria-label="3D world. Drag to rotate, shift-drag to pan, scroll to zoom."
             ></canvas>
             <div id="markers"></div>
+            <div id="crosshair" hidden aria-hidden="true">+</div>
             <div class="layers cluster">
               <button id="surface" aria-pressed="true">Surface</button
               ><button id="caves" aria-pressed="false">Caves</button>
@@ -100,6 +101,9 @@
                 ><input type="checkbox" id="canopy" checked /> Trees</label
               >
               <label class="only3"
+                ><input type="checkbox" id="textures" /> Block textures</label
+              >
+              <label class="only3"
                 ><input type="checkbox" id="pan" /> Drag to pan</label
               >
               <small class="only3">Drag to rotate · Shift-drag to pan</small>
@@ -122,6 +126,13 @@
                 <option value="Alder">Follow Alder</option>
                 <option value="Willow">Follow Willow</option>
               </select>
+              <button
+                id="pov"
+                aria-pressed="false"
+                title="First person · Drag to look around, double-click to reset"
+              >
+                1st person
+              </button>
               <button id="orbit" aria-pressed="false" title="Cinematic orbit">
                 Orbit
               </button>

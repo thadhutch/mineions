@@ -35,6 +35,13 @@ log and SQLite history live in the ignored runtime directory.
 - Pick a companion, yourself or a nearby mob in **Free camera**. **Orbit** circles
   the current target. Selecting a companion card also filters the journal.
   The camera switches between surface and cave views as the target moves.
+- **1st person** follows a live actor at eye level. Drag to look around,
+  double-click to face forward again, and scroll to change the field of view.
+  **Exit POV** returns to the overview. The dashboard reconstructs this view
+  from saved blocks and live positions. Pitch and exact eye height require
+  updated plugin telemetry. Older snapshots use a level gaze and estimated height.
+  **Layers → Block textures** toggles original pixel patterns independently in
+  each view. They start on in first person and off in the overview.
 - **Caves** shows stacked passages in 3D. Zooming out widens the vertical
   range from 32 to 144 blocks around Y, bounded by world height. Use **Side view**
   for a low-angle 3D overview. Drag to rotate, Shift-drag to pan vertically,

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { size, stride, index, material } from '../dashboard/blocks.js'
-import { buildVolume, caveRadius } from '../dashboard/mesh.js'
+import { buildVolume, caveRadius, blockAtlas } from '../dashboard/mesh.js'
 import { parts } from '../dashboard/models.js'
 
 function volume() {
@@ -135,4 +135,51 @@ test('open tile edges stay clear and stacked tunnels have separate roofs', () =>
     cave.ceilings.filter((_, i) => i % 18 === 1),
     [12, 9, -2],
   )
+})
+
+test('first person keeps the inside surfaces and respects torch and digging edits', () => {
+  const v = volume()
+  const view = buildVolume(
+    v,
+    10,
+    [
+      [0, 10, 0, 'TORCH'],
+      [0, 11, 0, 'AIR'],
+    ],
+    false,
+    8,
+    true,
+  )
+  assert.deepEqual(view.torches, [[32, 10, 32]])
+  assert.equal(view.walls.length + view.ceilings.length, 0)
+  // Horizontal quads at the bottom and top of this opening face inward.
+  const normals = []
+  for (let i = 0; i < view.pos.length; i += 12) {
+    const [x, y, z, a, b, c, d, e, f] = view.pos.slice(i, i + 9)
+    if (y === b && y === e)
+      normals.push([y, (c - z) * (d - x) - (a - x) * (f - z)])
+  }
+  assert.deepEqual(normals, [
+    [10, 1],
+    [12, -1],
+  ])
+  assert.equal(view.rgb.length, view.pos.length)
+  assert.ok(view.rgb.every(Number.isFinite))
+  assert.equal(view.uv.length * 3, view.pos.length * 2)
+  assert.ok(view.uv.every((n) => n >= 0 && n <= 1))
+})
+test('block textures are deterministic and toggle without changing terrain', () => {
+  const atlas = blockAtlas()
+  assert.deepEqual(atlas, blockAtlas())
+  assert.equal(atlas.length, 64 * 64 * 4)
+  assert.ok(new Set(atlas).size > 32)
+  assert.ok(atlas.every((n, i) => i % 4 !== 3 || n === 255))
+  for (const y of [null, 10]) {
+    const mesh = buildVolume(volume(), y, [
+      [0, 10, 0, 'AIR'],
+      [0, 11, 0, 'AIR'],
+    ])
+    assert.ok(mesh.uv.length > 0)
+    assert.equal(mesh.uv.length * 3, mesh.pos.length * 2)
+  }
 })
