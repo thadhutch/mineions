@@ -1,0 +1,62 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Mineions · Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,#20372e)}main{max-width:1120px;margin:auto}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}button:focus-visible{outline:3px solid #ed9848}button:hover{filter:brightness(1.14)}h1,h2,h3,p{margin:0}small,.mono,time{font:11px/1.4 var(--font-mono,monospace);letter-spacing:.02em}header,.row,.brand,.line{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin:5px 0 14px}.brand{font-weight:850;letter-spacing:-1px;font-size:22px;gap:8px}.label{font:600 10px var(--font-mono,monospace);letter-spacing:.13em;text-transform:uppercase}.demo{border:1px solid var(--border,#bbb);padding:4px 8px;border-radius:5px;font:11px var(--font-mono,monospace)}.push{margin-left:auto}.face{width:42px;height:42px;display:block;image-rendering:pixelated;flex-shrink:0}.face.mini{width:27px;height:27px}.tab{font-size:12px;padding:6px 11px;border-radius:6px;font-weight:600}section{border-radius:var(--radius,12px);overflow:hidden}b{font-weight:680}time{white-space:nowrap}.line{gap:10px;padding:10px 0;align-items:baseline;font-size:13px}.line b{width:48px;flex:none}.line:last-child{padding-bottom:0}.line time{opacity:.62}.line span{flex:1}.vitals{font:11px var(--font-mono,monospace);display:flex;align-items:center;gap:5px}.vitals svg:nth-of-type(2){margin-left:8px}svg{vertical-align:middle;flex-shrink:0}button[aria-pressed=true]{font-weight:750}button{touch-action:manipulation}
+@media(max-width:540px){.line{font-size:12px;gap:6px}.line b{width:43px}.brand{font-size:19px}.tab{padding:5px 7px}.label{font-size:9px}.optional{display:none!important}}
+</style>
+<script>
+const $=id=>document.getElementById(id), names=['Alder','Willow'], data=[['Mining iron','26, 32, 18',18,16,'Stone pickaxe','14 raw iron · 9 coal · 36 cobble'],['Hunting','16, 76, 17',14,19,'Stone sword','3 raw beef · 1 furnace · 7 coal']]
+const cube='<svg width="29" height="31" viewBox="0 0 30 32"><path fill="#8fc06a" d="M1 8 15 1 29 8 15 15Z"/><path fill="#428653" d="M1 8 15 15V31L1 24Z"/><path fill="#225b44" d="M29 8 15 15V31L29 24Z"/><path fill="#cee892" d="m9 8 6-3 6 3-6 3Z"/><path stroke="#fff" stroke-width="2" d="M5 15v4m5-1v4m10-4v4m5-7v4"/></svg>'
+function face(i,mini=false){
+let colors=i?['#533128','#a24b2d','#ce6b37','#f4b780','#fff7d8','#316850','#e38e67','#ed9650']:['#2d2528','#57372c','#82543b','#e1a573','#ffefd0','#37516b','#ab6849','#b57e50'];
+let pixels=i?['1112221111','1227272221','1222122211','1223332210','1133333211','1435335341','1233663321','1233333321','1123333211','1205555021']:['0111211110','1222127211','1122211221','0123333210','0133333310','0454334540','0333663330','0133333310','0011661100','0001111000'];
+return '<svg class="face '+(mini?'mini':'')+'" viewBox="0 0 10 10" shape-rendering="crispEdges">'+pixels.map((r,y)=>[...r].map((a,x)=>'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+colors[a]+'"/>').join('')).join('')+'</svg>'}
+function vitals(i){return '<div class="vitals"><svg width="14" height="12" viewBox="0 0 14 12"><path fill="#ec6556" d="M2 0H6V2H8V0H12V2H14V6H12V8H10V10H8V12H6V10H4V8H2V6H0V2H2Z"/></svg>'+data[i][2]+'/20 <svg width="14" height="14" viewBox="0 0 14 14"><path fill="#d58a3b" d="M5 0H12V2H14V8H12V10H6V8H4V2H5Z"/><path fill="#c4a87f" d="M4 8H7V11H4V14H0V10H4Z"/></svg>'+data[i][3]+'/20</div>'}
+const events=[['14:32','Willow','I’ve got enough beef for both of us. Where’s your staircase?','Chat'],['14:31','Alder','Found a vein at Y 32. Follow the torches down from the bridge.','Chat'],['14:30','Alder','Mined 3 raw iron · 14 of 24 collected','Work'],['14:28','Willow','Started a food run after running low on bread.','Work'],['14:26','Alder','The west tunnel opens into lava. I’m heading east.','Chat'],['14:23','Willow','Climbed 32 steps to daylight.','Work']]
+function feed(mode='All',who='',light=false){
+$('feed').innerHTML=events.filter(e=>(mode=='All'||mode==e[3])&&(!who||e[1]==who)).slice(0,light?5:3).map(([t,n,s,k])=>'<div class="line"><time>'+t+'</time><b style="color:'+(n=='Alder'?(light?'#426650':'#9ad7a5'):(light?'#a1552c':'#f1b578'))+'">'+n+'</b><span>'+s+'</span></div>').join('')}
+</script>
+<style>
+.map{position:relative;isolation:isolate;background:#96b663}.map canvas{display:block;width:100%;height:clamp(320px,49vw,490px);image-rendering:pixelated}.map .pin,.overlay,.zoom,.scale{position:absolute;background:#152c28f5;color:#f6fbf7;box-shadow:0 3px 10px #152b2836;border-radius:8px}.map .pin{display:flex;align-items:center;gap:6px;transform:translate(-50%,-100%);padding:5px 9px 5px 5px;font-size:12px;font-weight:bold}.pin:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-6px;border-top:7px solid #152c28;border-inline:6px solid transparent}.pin[aria-pressed=true]{outline:3px solid #fff6d7}.overlay{top:14px;left:14px;padding:4px}.overlay button[aria-pressed=true],.tabs button[aria-pressed=true]{background:#395448;color:#fff}.scale{bottom:12px;left:14px;padding:6px 10px}.zoom{bottom:12px;right:14px;display:grid}.zoom button{font-size:20px;width:32px;height:32px}.zoom button+button{border-top:1px solid #ffffff40}.panel{margin-top:10px;background:#142621;color:#f4f7ed;padding:16px}.crew{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.crew button{background:#1d342e;color:#f5f6ec;padding:14px;text-align:left;border-radius:var(--radius,12px);border:2px solid transparent}.crew button[aria-pressed=true]{border-color:#90c797}.crew h3{font-size:16px}.crew small{display:block;margin:4px 0 0;color:#abc3b8}.panel h2{font-size:15px}.line{border-top:1px solid #ffffff19}.tabs{display:flex;color:#c3d2cb;margin:0 0 11px}.crew .mono{color:#c8e2d6;font-weight:400}.details{font-size:12px;color:#c6decc;padding:10px 0 0;font-weight:400}.sky{font-size:12px}.sky i{color:#db9a39;font-style:normal;font-size:18px}@media(max-width:560px){.crew button{padding:10px}.crew .row{flex-wrap:wrap;gap:6px}.crew .face{width:30px;height:30px}.vitals{margin:4px 0}.crew .mono{font-size:10px}.tabs{gap:4px}.map canvas{height:300px}}
+</style>
+<main><header><div class=brand id=brand></div><div class="row sky"><span class=optional>Overworld　·</span><i>☀</i> Day 38 <span class=demo>Demo</span></div></header>
+<section class=map><canvas id=map></canvas><div class=overlay><button class=tab onclick="layer(0)" aria-pressed=true>Surface</button><button class=tab onclick="layer(1)">Caves</button></div><div id=pins></div><div class=zoom><button onclick="zoom(1)" aria-label="Zoom in">+</button><button onclick="zoom(-1)" aria-label="Zoom out">−</button></div><small class=scale id=scale></small></section>
+<div class=crew id=crew></div>
+<section class=panel><div class="tabs row"><h2 style="color:white" id=title>Activity</h2><div class=push></div><button class=tab onclick="filter(this)" aria-pressed=true>All</button><button class=tab onclick="filter(this)">Chat</button><button class=tab onclick="filter(this)">Work</button></div><div id=feed></div></section></main>
+<script>
+$('brand').innerHTML=cube+'Mineions'
+let focusId=-1,mode='All',cave=0,z=1;
+function filter(el){mode=el.textContent;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b===el));feed(mode,names[focusId])}
+function select(i){focusId=focusId==i?-1:i;update()}
+function layer(i){cave=i;document.querySelectorAll('.overlay button').forEach((b,k)=>b.setAttribute('aria-pressed',k==i));draw()}
+function zoom(d){z=Math.min(1.5,Math.max(.8,z+d*.2));draw()}
+function update(){
+$('crew').innerHTML=names.map((n,i)=>'<button aria-pressed="'+(i===focusId)+'" onclick="select('+i+')"><div class=row>'+face(i)+'<div><h3>'+n+'</h3><span class=mono>'+data[i][0]+'</span></div><div class=push>'+vitals(i)+'<small>'+data[i][1]+'</small></div></div>'+(i===focusId?'<div class=details>'+data[i].slice(4).join(' · ')+'</div>':'')+'</button>').join('')
+$('title').textContent=names[focusId]||'Activity';feed(mode,names[focusId]);draw()}
+function draw(){
+let c=$('map'),ctx=c.getContext('2d'),w=c.width=320,h=c.height=164,seed=794;
+let rand=()=>((seed=seed*16807%2147483647)/2147483647),r=(x,y,a,b,col)=>{ctx.fillStyle=col;ctx.fillRect(Math.round(x),Math.round(y),a,b)}
+ctx.translate(w/2,h/2);ctx.scale(z,z);ctx.translate(-w/2,-h/2)
+let river=y=>151+Math.sin(y/31)*26+Math.cos(y/13)*8-y*.06,field=(x,y)=>Math.cos(x/23+y/18)+Math.sin(y/16-x/37)+Math.sin(x/10+y/31)*.39;
+for(let y=-32;y<202;y+=2)for(let x=-48;x<374;x+=2){
+let a=field(x,y),d=Math.abs(x-river(y))-12-3*Math.cos(y/9),t=rand(),col;
+if(cave)col=['#192327','#202a30','#303b40','#394448','#485353'][Math.max(0,Math.min(4,Math.floor(2+a+t*.45)))];
+else if(d<0)col=d>-2?'#73c6ac':d>-5?'#4ba9a6':t>.91?'#499ba7':'#388b9e';
+else if(d<2.5)col=t>.55?'#e4cf8e':'#edddaa';
+else col=['#5f8c48','#69994e','#7aa551','#88b35b','#96bc64','#aac46c','#bacc77'][Math.min(6,Math.max(0,Math.floor(a*1.35+3+t*.63)))];
+r(x,y,2,2,col)}
+function path(points,color,width){ctx.beginPath();points.forEach(([x,y])=>ctx.lineTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+let road=[[-20,131],[35,114],[74,116],[95,100],[132,87],[164,86],[201,86],[228,70],[245,53],[300,37],[360,42]];
+if(!cave){
+path(road,'#ae9755',6);path(road,'#ddbd70',4)
+for(let j=0;j<1300;j++){let x=Math.floor(rand()*395)-40,y=Math.floor(rand()*222)-30;if(Math.abs(x-river(y))<21||Math.abs(y-95+x*.32-40)<10||Math.hypot(x-118,y-81)<35||Math.hypot(x-226,y-57)<23||Math.hypot(x-82,y-110)<20||field(x,y)>-.1&&rand()>.16)continue;
+let k=rand()>.5?'#3b743e':'#4b8644',l=rand()>.5?'#689d4d':'#58954a';r(x+1,y+3,8,6,'#26462765');r(x-1,y,8,7,'#275838');r(x-2,y+1,10,4,k);r(x,y-2,6,8,k);r(x-1,y-1,6,5,l);r(x,y-2,3,2,'#88b55b')}
+for(let x=135;x<=177;x+=3){r(x,81,3,12,'#754833');r(x,81,2,10,'#c28b51');if(x%9===0){r(x,80,2,3,'#583c2e');r(x,90,2,3,'#583c2e')}}
+function house(x,y){r(x+3,y+4,21,16,'#25362666');r(x,y,20,15,'#623931');r(x+1,y,18,12,'#a7472c');r(x+1,y,18,6,'#dd7440');r(x-1,y+5,22,2,'#f49c56');r(x+14,y-2,3,4,'#686258');r(x+8,y+12,4,4,'#432f25')}
+house(106,68);house(124,92);house(81,90);
+r(130,63,20,14,'#76502d');for(let i=0;i<5;i++)r(131+i*4,64,2,12,i==2?'#41aabd':'#eac859')
+for(let i=0;i<95;i++){let x=rand()*340,y=rand()*170;if(Math.abs(x-river(y))>20)r(x,y,1,1,rand()>.5?'#ffe589':'#e5eac5')}
+}else{for(let j=0;j<100;j++){let x=rand()*350,y=rand()*164;r(x,y,3,2,rand()>.6?'#e29a58':'#151b21')}path(road,'#121a20',15);path(road,'#665648',6);path([[65,66],[85,86],[98,87],[142,91],[159,116],[196,116],[208,146]],'#121a20',12)}
+ctx.setLineDash([2,3]);path([[119,85],[95,100],[80,111],[78,116]],'#fff9dc',1.5);path([[137,86],[194,86],[218,70],[236,62]],'#fff9dc',1.5)
+$('pins').innerHTML=[[78,116],[236,62]].map(([x,y],i)=>'<button class=pin onclick="select('+i+')" aria-pressed="'+(i==focusId)+'" style="left:'+(50+(x/3.2-50)*z)+'%;top:'+(50+(y/1.64-50)*z)+'%">'+face(i,true)+names[i]+'</button>').join('');$('scale').textContent='├────┤ '+Math.round(32/z)+' blocks'}
+update()
+</script></html>

@@ -1,0 +1,745 @@
+const $ = (id) => document.getElementById(id),
+  names = ['Alder', 'Willow']
+const cube =
+  '<svg width="29" height="31" viewBox="0 0 30 32"><path fill="#8fc06a" d="M1 8 15 1 29 8 15 15Z"/><path fill="#428653" d="M1 8 15 15V31L1 24Z"/><path fill="#225b44" d="M29 8 15 15V31L29 24Z"/><path fill="#cee892" d="m9 8 6-3 6 3-6 3Z"/><path stroke="#fff" stroke-width="2" d="M5 15v4m5-1v4m10-4v4m5-7v4"/></svg>'
+function face(i, mini = false) {
+  let colors = i
+    ? [
+        '#533128',
+        '#a24b2d',
+        '#ce6b37',
+        '#f4b780',
+        '#fff7d8',
+        '#316850',
+        '#e38e67',
+        '#ed9650',
+      ]
+    : [
+        '#2d2528',
+        '#57372c',
+        '#82543b',
+        '#e1a573',
+        '#ffefd0',
+        '#37516b',
+        '#ab6849',
+        '#b57e50',
+      ]
+  let pixels = i
+    ? [
+        '1112221111',
+        '1227272221',
+        '1222122211',
+        '1223332210',
+        '1133333211',
+        '1435335341',
+        '1233663321',
+        '1233333321',
+        '1123333211',
+        '1205555021',
+      ]
+    : [
+        '0111211110',
+        '1222127211',
+        '1122211221',
+        '0123333210',
+        '0133333310',
+        '0454334540',
+        '0333663330',
+        '0133333310',
+        '0011661100',
+        '0001111000',
+      ]
+  return (
+    '<svg class="face ' +
+    (mini ? 'mini' : '') +
+    '" viewBox="0 0 10 10" shape-rendering="crispEdges">' +
+    pixels
+      .map((r, y) =>
+        [...r]
+          .map(
+            (a, x) =>
+              '<rect x="' +
+              x +
+              '" y="' +
+              y +
+              '" width="1" height="1" fill="' +
+              colors[a] +
+              '"/>',
+          )
+          .join(''),
+      )
+      .join('') +
+    '</svg>'
+  )
+}
+function vitals(b) {
+  return (
+    '<div class="vitals"><svg width="14" height="12" viewBox="0 0 14 12"><path fill="#ec6556" d="M2 0H6V2H8V0H12V2H14V6H12V8H10V10H8V12H6V10H4V8H2V6H0V2H2Z"/></svg>' +
+    (b.health == null ? '–' : Math.round(b.health * 10) / 10) +
+    '/20 <svg width="14" height="14" viewBox="0 0 14 14"><path fill="#d58a3b" d="M5 0H12V2H14V8H12V10H6V8H4V2H5Z"/><path fill="#c4a87f" d="M4 8H7V11H4V14H0V10H4Z"/></svg>' +
+    (b.food ?? '–') +
+    '/20</div>'
+  )
+}
+function scene(i) {
+  let ctx = $('scene' + i).getContext('2d'),
+    seed = 92,
+    random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    r = (x, y, w, h, c) => {
+      ctx.fillStyle = c
+      ctx.fillRect(Math.floor(x), Math.floor(y), w, h)
+    }
+  let pal = i
+    ? [
+        '#f1a46e',
+        '#ffc47c',
+        '#ffda91',
+        '#ca8154',
+        '#97604a',
+        '#535338',
+        '#303e30',
+      ]
+    : [
+        '#293755',
+        '#425679',
+        '#8090a1',
+        '#546582',
+        '#3e5064',
+        '#263b4d',
+        '#172935',
+      ]
+  for (let k = 0; k < 3; k++) r(0, k * 14, 180, 18, pal[k])
+  if (!i)
+    for (let k = 0; k < 38; k++)
+      r(random() * 180, random() * 25, 1, 1, '#fffde4')
+  r(116, 13, 15, 15, i ? '#fff0ac' : '#ebf3db')
+  if (!i) r(121, 10, 13, 14, pal[0])
+  for (let k = 0; k < 12; k++)
+    r(
+      random() * 180,
+      random() * 23 + 10,
+      random() * 23 + 4,
+      2,
+      i ? '#ffe8ac85' : '#b8ced841',
+    )
+  for (let layer = 0; layer < 4; layer++) {
+    for (let x = 0; x < 180; x += 2) {
+      let y =
+        Math.floor(
+          (32 +
+            layer * 10 +
+            Math.sin(x * 0.051 + layer * 4) * 7 +
+            Math.cos(x * 0.144 + layer) * 3 +
+            random() * 2) /
+            2,
+        ) * 2
+      r(x, y, 2, 80, pal[layer + 3])
+      if (layer > 0 && random() < 0.17) {
+        let a = 4 + random() * 9
+        r(x, y - a, 2, a + 1, pal[layer + 3])
+        for (let k = 0; k < 4; k++)
+          r(x - k, y - a + 2 * k - 4, 2 * k + 2, 3, pal[layer + 3])
+      }
+    }
+  }
+  if (!i) {
+    for (let j = 0; j < 2; j++) {
+      let x = 83 + j * 47
+      r(x, 39, 5, 34, '#483937')
+      r(x, 39, 2, 34, '#806250')
+    }
+    r(80, 38, 59, 6, '#674c3a')
+    r(80, 38, 59, 2, '#997751')
+    r(104, 44, 1, 6, '#191920')
+    r(101, 49, 7, 8, '#bc6a30')
+    r(102, 50, 5, 5, '#ffdd71')
+    for (let j = 0; j < 15; j++) {
+      let x = 145 + random() * 33,
+        y = 44 + random() * 25
+      r(x, y, 5, 4, '#56606a')
+      r(x, y, 2, 2, '#dc996a')
+    }
+  } else {
+    for (let x of [72, 153, 166]) {
+      r(x, 6, 5, 68, '#eee3b9')
+      for (let j = 0; j < 10; j++) r(x + random() * 3, j * 7, 3, 2, '#493e35')
+      for (let j = 0; j < 23; j++)
+        r(
+          x - 15 + random() * 24,
+          random() * 18,
+          9,
+          8,
+          ['#813d2d', '#ac4a2c', '#d76632', '#ed8938'][j % 4],
+        )
+    }
+    for (let j = 0; j < 25; j++)
+      r(random() * 180, 61 + random() * 10, 2, 2, j % 2 ? '#e5ae56' : '#7a983d')
+  }
+}
+
+let state,
+  tile,
+  slice = null,
+  selected = '',
+  mode = 'All',
+  paused = false,
+  previous = '',
+  drag = null,
+  zoom = 1
+let center,
+  requestId = 0,
+  loadedFor = '',
+  timer
+const esc = (s) =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  )
+const human = (s) =>
+  String(s ?? '')
+    .toLowerCase()
+    .replaceAll('_', ' ')
+const xyz = (p) => (p ? [p.x, p.y, p.z].join(', ') : 'Unknown')
+const time = (t) =>
+  new Date(t).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+const death = (b) => {
+  if (!b.death) return null
+  const [world, x, y, z] = b.death.split(' ')
+  return { world, x: +x, y: +y, z: +z }
+}
+const clock = (t) =>
+  [Math.floor((t / 1000 + 6) % 24), Math.floor((t % 1000) * 0.06)]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+function task(s) {
+  if (s.recipe) return 'Craft ' + human(s.recipe)
+  if (s.action === 'share') return 'Share ' + s.count + ' ' + human(s.item)
+  if (s.count) return 'Gather ' + s.count + ' ' + s.action
+  return (
+    {
+      mine: 'Work toward iron armor',
+      bench: 'Find a workbench',
+      surface: 'Reach the surface',
+      food: 'Get a meal',
+    }[s.action] || s.action
+  )
+}
+function goal(b) {
+  const step = b.steps[0],
+    inv = b.inventory || {}
+  let amount, target, label
+  if (step?.count && step.action !== 'share') {
+    label =
+      step.action === 'iron'
+        ? 'Raw iron'
+        : step.action === 'wood'
+          ? 'Logs'
+          : step.action === 'stone'
+            ? 'Cobblestone'
+            : 'Coal'
+    target = step.count
+    const re = {
+      iron: /^RAW_IRON$/,
+      wood: /_LOG$/,
+      stone: /^COBBLE(STONE|D_DEEPSLATE)$/,
+      coal: /^COAL$/,
+    }[step.action]
+    amount = Object.entries(inv).reduce(
+      (sum, [k, v]) => sum + (re.test(k) ? v : 0),
+      0,
+    )
+  } else if (!step || step.action === 'mine') {
+    label = 'Iron armor'
+    target = 4
+    amount = Object.values(b.equipment ?? {}).filter((x) =>
+      /^(IRON|DIAMOND|NETHERITE)_(HELMET|LEGGINGS|BOOTS|CHESTPLATE)$/.test(x),
+    ).length
+  } else
+    return (
+      '<div class="goal"><b>' +
+      esc(task(step)) +
+      '</b><small>Next step</small></div>'
+    )
+  if (b.inventory == null)
+    return '<div class="goal">No inventory snapshot yet</div>'
+  return (
+    '<div class="goal"><b>' +
+    label +
+    '</b><small>' +
+    amount +
+    ' / ' +
+    target +
+    '</small></div><div class="track">' +
+    Array.from(
+      { length: target },
+      (_, j) => '<i class="' + (j < amount ? 'full' : '') + '"></i>',
+    ).join('') +
+    '</div>'
+  )
+}
+function cards() {
+  for (const [i, n] of names.entries()) {
+    const b = state.bots[n],
+      online = state.connected && b.online
+    const summary = online
+      ? b.progress.split(' logs=')[0]
+      : b.steps.length
+        ? 'Queued · ' + task(b.steps[0])
+        : 'Last saved · ' + b.job
+    const details =
+      '<p><b>' +
+      esc(b.goal) +
+      '</b></p><ol>' +
+      b.steps.map((s) => '<li>' + esc(task(s)) + '</li>').join('') +
+      '</ol>' +
+      (b.blocked ? '<p class="blocked">' + esc(b.blocked) + '</p>' : '') +
+      (b.lastResult ? '<p>' + esc(b.lastResult) + '</p>' : '') +
+      (online ? '<p>' + esc(b.progress) + '</p>' : '') +
+      '<p><b>Equipped</b></p><div class="items">' +
+      (Object.entries(b.equipment ?? {})
+        .map(
+          ([k, v]) => '<span>' + esc(human(k) + ' · ' + human(v)) + '</span>',
+        )
+        .join('') || 'None recorded') +
+      '</div>' +
+      '<p><b>Inventory</b></p><div class="items">' +
+      (Object.entries(b.inventory ?? {})
+        .map(([k, v]) => '<span>' + esc(human(k)) + ' × ' + v + '</span>')
+        .join('') || 'Empty') +
+      '</div>' +
+      (b.death ? '<p>Last death · ' + esc(b.death) + '</p>' : '')
+    $('loc' + i).textContent = xyz(b.pos)
+    $('status' + i).innerHTML =
+      '<i class="dot ' +
+      (online ? 'on' : '') +
+      '"></i>' +
+      (online
+        ? b.thinking
+          ? 'Thinking'
+          : b.blocked
+            ? 'Blocked'
+            : 'Online'
+        : 'Offline')
+    $('info' + i).innerHTML =
+      '<div class="row"><h2>' +
+      n +
+      '</h2>' +
+      vitals(b) +
+      '</div><p class="summary" title="' +
+      esc(summary) +
+      '">' +
+      esc(summary) +
+      '</p>' +
+      goal(b)
+    if ($('d' + i).innerHTML !== details) $('d' + i).innerHTML = details
+    $('sheet' + i).classList.toggle('selected', selected === n)
+  }
+}
+function journal() {
+  if (!state) return
+  const list = (paused || state.events).filter(
+    (e) =>
+      (mode === 'All' || e.kind === mode) && (!selected || selected === e.name),
+  )
+  const key = JSON.stringify(list)
+  if (previous === key) return
+  previous = key
+  const el = $('feed'),
+    before = el.scrollHeight,
+    scroll = el.scrollTop
+  el.innerHTML =
+    list
+      .map((e) => {
+        const chat = e.kind === 'Chat',
+          i = +(e.name === 'Willow')
+        return (
+          '<div class="entry ' +
+          (chat ? '' : 'log ') +
+          (i ? 'w ' : '') +
+          (e.kind === 'Opus' ? 'opus' : '') +
+          '">' +
+          (chat ? face(i, true) : '') +
+          '<div><b>' +
+          esc(e.name) +
+          '</b>' +
+          (chat ? '<br>' : e.kind === 'Opus' ? ' · Opus ' : ' · ') +
+          esc(e.text) +
+          '</div>' +
+          '<time title="' +
+          esc(new Date(e.at).toLocaleString()) +
+          '">' +
+          time(e.at) +
+          '</time></div>'
+        )
+      })
+      .join('') ||
+    '<div class="empty">No matching events in recent history.</div>'
+  el.scrollTop = scroll > 5 ? Math.max(0, scroll + el.scrollHeight - before) : 0
+}
+function select(name, focus = true) {
+  selected = name
+  $('who').value = name
+  $('feed').scrollTop = 0
+  cards()
+  journal()
+  const p = state.bots[name]?.pos
+  if (focus && p?.world === state.world) {
+    center = { x: p.x, z: p.z }
+    if (slice !== null) {
+      slice = p.y
+      $('depth').value = slice
+    }
+    loadMap()
+  }
+  paint()
+}
+function home() {
+  const p = state.home || state.camp || { x: 0, z: 0 }
+  const group = [
+    p,
+    ...names
+      .map((n) => state.bots[n].pos)
+      .filter(
+        (q) =>
+          q?.world === state.world && Math.hypot(q.x - p.x, q.z - p.z) < 55,
+      ),
+  ]
+  const mid = (key) =>
+    Math.round(group.reduce((a, b) => a + b[key], 0) / group.length)
+  center = { x: mid('x'), z: mid('z') }
+  zoom = 1
+  loadMap()
+  paint()
+}
+function setLayer(y) {
+  slice = y
+  $('surface').setAttribute('aria-pressed', y === null)
+  $('caves').setAttribute('aria-pressed', y !== null)
+  $('slice').hidden = y === null
+  if (y !== null) $('depth').value = y
+  loadMap()
+}
+async function loadMap(force = false) {
+  const key = [Math.round(center.x), Math.round(center.z), slice].join('/')
+  if (!force && loadedFor === key) return
+  const id = ++requestId
+  try {
+    const q = new URLSearchParams({
+      x: Math.round(center.x),
+      z: Math.round(center.z),
+    })
+    if (slice !== null) q.set('y', slice)
+    const response = await fetch('/terrain?' + q)
+    if (!response.ok) throw Error()
+    const data = await response.json()
+    if (id !== requestId) return
+    loadedFor = key
+    tile = data
+    const bytes = atob(tile.pixels),
+      img = document.createElement('canvas')
+    img.width = img.height = tile.size
+    const ctx = img.getContext('2d'),
+      s = tile.size
+    for (let j = 0; j < s * s; j++) {
+      const x = j % s,
+        z = Math.floor(j / s),
+        kind = bytes.charCodeAt(j * 2),
+        h = bytes.charCodeAt(j * 2 + 1)
+      const slope =
+        z && x
+          ? (h - bytes.charCodeAt(2 * (j - s) + 1)) * 0.6 +
+            (h - bytes.charCodeAt(2 * (j - 1) + 1)) * 0.4
+          : 0
+      const noise =
+        ((x + tile.left) * 919 + (z + tile.top) * 541 + x * z * 97) % 17
+      const light =
+        kind === 0
+          ? 0
+          : Math.min(33, Math.max(-37, slope * 10)) + (noise - 8) * 0.85
+      const hex = tile.colors[kind]
+      const channels = [1, 3, 5].map((k) =>
+        Math.round(parseInt(hex.slice(k, k + 2), 16) + light),
+      )
+      ctx.fillStyle = 'rgb(' + channels.join(',') + ')'
+      ctx.fillRect(x, z, 1, 1)
+    }
+    tile.img = img
+    $('warning').hidden = tile.loaded > 0
+    $('warning').textContent = 'No saved terrain here'
+    $('mapTime').textContent = 'Read at ' + time(tile.at)
+    paint()
+  } catch {
+    if (id !== requestId) return
+    $('warning').hidden = false
+    $('warning').textContent = 'Terrain unavailable'
+  }
+}
+function scale() {
+  return ($('map').clientWidth * zoom) / 128
+}
+function paint() {
+  if (!tile || !state) return
+  const c = $('map'),
+    w = (c.width = c.clientWidth),
+    h = (c.height = c.clientHeight),
+    ctx = c.getContext('2d'),
+    k = scale()
+  const px = (p) => Math.round(w / 2 + (p.x - center.x) * k),
+    pz = (p) => Math.round(h / 2 + (p.z - center.z) * k)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(
+    tile.img,
+    px({ x: tile.left }),
+    pz({ z: tile.top }),
+    Math.ceil(tile.size * k),
+    Math.ceil(tile.size * k),
+  )
+  if ($('trails').checked)
+    for (const [i, n] of names.entries()) {
+      const list = state.trails[n]
+      ctx.strokeStyle = i ? '#ffc174' : '#fcf7d6'
+      ctx.lineWidth = 2.5
+      ctx.setLineDash([4, 4])
+      ctx.beginPath()
+      let last
+      for (const p of list) {
+        if (slice !== null && Math.abs(slice - p.y) > 3) {
+          last = null
+          continue
+        }
+        if (
+          !last ||
+          p.at - last.at > 60000 ||
+          Math.hypot(p.x - last.x, p.z - last.z) > 12
+        )
+          ctx.moveTo(px(p), pz(p))
+        else ctx.lineTo(px(p), pz(p))
+        last = p
+      }
+      ctx.stroke()
+    }
+  const markers = []
+  function pin(p, text, cls = '', name = '') {
+    if (!p || p.world !== state.world) return
+    const x = px(p),
+      y = pz(p)
+    if (x < 0 || y < 0 || x > w || y > h) return
+    const elem = name ? 'button' : 'span'
+    markers.push(
+      '<' +
+        elem +
+        ' class="pin ' +
+        cls +
+        '" data-name="' +
+        name +
+        '" title="' +
+        esc((name || 'Marker') + ' · ' + xyz(p)) +
+        '" aria-pressed="' +
+        (name !== '' && selected === name) +
+        '" style="left:' +
+        x +
+        'px;top:' +
+        y +
+        'px">' +
+        text +
+        '</' +
+        elem +
+        '>',
+    )
+  }
+  if ($('bases').checked) {
+    pin(state.camp, '⚑ Camp', 'place')
+    pin(state.home, '⌂ Home', 'place')
+  }
+  if ($('deaths').checked)
+    for (const n of names) pin(death(state.bots[n]), '✝ ' + n, 'place lost')
+  pin(state.player, 'You', 'place')
+  for (const [i, n] of names.entries()) {
+    const b = state.bots[n],
+      p = b.pos
+    if (!p) continue
+    const other = state.bots[names[1 - i]].pos
+    const near =
+      other &&
+      Math.abs(px(p) - px(other)) < 103 &&
+      Math.abs(pz(p) - pz(other)) < 48
+    const below =
+      pz(p) < 55 || (near && (pz(p) > pz(other) || (pz(p) === pz(other) && i)))
+    pin(
+      p,
+      face(i, true) + n + (slice === null ? '' : ' · ' + p.y),
+      below ? 'below' : '',
+      n,
+    )
+  }
+  const html = markers.join('')
+  if ($('markers').dataset.render !== html) {
+    $('markers').innerHTML = html
+    $('markers').dataset.render = html
+  }
+  $('coords').textContent =
+    'X ' +
+    Math.round(center.x) +
+    '  Z ' +
+    Math.round(center.z) +
+    '   ·   ' +
+    (slice === null ? 'Surface' : 'Y ' + slice) +
+    '   ·   ' +
+    zoom +
+    '×'
+}
+
+$('brand').innerHTML = cube + 'Mineions'
+$('pair').innerHTML = names
+  .map(
+    (n, i) =>
+      '<section id="sheet' +
+      i +
+      '" class="sheet ' +
+      (i ? 'two' : '') +
+      '">' +
+      '<button class="portrait" id="p' +
+      i +
+      '" aria-label="Locate ' +
+      n +
+      ' and filter journal"><canvas width="180" height="72" id="scene' +
+      i +
+      '"></canvas>' +
+      '<span class="body"></span>' +
+      face(i) +
+      '<small class="loc" id="loc' +
+      i +
+      '"></small><span class="status" id="status' +
+      i +
+      '"></span></button>' +
+      '<div class="info"><div id="info' +
+      i +
+      '"></div><button class="expander" id="expand' +
+      i +
+      '" aria-expanded="false">Plan & inventory <b>+</b></button>' +
+      '<div class="details" id="d' +
+      i +
+      '" hidden></div></div></section>',
+  )
+  .join('')
+for (const [i, n] of names.entries()) {
+  scene(i)
+  $('p' + i).onclick = () => select(n === selected ? '' : n)
+  $('expand' + i).onclick = (e) => {
+    const d = $('d' + i)
+    d.hidden = !d.hidden
+    e.currentTarget.setAttribute('aria-expanded', !d.hidden)
+    e.currentTarget.lastChild.textContent = d.hidden ? '+' : '−'
+  }
+}
+$('markers').onclick = (e) => {
+  const n = e.target.closest('button')?.dataset.name
+  if (n) select(n === selected ? '' : n)
+}
+$('options').onclick = () => {
+  $('choices').hidden = !$('choices').hidden
+  $('options').setAttribute('aria-expanded', !$('choices').hidden)
+}
+for (const key of ['trails', 'bases', 'deaths']) $(key).onchange = paint
+$('depth').onchange = () =>
+  setLayer(Math.min(319, Math.max(-64, Math.round(Number($('depth').value)))))
+$('surface').onclick = () => setLayer(null)
+$('caves').onclick = () =>
+  setLayer(state.bots[selected]?.pos?.y ?? Number($('depth').value))
+$('plus').onclick = () => {
+  zoom = Math.min(6, zoom + 0.5)
+  paint()
+}
+$('minus').onclick = () => {
+  zoom = Math.max(1, zoom - 0.5)
+  paint()
+}
+$('center').onclick = home
+$('map').onpointerdown = (e) => {
+  $('map').setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, z: e.clientY, center }
+}
+$('map').onpointermove = (e) => {
+  if (!drag) return
+  center = {
+    x: drag.center.x + (drag.x - e.clientX) / scale(),
+    z: drag.center.z + (drag.z - e.clientY) / scale(),
+  }
+  paint()
+}
+$('map').onlostpointercapture = () => {
+  drag = null
+  loadMap()
+}
+window.addEventListener('resize', paint)
+$('tabs').onclick = (e) => {
+  if (e.target.tagName !== 'BUTTON') return
+  mode = e.target.textContent
+  for (const child of $('tabs').children)
+    child.setAttribute('aria-pressed', child === e.target)
+  $('feed').scrollTop = 0
+  journal()
+}
+$('who').onchange = () => select($('who').value)
+$('pause').onclick = () => {
+  paused = paused ? false : state.events
+  $('pause').textContent = paused ? '▶ Resume' : 'Ⅱ Pause'
+  $('pause').setAttribute('aria-pressed', Boolean(paused))
+  if (!paused) {
+    $('feed').scrollTop = 0
+    journal()
+  }
+}
+function connection(ok) {
+  $('connection').textContent = ok ? 'Server online' : 'Disconnected'
+  $('connection').classList.toggle('on', ok)
+}
+function render(s) {
+  state = s
+  $('layout').hidden = false
+  $('notice').hidden = true
+  connection(s.connected)
+  $('clock').innerHTML =
+    '<i>' +
+    (s.ticks < 12000 ? '☀' : '☾') +
+    '</i> Day ' +
+    s.day +
+    ' · ' +
+    clock(s.ticks) +
+    ' · ' +
+    esc(s.weather)
+  $('stamp').textContent =
+    (names.some((n) => s.bots[n].online) && s.connected
+      ? 'Live positions'
+      : 'Last known positions') +
+    ' · ' +
+    time(s.at)
+  $('usage').innerHTML =
+    '<span>Opus · past hour</span><span>' +
+    s.usage.calls +
+    ' calls · ' +
+    s.usage.errors +
+    ' errors</span>'
+  cards()
+  journal()
+  if (!center) home()
+  else paint()
+}
+const stream = new EventSource('/events')
+stream.onmessage = (e) => render(JSON.parse(e.data))
+stream.onerror = () => {
+  connection(false)
+  if (state) render({ ...state, connected: false, player: null })
+  else
+    $('notice').textContent = 'Waiting for the dashboard service to reconnect…'
+}
+setInterval(() => {
+  if (center && !drag && !document.hidden) loadMap(true)
+}, 30000)

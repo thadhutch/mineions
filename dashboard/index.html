@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#142923" />
+    <title>Mineions · Camp journal</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand" id="brand">Mineions</div>
+        <div id="clock"></div>
+        <div id="connection" role="status">Connecting…</div>
+      </header>
+      <div id="notice">Waiting for the Minecraft bridge…</div>
+      <div class="layout" hidden id="layout">
+        <div class="left">
+          <section class="map" aria-label="Overworld map">
+            <canvas
+              id="map"
+              aria-label="Terrain from saved chunks. Drag to pan."
+            ></canvas>
+            <div id="markers"></div>
+            <div class="layers cluster">
+              <button id="surface" aria-pressed="true">Surface</button
+              ><button id="caves" aria-pressed="false">Caves</button>
+            </div>
+            <div id="slice" class="cluster" hidden>
+              <label
+                >Y
+                <input id="depth" type="number" min="-64" max="319" value="32"
+              /></label>
+            </div>
+            <div class="cluster options">
+              <button
+                id="options"
+                aria-expanded="false"
+                aria-label="Map layers"
+              >
+                ☷ <span>Layers</span>
+              </button>
+            </div>
+            <div class="choices" id="choices" hidden>
+              <label
+                ><input type="checkbox" checked id="trails" /> Movement
+                trails</label
+              >
+              <label
+                ><input type="checkbox" checked id="bases" /> Camp & home</label
+              >
+              <label><input type="checkbox" id="deaths" /> Last deaths</label>
+              <small>Saved terrain · 30s refresh</small>
+              <small id="mapTime"></small>
+            </div>
+            <div class="cluster zoom">
+              <button
+                id="center"
+                title="Center on camp"
+                aria-label="Center on camp"
+              >
+                ⌂</button
+              ><button id="plus" aria-label="Zoom in">+</button
+              ><button id="minus" aria-label="Zoom out">−</button>
+            </div>
+            <div id="coords" class="cluster"></div>
+            <div id="warning" hidden></div>
+          </section>
+          <div class="pair" id="pair"></div>
+        </div>
+        <section class="book">
+          <div class="bookHead">
+            <div class="row">
+              <h1>Camp journal</h1>
+              <button id="pause" aria-pressed="false">Ⅱ Pause</button>
+            </div>
+            <div class="row controls">
+              <div class="row tabs" id="tabs">
+                <button aria-pressed="true">All</button><button>Chat</button
+                ><button>Work</button><button>Opus</button>
+              </div>
+              <select id="who" aria-label="Filter journal by companion">
+                <option value="">Both</option>
+                <option>Alder</option>
+                <option>Willow</option>
+              </select>
+            </div>
+          </div>
+          <div
+            id="feed"
+            tabindex="0"
+            aria-label="Activity and conversations"
+          ></div>
+          <footer id="usage"></footer>
+        </section>
+      </div>
+      <div class="foot">
+        <span>Overworld · Read only</span><span id="stamp"></span>
+      </div>
+    </main>
+  </body>
+</html>

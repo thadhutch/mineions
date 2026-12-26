@@ -1,0 +1,144 @@
+import http from 'node:http'
+import fs from 'node:fs'
+import { Worker } from 'node:worker_threads'
+import { Journal } from './history.js'
+import { fileURLToPath } from 'node:url'
+
+process.chdir(fileURLToPath(new URL('../', import.meta.url)))
+fs.mkdirSync('runtime', { recursive: true })
+const journal = new Journal('runtime/dashboard.sqlite')
+journal.loadLogs()
+const clients = new Set(),
+  cache = new Map(),
+  waiting = new Map()
+const worker = new Worker(new URL('./terrain.js', import.meta.url))
+const port = Number(process.env.MINEIONS_PORT || 4317)
+let state = '',
+  usage = [],
+  updated = 0
+function refresh() {
+  try {
+    journal.refresh()
+    if (Date.now() - updated > 30000) {
+      const file = 'runtime/usage.jsonl'
+      if (fs.existsSync(file))
+        usage = fs
+          .readFileSync(file, 'utf8')
+          .trim()
+          .split('\n')
+          .slice(-1500)
+          .flatMap((line) => {
+            try {
+              return [JSON.parse(line)]
+            } catch {
+              return []
+            }
+          })
+      updated = Date.now()
+    }
+    const s = journal.snapshot(
+      JSON.parse(
+        fs.readFileSync('data/plugins/Mineions/dashboard.json', 'utf8'),
+      ),
+    )
+    const hour = usage.filter((e) => e.at > Date.now() / 1000 - 3600)
+    s.usage = { calls: hour.length, errors: hour.filter((e) => e.error).length }
+    state = JSON.stringify(s)
+  } catch {
+    if (!state) return
+    const stale = JSON.parse(state)
+    stale.connected = false
+    delete stale.player
+    for (const bot of Object.values(stale.bots)) bot.online = false
+    state = JSON.stringify(stale)
+  }
+  for (const c of clients)
+    if (!c.writableNeedDrain) c.write('data: ' + state + '\n\n')
+}
+refresh()
+setInterval(refresh, 1000)
+setInterval(() => {
+  journal.db.prepare('DELETE FROM trail WHERE at<?').run(Date.now() - 86400000)
+  journal.db
+    .prepare('DELETE FROM events WHERE at<?')
+    .run(Date.now() - 30 * 86400000)
+}, 3600000)
+worker.on('message', (tile) => {
+  const key = [tile.left, tile.top, tile.y].join('/')
+  const data = JSON.stringify(tile)
+  cache.set(key, { at: Date.now(), data })
+  if (cache.size > 12) cache.delete(cache.keys().next().value)
+  for (const r of waiting.get(key) ?? []) r.end(data)
+  waiting.delete(key)
+})
+const pages = new Map([
+  ['/', 'index.html'],
+  ['/app.js', 'app.js'],
+  ['/style.css', 'style.css'],
+])
+http
+  .createServer((req, res) => {
+    function reject(code) {
+      res.writeHead(code)
+      res.end()
+    }
+    if (
+      !['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host) ||
+      req.method !== 'GET'
+    )
+      return reject(403)
+    if (req.headers['sec-fetch-site'] === 'cross-site') return reject(403)
+    const url = new URL(req.url, 'http://localhost')
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    )
+    if (pages.has(url.pathname)) {
+      const file = pages.get(url.pathname)
+      res.setHeader(
+        'Content-Type',
+        { html: 'text/html', css: 'text/css', js: 'text/javascript' }[
+          file.split('.')[1]
+        ] + '; charset=utf-8',
+      )
+      return res.end(fs.readFileSync('dashboard/' + file))
+    }
+    if (url.pathname === '/events') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        Connection: 'keep-alive',
+      })
+      res.write('retry: 2000\n\n')
+      if (state) res.write('data: ' + state + '\n\n')
+      clients.add(res)
+      res.on('close', () => clients.delete(res))
+      return
+    }
+    res.setHeader('Content-Type', 'application/json')
+    if (url.pathname === '/state') return state ? res.end(state) : reject(503)
+    if (url.pathname !== '/terrain') return reject(404)
+    const q = url.searchParams,
+      x = Number(q.get('x')),
+      z = Number(q.get('z')),
+      y = q.has('y') ? Number(q.get('y')) : null
+    if (
+      ![x, z, y ?? 0].every(Number.isSafeInteger) ||
+      Math.max(Math.abs(x), Math.abs(z)) > 30000000 ||
+      y > 319 ||
+      y < -64
+    )
+      return reject(400)
+    const key = [(x >> 4) * 16 - 96, (z >> 4) * 16 - 96, y].join('/')
+    const hit = cache.get(key)
+    if (hit && Date.now() - hit.at < 30000) return res.end(hit.data)
+    if (!waiting.has(key)) {
+      if (waiting.size >= 8) return reject(429)
+      waiting.set(key, [])
+      worker.postMessage({ x, z, y })
+    }
+    waiting.get(key).push(res)
+  })
+  .listen(port, '127.0.0.1', () =>
+    console.log('Mineions at http://127.0.0.1:' + port),
+  )

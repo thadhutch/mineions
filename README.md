@@ -8,6 +8,30 @@ See the [companion guide](bridge/README.md) for installation and controls.
 Press T in Java Edition, type `Alder, follow me` and press Return.
 Alder and Willow can gather materials and work toward full iron armor with `/mineions mine`. The live code uses server-side players. Mineflayer is only an offline prototype.
 
+## Camp journal and map
+
+Open [Mineions on this Mac](http://127.0.0.1:4317) once the dashboard is running.
+The read-only service binds to loopback. Keep it local since it shows chat,
+coordinates and inventory without a sign-in. It adds no Claude requests.
+
+With Node 22.13 or newer, installed dependencies (`npm ci`) and the Mineions
+0.8.0 plugin running, use `npm run dashboard` from the checkout. Or run
+`python3 dashboard/start.py` for the current macOS login session. Stop the
+background copy with `python3 dashboard/start.py --stop`. The service
+log and SQLite history live in the ignored runtime directory.
+
+- Select a portrait or map pin to locate a companion and filter the journal.
+  Expand a card to see the remaining plan, obstacles, equipment and inventory.
+- Drag to pan. Switch to Caves for a horizontal slice and choose the Y level.
+  Pins show projected positions. Layers controls trails, home and last deaths.
+- The plugin publishes a snapshot once per second. Terrain is read from saved
+  Overworld chunks every 30 seconds and may lag until Paper saves. No chunks
+  are generated. Offline cards show the last known state.
+- The journal includes the latest 180 companion chat, work and decision events.
+  Pause freezes this feed only. History is local, with 30 days of journal events
+  and one day of sampled movement retained. The map shows the last 120 samples.
+  The Opus counter summarizes local CLI calls for the past hour.
+
 ## Start on a Mac
 
 Install Docker with Compose and run these commands from the repository root.

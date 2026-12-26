@@ -170,6 +170,17 @@ public final class Mineions extends JavaPlugin implements Listener {
         saveConfig();
     }
 
+    Player leader(){return Bukkit.getPlayer(owner);}
+    JsonObject dashboard(String n){
+        JsonObject state=planners.get(n).observation();
+        state.addProperty("job",current(n));
+        state.addProperty("progress",contacts.containsKey(n)?"Defending against "+contacts.get(n).getType():
+            !meals.get(n).status().isEmpty()?meals.get(n).status():
+            Crew.ERRANDS.contains(current(n))?crew.status(n):
+            workers.containsKey(n)?workers.get(n).status():current(n));
+        state.addProperty("thinking",waiting.containsKey(n));
+        return state;
+    }
     public void onEnable() {
         lights.addAll(getConfig().getStringList("lights"));
         Bukkit.getScheduler().runTask(this,()->crafting=new Crafting(this));
@@ -191,6 +202,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         homestead=new Homestead(this);
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this,this::pulse,10,5);
+        Bukkit.getScheduler().runTaskTimer(this,new Telemetry(this)::tick,20,20);
     }
     Player bot(String name) {
         Player p = Bukkit.getPlayerExact("NPC_"+name);
