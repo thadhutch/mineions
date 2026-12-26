@@ -1,0 +1,9 @@
+{
+  "position": [0, 65, 0],
+  "health": 20, "food": 20, "tick": 1200, "threat": false,
+  "inventory": {"bread": 2, "rotten_flesh": 3},
+  "shelters": [
+    {"id":"hut","position":[4,65,0],"dry":true,"lit":true,"roof":true,"walkable":true,"clear":true},
+    {"id":"ledge","position":[1,65,1],"dry":true,"lit":false,"roof":false,"walkable":true,"clear":true}
+  ]
+}

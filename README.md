@@ -68,3 +68,30 @@ Run `sh check.sh` to query the Java and Bedrock listeners inside Docker
 and print the current allowlist. This does not test Xbox discovery or account
 linking. The local defaults use a 512 MiB initial heap, a 1536 MiB maximum
 and short view and simulation distances to share Docker memory with other apps.
+
+## First night with Alder and Willow
+
+Use Node 22.12+ and run `npm ci`, then `npm test`. Open Claude Code from
+this checkout and type `/first-night` to ask two Opus subagents to plan
+one simulated outing. This uses Claude Code usage. The agents have read-only
+tools. The parent saves the plan under ignored runtime/ and runs the exercise.
+For a deterministic run without Claude, use `npm run rehearse`.
+
+Alder picks a prepared shelter and daylight deadline. Willow budgets food and
+travel. Both plan for **one** companion. Local rules interrupt following to
+eat, flee or return. The scenarios are independent examples, not a world
+simulation. The body adapter has only been tested against a fake bot. It cannot
+yet build a shelter, find food, defend itself or guarantee a route to safety.
+
+### Before a live run
+
+1. Verify a compatible client in an isolated test world. Mineflayer 4.39.1
+   lists 26.1 as its latest tested version and lacks 26.4.1 data. Keep the
+   existing world on its current version with online authentication enabled.
+2. For a standard separate Java bot, use its own licensed profile and
+   allowlist it without operator privileges. Never reuse a connected player.
+3. Connect a test runner to real observations, verify the shelter entrance and
+   prepare food in Survival. Recheck the plan at the start of each shift.
+   Never feed the example coordinates into a real session.
+4. Test navigation, failed paths, low health, food depletion, water, night,
+   disconnects and a manual stop before bringing a companion into the main world.
