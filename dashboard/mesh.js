@@ -33,6 +33,7 @@ export function buildVolume(
   cutTrees = false,
   radius = 16,
   interior = false,
+  daylight = 1,
 ) {
   const data = tile.bytes.slice(),
     surface = centerY === null,
@@ -203,17 +204,18 @@ export function buildVolume(
         a[1] !== c[1],
         a[0] !== b[0] && a[1] === c[1],
       )
-      const left = (id % 8) / 8,
-        base = Math.floor(id / 8) / 8
+      // Each 16px face has an 8px gutter to keep adjacent tiles out of mipmaps.
+      const left = (id % 8) / 8 + 8 / 256,
+        base = Math.floor(id / 8) / 8 + 8 / 256
       clientUV.push(
         left,
         base,
-        left + 0.125,
+        left + 16 / 256,
         base,
-        left + 0.125,
-        base + 0.125,
+        left + 16 / 256,
+        base + 16 / 256,
         left,
-        base + 0.125,
+        base + 16 / 256,
       )
       for (const point of [a, b, c, d]) {
         const { glow, ao } = lighting(...point)
@@ -296,7 +298,7 @@ export function buildVolume(
           (surface ? 1 : 0.85 + (0.36 * (y - centerY)) / radius)
         if (interior) {
           voxelID = ids[index(x, y, z)]
-          s = y >= surfaces[j] ? 1.2 : 0.58
+          s = y >= surfaces[j] ? 0.13 + daylight * 1.07 : 0.38
         }
         const t = m === 4 ? 1 : heat,
           X = x + 1,
@@ -322,6 +324,7 @@ export function buildVolume(
     }
   return {
     pos,
+    blocks: interior ? data : null,
     uv,
     clientUV,
     illumination,
@@ -390,4 +393,28 @@ export function blockAtlas() {
       }
   }
   return pixels
+}
+
+// Traverse only the voxels under the crosshair, in order of ray entry.
+export function targetBlock(origin, direction, read, reach = 4.5) {
+  if (
+    !origin.every(Number.isFinite) ||
+    !direction.every(Number.isFinite) ||
+    !Number.isFinite(reach)
+  )
+    return null
+  const cell = origin.map(Math.floor)
+  const step = direction.map(Math.sign)
+  const stride = direction.map((v) => (v ? Math.abs(1 / v) : Infinity))
+  const next = direction.map((v, i) =>
+    v ? (cell[i] + (v > 0 ? 1 : 0) - origin[i]) / v : Infinity,
+  )
+  while (true) {
+    const axis = next.indexOf(Math.min(...next))
+    if (next[axis] > reach) return null
+    cell[axis] += step[axis]
+    next[axis] += stride[axis]
+    const m = read(...cell)
+    if (m && m !== 2 && m !== 3 && m !== 4) return cell
+  }
 }

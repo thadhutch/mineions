@@ -17,6 +17,17 @@ const prefix = 'assets/minecraft/'
 const local = (id) => id?.replace(/^minecraft:/, '')
 const slots = ['helmet', 'chestplate', 'leggings', 'boots', 'shield', 'sword']
 const hud = {
+  hud_hotbar: 'hotbar',
+  hud_selected: 'hotbar_selection',
+  hud_crosshair: 'crosshair',
+  hud_xp: 'experience_bar_background',
+  hud_xp_fill: 'experience_bar_progress',
+  hud_armor: 'armor_full',
+  hud_armor_half: 'armor_half',
+  hud_armor_empty: 'armor_empty',
+  hud_air: 'air',
+  hud_air_half: 'air_bursting',
+  hud_air_empty: 'air_empty',
   hud_heart: 'heart/full',
   hud_heart_half: 'heart/half',
   hud_heart_empty: 'heart/container',

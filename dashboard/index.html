@@ -30,14 +30,25 @@
             ></canvas>
             <div id="markers"></div>
             <div id="eyeHud" hidden>
-              <img id="handItem" class="sprite" alt="" hidden />
+              <div id="grip">
+                <img id="handItem" class="sprite" alt="" hidden />
+              </div>
               <div class="survival">
-                <div id="healthBar"></div>
-                <div id="handSlot"></div>
-                <div id="foodBar"></div>
+                <div class="meters">
+                  <div id="armorBar" hidden></div>
+                  <div id="airBar" hidden></div>
+                  <div id="healthBar"></div>
+                  <div id="foodBar"></div>
+                </div>
+                <div id="xp" hidden>
+                  <div></div>
+                  <b></b>
+                </div>
+                <div id="hotbar" hidden></div>
+                <div id="handSlot" hidden></div>
               </div>
             </div>
-            <div id="crosshair" hidden aria-hidden="true">+</div>
+            <div id="crosshair" hidden aria-hidden="true"></div>
             <div class="layers cluster">
               <button id="surface" aria-pressed="true">Surface</button
               ><button id="caves" aria-pressed="false">Caves</button>

@@ -9,7 +9,12 @@ import {
   blockFaces,
   faceIndex,
 } from '../dashboard/blocks.js'
-import { buildVolume, caveRadius, blockAtlas } from '../dashboard/mesh.js'
+import {
+  buildVolume,
+  caveRadius,
+  blockAtlas,
+  targetBlock,
+} from '../dashboard/mesh.js'
 import { parts } from '../dashboard/models.js'
 
 function volume() {
@@ -224,7 +229,17 @@ test('first person uses distinct local faces for common blocks and preserves ore
     view.clientUV.some(
       (u, i) =>
         i % 8 === 0 &&
-        u * 8 + Math.round(view.clientUV[i + 1] * 8) * 8 === voxel('GRANITE'),
+        Math.floor(u * 8) + Math.floor(view.clientUV[i + 1] * 8) * 8 ===
+          voxel('GRANITE'),
     ),
   )
+})
+
+test('crosshair finds the nearest reachable solid face in negative and positive coordinates', () => {
+  const read = (x, y, z) =>
+    y === 10 && z === 0 ? { 1: 2, 2: 3, 3: 1, 4: 1, '-2': 1 }[x] : 0
+  assert.deepEqual(targetBlock([0.5, 10.5, 0.5], [1, 0, 0], read), [3, 10, 0])
+  assert.deepEqual(targetBlock([0, 10.5, 0.5], [-1, 0, 0], read), [-2, 10, 0])
+  assert.equal(targetBlock([0.5, 10.5, 0.5], [1, 0, 0], read, 2), null)
+  assert.equal(targetBlock([0.5, 10.5, 0.5], [0, 1, 0], read), null)
 })

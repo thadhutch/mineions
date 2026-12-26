@@ -1,7 +1,7 @@
 import * as T from './three.module.min.js'
 import { parts } from './models.js'
-import { buildVolume, caveRadius, blockAtlas } from './mesh.js'
-import { size as N, stride, blockFaces } from './blocks.js'
+import { buildVolume, caveRadius, blockAtlas, targetBlock } from './mesh.js'
+import { size as N, stride, blockFaces, index, bottom } from './blocks.js'
 
 const $ = (id) => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
@@ -12,7 +12,7 @@ const format = (a) => a.label || a.type.replaceAll('_', ' ').toLowerCase()
 // client. Keep the generated atlas for machines without that installation.
 async function loadClientFaces() {
   const image = document.createElement('canvas')
-  image.width = image.height = 128
+  image.width = image.height = 256
   const ctx = image.getContext('2d')
   ctx.imageSmoothingEnabled = false
   const faces = await Promise.all(
@@ -31,8 +31,8 @@ async function loadClientFaces() {
   if (!faces[1]) return null
   for (let id = 1; id < faces.length; id++) {
     const src = faces[id] ?? faces[1],
-      x = (id % 8) * 16,
-      y = 112 - Math.floor(id / 8) * 16
+      x = (id % 8) * 32 + 8,
+      y = 232 - Math.floor(id / 8) * 32
     const name = blockFaces[id]
     ctx.drawImage(src, 0, 0, src.width, src.width, x, y, 16, 16)
     const tint =
@@ -49,6 +49,12 @@ async function loadClientFaces() {
       ctx.fillRect(x, y, 16, 16)
       ctx.globalCompositeOperation = 'source-over'
     }
+    // Extrude edge pixels across the empty border around this face.
+    for (const i of [0, 15])
+      ctx.drawImage(image, x + i, y, 1, 16, x + (i ? 16 : -8), y, 8, 16)
+    for (const i of [0, 15]) {
+      ctx.drawImage(image, x - 8, y + i, 32, 1, x - 8, y + (i ? 16 : -8), 32, 8)
+    }
   }
   const map = new T.CanvasTexture(image)
   map.colorSpace = T.SRGBColorSpace
@@ -62,12 +68,13 @@ export function createViewer(syncDepth) {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   const scene = new T.Scene(),
-    lens = new T.PerspectiveCamera(74, 1, 0.035, 90),
+    lens = new T.PerspectiveCamera(70, 1, 0.035, 90),
     overview = new T.OrthographicCamera(-50, 50, 50, -50, 0.1, 700)
   let camera = overview,
     eye = false,
     lookX = 0,
     lookY = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const textureSettings = [false, true]
   const atlas = new T.DataTexture(blockAtlas(), 64, 64)
   atlas.magFilter = T.NearestFilter
@@ -79,6 +86,38 @@ export function createViewer(syncDepth) {
   renderer.autoClear = false
   const world = new T.Group()
   scene.add(world)
+  const outline = new T.LineSegments(
+    new T.EdgesGeometry(new T.BoxGeometry(1.004, 1.004, 1.004)),
+    new T.LineBasicMaterial({
+      color: 0x0d1012,
+      transparent: true,
+      opacity: 0.75,
+    }),
+  )
+  outline.visible = false
+  scene.add(outline)
+  const sight = new T.Vector3()
+  function highlight() {
+    const cell = targetBlock(
+      lens.position.toArray(),
+      lens.getWorldDirection(sight).toArray(),
+      (x, y, z) => {
+        x -= tile.left
+        z -= tile.top
+        if (
+          x >= 0 &&
+          x < N &&
+          z >= 0 &&
+          z < N &&
+          y >= bottom &&
+          y < bottom + stride
+        )
+          return mesh.blocks[index(x, y, z)]
+      },
+    )
+    outline.visible = !!cell
+    if (cell) outline.position.set(cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5)
+  }
   const sun = new T.DirectionalLight(0xfff0cd, 2.1)
   sun.position.set(18, 32, 10)
   figures.add(sun, new T.HemisphereLight(0xfffcee, 0xc6cfdf, 1.8))
@@ -245,6 +284,21 @@ export function createViewer(syncDepth) {
       if (child.isGridHelper) child.material.dispose()
     }
     world.clear()
+    const daylight =
+      clamp(
+        0.5 + 2 * Math.cos(((frame.ticks - 6000) * Math.PI) / 12000),
+        0,
+        1,
+      ) * (frame.weather === 'Clear' ? 1 : 0.68)
+    const horizon = new T.Color(0x11192e).lerp(new T.Color(0xb4cbdd), daylight)
+    canvas.style.setProperty(
+      '--sky',
+      '#' +
+        new T.Color(0x080f25)
+          .lerp(new T.Color(0x81acf0), daylight)
+          .getHexString(),
+    )
+    canvas.style.setProperty('--horizon', '#' + horizon.getHexString())
     const eyeY = eye ? Math.floor(posAt(follow)?.y ?? ty) : null
     mesh = buildVolume(
       tile,
@@ -253,6 +307,7 @@ export function createViewer(syncDepth) {
       $('canopy').checked === false,
       eye ? 24 : caveRadius(distance),
       eye,
+      daylight,
     )
     world.position.set(tile.left, 0, tile.top)
     const geometry = new T.BufferGeometry()
@@ -262,7 +317,7 @@ export function createViewer(syncDepth) {
     geometry.setIndex(mesh.indices)
     world.add(new T.Mesh(geometry, material))
     scene.fog = eye
-      ? new T.Fog(centerY === null ? 0xb4cbdd : 0x151c27, 9, 26)
+      ? new T.Fog(centerY === null ? horizon : 0x151c27, 9, 26)
       : centerY === null
         ? null
         : haze
@@ -411,8 +466,13 @@ export function createViewer(syncDepth) {
       const amount = Math.ceil(value) - 2 * i
       const img = new Image()
       img.alt = ''
-      if (amount > 0)
-        unit.style.backgroundImage = 'url(/icons/hud_' + icon + '_empty.png)'
+      if (amount > 0 && icon !== 'air') {
+        const bg = new Image()
+        bg.alt = ''
+        bg.src = '/icons/hud_' + icon + '_empty.png'
+        bg.onerror = () => bg.remove()
+        unit.append(bg)
+      }
       img.src =
         '/icons/hud_' +
         icon +
@@ -423,17 +483,85 @@ export function createViewer(syncDepth) {
       el.append(unit)
     }
   }
+  let beltKey = ''
+  function belt(a) {
+    const bar = $('hotbar'),
+      xp = $('xp')
+    const available = a.hotbar?.length === 9
+    bar.hidden = xp.hidden = !available
+    if (!available) return false
+    const key = JSON.stringify([
+      a.hotbar,
+      a.selectedSlot,
+      a.offhand,
+      a.level,
+      a.xp,
+    ])
+    if (key === beltKey) return true
+    beltKey = key
+    bar.replaceChildren()
+    const add = (stack, index) => {
+      const node = document.createElement('div')
+      node.className = index === -1 ? 'offhand' : 'beltSlot'
+      if (index === a.selectedSlot) node.classList.add('equipped')
+      bar.append(node)
+      if (!stack || !/^[A-Z0-9_]{1,80}$/.test(stack.id)) return
+      const icon = new Image()
+      icon.className = 'sprite'
+      icon.alt = stack.id.toLowerCase().replaceAll('_', ' ')
+      icon.src = '/icons/' + stack.id.toLowerCase() + '.png'
+      icon.onerror = () => node.prepend(icon.alt.slice(0, 2))
+      node.append(icon)
+      if (stack.count > 1) {
+        const amount = document.createElement('b')
+        amount.textContent = stack.count
+        node.append(amount)
+      }
+      if (stack.remaining != null) {
+        const wear = document.createElement('i')
+        const f = clamp(stack.remaining, 0, 1)
+        wear.style.setProperty('--left', (Math.round(f * 13) / 13) * 100 + '%')
+        wear.style.setProperty(
+          '--color',
+          'hsl(' + Math.round(f * 120) + ' 100% 48%)',
+        )
+        node.append(wear)
+      }
+    }
+    a.hotbar.forEach(add)
+    if (a.offhand) add(a.offhand, -1)
+    xp.firstElementChild.style.clipPath =
+      'inset(0 ' + (100 - clamp(a.xp, 0, 1) * 100) + '% 0 0)'
+    xp.lastElementChild.textContent = a.level || ''
+    xp.setAttribute(
+      'aria-label',
+      'Level ' + a.level + ' · ' + Math.round(a.xp * 100) + '%',
+    )
+    return true
+  }
   function survival(a, moving) {
     const bot = frame.bots[a.label]
     meter('healthBar', 'heart', a.health, 'Health')
-    meter('foodBar', 'food', bot?.food, 'Hunger')
+    meter('foodBar', 'food', a.food ?? bot?.food, 'Hunger')
+    meter('armorBar', 'armor', a.armor || null, 'Armor')
+    meter('airBar', 'air', a.air == null ? null : Math.ceil(a.air * 20), 'Air')
+    const hasBelt = belt(a)
+    $('grip').style.setProperty(
+      '--brightness',
+      String(0.54 + (0.46 * (a.light ?? 12)) / 15),
+    )
+    $('grip').classList.toggle(
+      'empty',
+      a.kind === 'player' && (!a.held || a.held === 'AIR'),
+    )
     const item = $('handItem'),
       slot = $('handSlot')
     const id =
       /^[A-Z0-9_]{1,80}$/.test(a.held) && a.held !== 'AIR' ? a.held : ''
+    slot.hidden = hasBelt || !id
     if (item.dataset.id !== id) {
       item.dataset.id = id
-      item.hidden = slot.hidden = !id
+      item.hidden = !id
       slot.replaceChildren()
       slot.classList.remove('missing')
       if (id) {
@@ -456,14 +584,40 @@ export function createViewer(syncDepth) {
         slot.append(icon)
       }
     }
-    item.classList.toggle('walking', moving)
-    item.classList.toggle('swinging', !!a.swing)
+    const grip = $('grip')
+    grip.classList.toggle('walking', moving)
+    if (
+      a.swing &&
+      !reduced.matches &&
+      grip.dataset.swing !== String(frame.at)
+    ) {
+      grip.dataset.swing = frame.at
+      grip.animate(
+        [
+          { translate: '0 0', rotate: '0deg' },
+          { translate: '-48% -9%', rotate: '-47deg', offset: 0.39 },
+          { translate: '0 0', rotate: '0deg' },
+        ],
+        { duration: 340, easing: 'ease-out' },
+      )
+    }
   }
+  let hideTimer
+  function showTools() {
+    const map = canvas.parentElement
+    map.classList.remove('immersive')
+    clearTimeout(hideTimer)
+    if (eye) hideTimer = setTimeout(() => map.classList.add('immersive'), 2100)
+  }
+  for (const event of ['pointermove', 'pointerdown', 'focusin', 'keydown'])
+    canvas.parentElement.addEventListener(event, showTools)
   function switchEye(value) {
     eye = value
+    outline.visible = false
+    showTools()
     camera = eye ? lens : overview
     lookX = lookY = 0
-    lens.fov = 74
+    lens.fov = 70
     orbit = false
     canvas.parentElement.classList.toggle('eyes', eye)
     $('pov').setAttribute('aria-pressed', eye)
@@ -832,8 +986,14 @@ export function createViewer(syncDepth) {
             0,
             'YXZ',
           )
+          if (actor.moving && !reduced.matches) {
+            const stride = t * 0.011
+            lens.position.y -= Math.abs(Math.sin(stride)) * 0.035
+            lens.rotateZ(Math.sin(stride) * 0.009)
+          }
           lens.updateProjectionMatrix()
           lens.updateMatrixWorld()
+          highlight()
           people(t)
           renderer.clear()
           renderer.render(scene, lens)

@@ -39,9 +39,11 @@ log and SQLite history live in the ignored runtime directory.
   from each companion card. Alternatively select a target and press **First
   person**. Drag to look around, double-click to reset, scroll to zoom and use
   **Exit view** to return. The dashboard reconstructs the scene from saved
-  blocks and live positions, gaze and eye height. Health, companion hunger
-  and the held item come from the server. The inventory feed does not include
-  hotbar slot order.
+  blocks and live positions, gaze and eye height. Move the pointer or tap
+  to reveal the camera controls. The survival HUD for you and the companions
+  shows the nine real hotbar slots, selection, counts, durability, offhand,
+  health, hunger, armor, air and XP. Lighting, hand motion and block outlines
+  are estimated by the viewer.
 - **Layers → Block textures** defaults on in first person. It reads common
   block faces from the same local Java client as the inventory icons. Other
   blocks use representative materials. Without the client, the viewer falls

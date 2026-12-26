@@ -74,6 +74,32 @@ final class Telemetry implements Listener {
         }
         return out;
     }
+    private JsonElement slot(ItemStack item){
+        if(item==null || item.isEmpty())return JsonNull.INSTANCE;
+        JsonObject slot=new JsonObject();
+        slot.addProperty("id",item.getType().name());
+        slot.addProperty("count",item.getAmount());
+        int max=item.getType().getMaxDurability();
+        if(max>0 && item.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable d && d.hasDamage())
+            slot.addProperty("remaining",Math.max(0,1.0-d.getDamage()/(double)max));
+        return slot;
+    }
+    private void survivalHud(Player player,JsonObject a){
+        var inv=player.getInventory();
+        JsonArray slots=new JsonArray();
+        for(int i=0;i<9;i++)slots.add(slot(inv.getItem(i)));
+        a.add("hotbar",slots);
+        a.addProperty("selectedSlot",inv.getHeldItemSlot());
+        a.add("offhand",slot(inv.getItemInOffHand()));
+        a.addProperty("food",player.getFoodLevel());
+        a.addProperty("xp",player.getExp());
+        a.addProperty("level",player.getLevel());
+        var armor=player.getAttribute(org.bukkit.attribute.Attribute.ARMOR);
+        a.addProperty("armor",armor==null?0:Math.floor(armor.getValue()));
+        if(player.getRemainingAir()<player.getMaximumAir())
+            a.addProperty("air",Math.max(0,player.getRemainingAir())/(double)Math.max(1,player.getMaximumAir()));
+        a.addProperty("light",player.getEyeLocation().getBlock().getLightLevel());
+    }
     private JsonObject actor(LivingEntity e,String label){
         Location l=e.getLocation();
         JsonObject a=new JsonObject();
@@ -94,6 +120,7 @@ final class Telemetry implements Listener {
         if(e instanceof Player player){
             a.addProperty("held",player.getInventory().getItemInMainHand().getType().name());
             a.addProperty("swing",swung.contains(player.getEntityId()));
+            if("You".equals(label)||"Willow".equals(label)||"Alder".equals(label))survivalHud(player,a);
         }
         return a;
     }
