@@ -18,13 +18,13 @@ import org.bukkit.util.Vector;
 
 public final class Mineions extends JavaPlugin implements Listener {
     private static final List<String> NAMES = List.of("Alder","Willow");
-    private static final Set<String> FOOD = Set.of("BREAD","APPLE","COOKED_BEEF","COOKED_CHICKEN",
+    static final Set<String> FOOD = Set.of("BREAD","APPLE","COOKED_BEEF","COOKED_CHICKEN",
         "BAKED_POTATO","CARROT","COOKED_PORKCHOP","COOKED_MUTTON","COOKED_COD","COOKED_SALMON","SWEET_BERRIES","GLOW_BERRIES","DRIED_KELP","MELON_SLICE","BEETROOT","POTATO");
     private static final Pattern ADDRESS = Pattern.compile("(?i)^@?(alder|willow)[,: ]+(.+)$");
     private final Map<String,String> tasks = new HashMap<>();
     private final Map<String,Long> alerts = new HashMap<>();
     private final Map<String,Pending> waiting = new HashMap<>();
-    private record Pending(String id, long time, UUID player,boolean autonomous,UUID enemy) {}
+    private record Pending(String id, long time, UUID player,boolean autonomous,UUID enemy,boolean social) {}
     private final Map<String,String> lastState=new HashMap<>(), notes=new HashMap<>();
     private final Map<String,Long> nextTurn=new HashMap<>();
     private final Map<String,Deque<Long>> turns=new HashMap<>();
@@ -66,12 +66,14 @@ public final class Mineions extends JavaPlugin implements Listener {
     boolean placed(org.bukkit.block.Block b){return placed.contains(coords(b.getLocation()));}
     @EventHandler(ignoreCancelled=true,priority=EventPriority.MONITOR)
     public void placedBlock(org.bukkit.event.block.BlockPlaceEvent event){
+        if(event.getBlock().getType()==Material.WHEAT && NAMES.stream().anyMatch(n->event.getPlayer().equals(bot(n))))return;
         if(placed.add(coords(event.getBlock().getLocation()))){
             getConfig().set("placed",new ArrayList<>(placed));
             saveConfig();
         }
     }
     void job(String n,String task){
+        crew.cancel(n);suspended.remove(n);projects.reset(n);
         Work w=workers.remove(n);
         if(w!=null) w.release();
         tasks.put(n,task);lastState.remove(n);nextTurn.remove(n);
@@ -86,7 +88,65 @@ public final class Mineions extends JavaPlugin implements Listener {
         }
     }
     private Path queue;
-    private Crafting crafting;
+    Crafting crafting;
+    private Projects projects;
+    private Homestead homestead;
+    private Crew crew;
+    private final Map<String,Work> suspended=new HashMap<>();
+    private final Map<String,Long> nextErrandDecision=new HashMap<>();
+    private Location base;
+    Location home(){return base==null?null:base.clone();}
+    void setHome(Location loc){
+        base=loc.clone();
+        getConfig().set("home",base);
+        saveConfig();
+    }
+    boolean reserved(org.bukkit.block.Block b){return projects!=null&&projects.reserved(b);}
+    boolean placeOwned(Player p,org.bukkit.block.Block spot,Material material){
+        Location center=spot.getLocation().add(.5,.5,.5);
+        if(!material.isBlock() || !spot.getType().isAir() || p.getWorld()!=spot.getWorld() ||
+            camp(spot)||placed(spot)||!spot.getWorld().getWorldBorder().isInside(center)||
+            p.getEyeLocation().distanceSquared(center)>4.5*4.5||!visibleSpot(p,spot)||
+            !spot.getWorld().getNearbyEntities(center,.5,.5,.5,e->e instanceof LivingEntity).isEmpty())return false;
+        var below=spot.getRelative(0,-1,0);
+        if(material==Material.WHEAT && below.getType()!=Material.FARMLAND)return false;
+        Material cost=material==Material.WHEAT?Material.WHEAT_SEEDS:material;
+        ItemStack unit=new ItemStack(cost);
+        var inv=p.getInventory();
+        if(!inv.containsAtLeast(unit,1))return false;
+        var old=spot.getState();
+        spot.setType(material,false);
+        var event=new org.bukkit.event.block.BlockPlaceEvent(spot,old,below,unit.clone(),p,true,EquipmentSlot.HAND);
+        Bukkit.getPluginManager().callEvent(event);
+        if(event.isCancelled() || !event.canBuild() || spot.getType()!=material ||
+            !inv.containsAtLeast(unit,1) || !inv.removeItem(unit).isEmpty()){
+            old.update(true,false);return false;
+        }
+        p.swingMainHand();
+        return true;
+    }
+    private static boolean visibleSpot(Player p,org.bukkit.block.Block spot){
+        Location at=spot.getLocation();
+        for(double y:new double[]{.5,.9,.1})for(double x:new double[]{.5,.1,.9})for(double z:new double[]{.5,.1,.9})
+            if(p.hasLineOfSight(at.clone().add(x,y,z)))return true;
+        return false;
+    }
+    String current(String n){return tasks.getOrDefault(n,"mine");}
+    void progress(String n,String text){crew.progress(n,text);}
+    void finish(String n,String message){crew.finish(n,message);}
+    void suspend(String n,String task){
+        Work w=workers.remove(n);
+        if(w!=null){w.release();suspended.put(n,w);}
+        tasks.put(n,task);
+        lastState.remove(n);
+        nextErrandDecision.put(n,System.currentTimeMillis()+12000);
+    }
+    void restore(String n,String task){
+        Work w=suspended.remove(n);
+        job(n,task);
+        if(w!=null)workers.put(n,w);
+    }
+    @Override public void onDisable(){if(crew!=null)crew.save();}
     private final Set<String> lights=new HashSet<>();
     boolean ownLight(org.bukkit.block.Block b){return lights.contains(coords(b.getLocation()));}
     void light(org.bukkit.block.Block b){
@@ -105,18 +165,23 @@ public final class Mineions extends JavaPlugin implements Listener {
         owner = UUID.fromString(getConfig().getString("owner","00000000-0000-0000-0000-000000000000"));
         queue = getDataFolder().toPath().resolve("queue");
         queue.toFile().mkdirs();
+        base=getConfig().getLocation("home");
+        crew=new Crew(this);
+        projects=new Projects(this);
+        homestead=new Homestead(this);
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this,this::pulse,10,5);
     }
-    private Player bot(String name) {
+    Player bot(String name) {
         Player p = Bukkit.getPlayerExact("NPC_"+name);
         return p != null && !p.isOp() && p.getGameMode()==GameMode.SURVIVAL && !p.isDead() ? p : null;
     }
-    private String coords(Location l) {
+    String coords(Location l) {
         return l.getWorld().getName()+" "+l.getBlockX()+" "+l.getBlockY()+" "+l.getBlockZ();
     }
     void say(String name,String message) {
         String text = "["+name+"] "+message.replaceAll("[\\p{Cntrl}§]"," ");
+        crew.remember(text);
         Bukkit.getOnlinePlayers().forEach(p -> p.sendMessage(text));
         getLogger().info(text);
     }
@@ -127,19 +192,36 @@ public final class Mineions extends JavaPlugin implements Listener {
         if (m.matches()) {
             String name = m.group(1).equalsIgnoreCase("alder") ? "Alder":"Willow";
             String prompt = m.group(2);
-            Bukkit.getScheduler().runTask(this,()->ask(name,prompt,event.getPlayer()));
+            Bukkit.getScheduler().runTask(this,()->{
+                crew.remember("Owner to "+name+": "+prompt);
+                ask(name,prompt,event.getPlayer());
+            });
+        }
+    }
+    // fakeplayer's remove command disconnects the NPC and saves its inventory.
+    // Its default spawn uses world spawn, so preserve the exact logout location here.
+    private void park(){
+        if(lab || Bukkit.getPlayer(owner)!=null)return;
+        for(String n:NAMES){
+            Player p=bot(n);
+            if(p==null || p.getWorld().getEnvironment()!=World.Environment.NORMAL)continue;
+            getConfig().set("logout."+n,p.getLocation());
+            saveConfig();
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),"fp kill NPC_"+n);
         }
     }
     @EventHandler
     public void joined(PlayerJoinEvent event) {
         Player p=event.getPlayer();
-        if(!owner.equals(p.getUniqueId()) || !getConfig().getBoolean("firstJoin")) return;
+        if(!owner.equals(p.getUniqueId()))return;
+        crew.greet();
+        boolean first=getConfig().getBoolean("firstJoin");
         Bukkit.getScheduler().runTaskLater(this,()->{
             if(!p.isOnline() || p.getWorld().getEnvironment()!=World.Environment.NORMAL) return;
             getConfig().set("firstJoin",false);
             saveConfig();
             spawn(p,p);
-            p.sendMessage("Try: Alder, follow me  |  Willow, stand guard  |  /mineions status");
+            if(first)p.sendMessage("Try: Alder, follow me  |  Willow, stand guard  |  /mineions status");
         },60);
     }
     @EventHandler(ignoreCancelled=true)
@@ -148,11 +230,11 @@ public final class Mineions extends JavaPlugin implements Listener {
         for(String n:NAMES) if(p.getName().equals("NPC_"+n)) {
             var item=event.getItem();
             String type=item.getItemStack().getType().name();
-            boolean work="mine".equals(tasks.getOrDefault(n,"mine"));
+            boolean work=current(n).equals("mine") || Crew.ERRANDS.contains(current(n));
             if((item.getOwner()!=null && !p.getUniqueId().equals(item.getOwner())) || (!FOOD.contains(type) &&
                 !(work && (type.endsWith("_LOG") || type.endsWith("_PLANKS") || type.endsWith("_PICKAXE") ||
-                    type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("SHIELD") ||
-                    Set.of("COBBLESTONE","COAL","RAW_IRON","IRON_INGOT","COBBLED_DEEPSLATE","WHEAT",
+                    type.endsWith("_HOE") || type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("SHIELD") ||
+                    Set.of("COBBLESTONE","COAL","RAW_IRON","IRON_INGOT","COBBLED_DEEPSLATE","WHEAT","WHEAT_SEEDS","CHEST",
                         "STICK","CRAFTING_TABLE","FURNACE","CHARCOAL","IRON_HELMET","IRON_CHESTPLATE",
                         "IRON_LEGGINGS","IRON_BOOTS","TORCH").contains(type))) &&
                 !(type.endsWith("_LOG") && "gather".equals(tasks.get(n))))) event.setCancelled(true);
@@ -162,7 +244,7 @@ public final class Mineions extends JavaPlugin implements Listener {
     @EventHandler
     public void quit(org.bukkit.event.player.PlayerQuitEvent event){
         Player player=event.getPlayer();
-        if(owner.equals(player.getUniqueId()))NAMES.forEach(this::cancel);
+        if(owner.equals(player.getUniqueId())){NAMES.forEach(this::cancel);crew.save();}
         for(String n:NAMES)if(player.getName().equals("NPC_"+n)){
             cancel(n);
             Work w=workers.remove(n);
@@ -173,10 +255,11 @@ public final class Mineions extends JavaPlugin implements Listener {
     public void death(PlayerDeathEvent event) {
         Player p = event.getEntity();
         for (String name:NAMES) if (p.getName().equals("NPC_"+name)) {
+            getConfig().set("logout."+name,null);
             String at = coords(p.getLocation());
             getConfig().set("lastDeath."+name,at);
             saveConfig();
-            boolean working="mine".equals(tasks.getOrDefault(name,"mine"));
+            boolean working=current(name).equals("mine") || Crew.ERRANDS.contains(current(name));
             job(name,working?"mine":"stay");
             if(working && !lab && allowance(revivals,name,2)){
                 Bukkit.getScheduler().runTaskLater(this,()->{
@@ -193,6 +276,33 @@ public final class Mineions extends JavaPlugin implements Listener {
         if (!(s instanceof ConsoleCommandSender || s instanceof RemoteConsoleCommandSender ||
               (s instanceof Player p && owner.equals(p.getUniqueId())))) return true;
         if (a.length==0) return false;
+        if(a[0].equalsIgnoreCase("quiet") || a[0].equalsIgnoreCase("chat")){
+            crew.quiet(a[0].equalsIgnoreCase("quiet"));
+            s.sendMessage(crew.quiet()?"Casual conversation off.":"Casual conversation on.");return true;
+        }
+        if(a[0].equalsIgnoreCase("sethome") && s instanceof Player player){
+            if(player.getWorld().getEnvironment()!=World.Environment.NORMAL||!Work.safe(player.getLocation().getBlock())){
+                s.sendMessage("Stand on safe ground in the Overworld.");return true;
+            }
+            setHome(player.getLocation().getBlock().getLocation());
+            s.sendMessage("Companion home set at "+coords(base));return true;
+        }
+        if(a[0].equalsIgnoreCase("task") && a.length>=3){
+            for(String n:NAMES)if(n.equalsIgnoreCase(a[1])){
+                String task=a[2].toLowerCase(Locale.ROOT);
+                if(!Crew.ERRANDS.contains(task)||bot(n)==null)return false;
+                JsonObject order=new JsonObject();
+                if(task.equals("share")){
+                    if(a.length<4)return false;
+                    order.addProperty("item",a[3].toUpperCase(Locale.ROOT));
+                    if(a.length>4 && a[4].matches("[0-9]{1,2}"))order.addProperty("count",Integer.parseInt(a[4]));
+                }
+                cancel(n);
+                s.sendMessage(crew.begin(n,task,true,order)?n+" is starting "+task+".":"Could not start "+task+".");
+                return true;
+            }
+            return false;
+        }
         if(a[0].equalsIgnoreCase("usage")){usage(s,false);return true;}
         if (a[0].equalsIgnoreCase("stop")) {
             NAMES.forEach(this::cancel);
@@ -221,6 +331,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 s.sendMessage(n+" "+(p==null?"offline":coords(p.getLocation())+" hp="+p.getHealth()+
                     " food="+p.getFoodLevel()+" "+tasks.getOrDefault(n,"mine"))+
                     (contacts.containsKey(n)?" responding to "+contacts.get(n).getType():
+                    Crew.ERRANDS.contains(current(n))?" "+crew.status(n):
                     workers.containsKey(n)?" "+workers.get(n).status():"")+" last death="+getConfig().getString("lastDeath."+n,"none"));
             } else if (a[0].equalsIgnoreCase(n) && a.length>1) {
                 ask(n,String.join(" ",Arrays.copyOfRange(a,1,a.length)),s);
@@ -244,6 +355,12 @@ public final class Mineions extends JavaPlugin implements Listener {
         }
         for(String name:NAMES) {
             if(Bukkit.getPlayerExact("NPC_"+name)!=null) continue;
+            Location saved=getConfig().getLocation("logout."+name);
+            if(saved!=null && saved.getWorld()==ownerPlayer.getWorld()){
+                String resume="fp spawn "+name+" minecraft:overworld "+saved.getX()+" "+saved.getY()+" "+saved.getZ();
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(),resume);
+                continue;
+            }
             if(spots.isEmpty()){s.sendMessage("Need clear ground nearby.");break;}
             Location l=spots.remove(0);
             String line="fp spawn "+name+" minecraft:overworld "+l.getX()+" "+l.getY()+" "+l.getZ();
@@ -266,6 +383,9 @@ public final class Mineions extends JavaPlugin implements Listener {
         ask(n,prompt,sender,null);
     }
     private void ask(String n,String prompt,CommandSender sender,Enemy enemy) {
+        ask(n,prompt,sender,enemy,false);
+    }
+    private void ask(String n,String prompt,CommandSender sender,Enemy enemy,boolean social) {
         Player p=bot(n);
         if(sender!=null && waiting.containsKey(n) && waiting.get(n).autonomous())cancel(n);
         if(p==null || waiting.containsKey(n)) {if(sender!=null)sender.sendMessage(n+" is offline or busy.");return;}
@@ -274,6 +394,12 @@ public final class Mineions extends JavaPlugin implements Listener {
         q.addProperty("name",n);
         q.addProperty("message",prompt);
         q.addProperty("autonomous",sender==null);
+        crew.prompt(q,n,social);
+        if(base!=null)q.addProperty("home",coords(base));
+        if(enemy==null){
+            homestead.observe(n,p,q);
+            projects.observe(n,p,q);
+        }
         if(enemy!=null){
             q.addProperty("enemy",enemy.getType().name());
             q.addProperty("enemyPosition",coords(enemy.getLocation()));
@@ -321,7 +447,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             Path tmp=queue.resolve(id+".writing");
             Files.writeString(tmp,q.toString());
             Files.move(tmp,queue.resolve(id+".ask"),StandardCopyOption.ATOMIC_MOVE);
-            waiting.put(n,new Pending(id,System.currentTimeMillis(),p.getUniqueId(),sender==null,enemy==null?null:enemy.getUniqueId()));
+            waiting.put(n,new Pending(id,System.currentTimeMillis(),p.getUniqueId(),sender==null,enemy==null?null:enemy.getUniqueId(),social));
             if(sender!=null)sender.sendMessage(n+" is thinking...");
         } catch(Exception e) {getLogger().warning(e.toString());}
     }
@@ -338,7 +464,18 @@ public final class Mineions extends JavaPlugin implements Listener {
             var q=JsonParser.parseString(Files.readString(path)).getAsJsonObject();
             Files.delete(path);
             String action=q.get("action").getAsString(), message=q.get("say").getAsString();
-            if(action.equals("craft")||action.equals("recipe")){
+            if(pend.autonomous()&&!lab&&Bukkit.getPlayer(owner)==null)return;
+            if(pend.enemy()==null&&q.has("plan"))crew.plan(n,q.get("plan").getAsString());
+            if(Crew.ERRANDS.contains(action)){
+                if(pend.enemy()!=null || contacts.containsKey(n)){
+                    if(!pend.autonomous())say(n,"Let me get clear of this fight first.");
+                    return;
+                }
+                if(!crew.begin(n,action,!pend.autonomous(),q)){
+                    if(!pend.autonomous())say(n,"I need a valid task and supplies for that.");
+                    return;
+                }
+            }else if(action.equals("craft")||action.equals("recipe")){
                 if(crafting==null || pend.enemy()!=null || !lab && Bukkit.getPlayer(owner)==null)return;
                 if(contacts.containsKey(n) || p.hasActiveItem()){
                     if(!pend.autonomous())say(n,"Busy defending or eating. Try again shortly.");
@@ -349,7 +486,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 lastState.remove(n);
                 return;
             }
-            if(pend.autonomous()){
+            else if(pend.autonomous()){
                 if(!lab && Bukkit.getPlayer(owner)==null)return;
                 if(pend.enemy()!=null){
                     Enemy current=contacts.get(n);
@@ -363,13 +500,16 @@ public final class Mineions extends JavaPlugin implements Listener {
                 }else {
                 if(contacts.containsKey(n))return;
                 Work worker=workers.get(n);
-                if(worker==null)return;
-                worker.decision(action);
-                if(q.has("target"))worker.choose(q.get("target").getAsString());
+                if(worker!=null){
+                    worker.decision(action);
+                    if(q.has("target"))worker.choose(q.get("target").getAsString());
+                }
                 getLogger().info("Opus "+n+" chose "+action);
                 }
             }else if(Set.of("stay","guard","follow","gather","mine").contains(action)) job(n,action);
-            if(message.isBlank())return;
+            if(message.isBlank() || message.length()>150 || pend.autonomous() &&
+               (message.equals(notes.get(n)) || crew.quiet()&&pend.enemy()==null))return;
+            if(pend.enemy()==null)crew.spoken(n,message,pend.social());
             notes.put(n,message);
             if(message.length()<=150) say(n,message);
         } catch(Exception e){getLogger().warning(e.toString());}
@@ -378,7 +518,7 @@ public final class Mineions extends JavaPlugin implements Listener {
     private final Map<String,String> tactics=new HashMap<>(), reported=new HashMap<>();
     private final Map<String,Long> battleTurn=new HashMap<>();
     private final Map<String,Deque<Long>> battleCalls=new HashMap<>();
-    private String partner(String n){return n.equals("Alder")?"Willow":"Alder";}
+    String partner(String n){return n.equals("Alder")?"Willow":"Alder";}
     private Player ally(String n,Player p){
         Player a=bot(partner(n));
         return a!=null && a.getWorld()==p.getWorld() && a.getLocation().distanceSquared(p.getLocation())<18*18?a:null;
@@ -421,7 +561,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 }
             }
         }
-        if(now-alerts.getOrDefault(n,0L)>15000){
+        if(now-alerts.getOrDefault(n,0L)>60000){
             alerts.put(n,now);
             say(n,(a==null?"":partner(n)+", ")+e.getType()+" at "+coords(there)+
                 (flee?". Fall back!":". Stay together!"));
@@ -470,10 +610,23 @@ public final class Mineions extends JavaPlugin implements Listener {
             lastUsage=System.currentTimeMillis()+15000;
             usage(human,true);
         }
+        if(!lab && human==null){
+            if(Bukkit.getCurrentTick()%20<5)park();
+            return;
+        }
         observe();
         for(String n:NAMES) {
             Player p=bot(n);
             receive(n,p);
+            if((lab||human!=null) && crew.due(n)){
+                if(p==null || current(n).equals("stay"))crew.skip(n);
+                else if(!waiting.containsKey(n)&&!contacts.containsKey(n)){
+                    if(allowance(turns,n,16)){
+                        nextTurn.put(n,System.currentTimeMillis()+5000);
+                        ask(n,"",null,null,true);
+                    }else crew.skip(n);
+                }
+            }
             if(p!=null) {
                 if (!p.isSleepingIgnored()) p.setSleepingIgnored(true);
                 act(n,p);
@@ -564,7 +717,24 @@ public final class Mineions extends JavaPlugin implements Listener {
         }
         Player leader=Bukkit.getPlayer(owner);
         if(danger!=null)return;
-        if(job.equals("mine") && (lab || leader!=null)){
+        if(!lab && leader==null)return;
+        if(Crew.ERRANDS.contains(job)){
+            Work w=workers.computeIfAbsent(n,k->new Work(this,k));
+            if(forage(n,p,w))return;
+            if(p.getHealth()<10 || p.getFoodLevel()<=10){
+                finish(n,"I need to recover before I can finish "+job+".");return;
+            }
+            if(crew.tick(n,p,w))return;
+            if(job.equals("farm")||job.equals("store")||job.equals("home"))homestead.tick(n,p,w,job);
+            else projects.tick(n,p,w,job);
+            long now=System.currentTimeMillis();
+            if(current(n).equals(job) && now>=nextErrandDecision.getOrDefault(n,0L)){
+                nextErrandDecision.put(n,now+25000);
+                think(n,p);
+            }
+            return;
+        }
+        if(job.equals("mine")){
             Work w=workers.computeIfAbsent(n,k->new Work(this,k));
             if(!forage(n,p,w))w.work(p);
             think(n,p);

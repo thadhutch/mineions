@@ -58,6 +58,44 @@ range. Combat, falls and moving hazards still pose risks.
 They can die, drop items, and attract mobs. Death messages save exact
 coordinates locally. Automatic respawns are limited to two per companion in five minutes. Use summon if needed.
 
+## Conversation and teamwork
+
+While the owner is online, Alder and Willow can initiate a conversation and
+reply to each other. They share the existing decision budget with regular
+planning. Combat takes priority. A conversation can have an opening and
+two follow-ups. Use `/mineions quiet` to pause casual conversation or
+`/mineions chat` to enable it. Use `/mineions stop` to suspend work.
+
+The plugin retains the last 14 messages and events, including owner chat
+addressed to a companion, in the private Mineions configuration. Up to ten
+recent lines, basic information about the other companion, and the shared
+home and project state go to the signed-in model. Unaddressed player
+chat is ignored. The local worker stores up to eight remembered facts per
+companion and current plans in `runtime/companions.json`. These notes may
+be mistaken. Server observations govern what actions actually happen.
+
+Ask for a task in chat or use a direct order. Each errand temporarily
+suspends the previous job. A blocked errand can end early.
+
+| Command | Result |
+| --- | --- |
+| `/mineions task Willow share bread 2` | Walk to Alder and hand over two available loaves within sight. |
+| `/mineions task Alder meet` | Walk to Willow if a safe path exists. |
+| `/mineions task Alder build` | Find a level site and build a 4×4 open-entry shelter with 38 cobblestone or cobbled deepslate. |
+| `/mineions sethome` | Mark the owner's current safe position as home. A completed shelter also sets home. |
+| `/mineions task Willow home` | Return to the home marker. |
+| `/mineions task Willow store` | Create or use a dedicated shared chest near home, leaving player chests alone. |
+| `/mineions task Willow farm` | Sow up to eight wheat plots near water, tend ripe crops, replant and make bread as supplies permit. |
+| `/mineions task Alder explore` | Scout up to three nearby waypoints, report visible resources and attempt to return. |
+
+The shelter has no door. Long journeys, steep drops, crowded plots and
+unavailable supplies can prevent completion. A later order can resume a
+partial shelter or another harvest. Mining and autonomous decisions run
+only with the owner online. The production fakeplayer configuration saves
+inventory on disconnect. Surviving Overworld NPCs log out when the owner
+leaves and return at their saved positions. Fallen companions can return
+near the owner without their dropped inventory.
+
 ## Crafting and equipment
 
 Try `Alder, craft a stone sword` or `Willow, what do you need for a shield?`.
@@ -113,3 +151,9 @@ terrain and inventories inside the same isolated lab.
 
 Run `python3 lab/combat_check.py` to check a moving zombie kill on Normal.
 Add `--opus` to let the signed-in model choose the tactic in the lab.
+
+Run `python3 lab/crew_check.py` on a fresh hill lab with no saved project
+to check item delivery, construction, the pantry, farming and a patrol.
+Then run `python3 lab/conversation_check.py` to test an unscripted dialogue.
+This second test uses the signed-in Claude subscription. Model decisions
+and the exact wording vary between runs.

@@ -124,7 +124,7 @@ final class Gear {
             Block spot=feet.getRelative(x,y,z);
             if(type==TORCH && (!spot.getRelative(0,-1,0).getType().isOccluding() ||
                 spot.getLightLevel()>8 || !spot.getType().isAir()))continue;
-            if(plugin.camp(spot)||plugin.placed(spot)||!Work.safe(spot)||
+            if(plugin.camp(spot)||plugin.reserved(spot)||plugin.placed(spot)||!Work.safe(spot)||
                 (!spot.getType().isAir() && spot.getType()!=SNOW)||!p.hasLineOfSight(center(spot))||
                 !spot.getWorld().getNearbyEntities(center(spot),.75,.75,.75,e->e instanceof LivingEntity).isEmpty()||
                 nearContainer(spot))continue;

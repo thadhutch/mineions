@@ -94,7 +94,7 @@ final class Work {
             t.contains("SLAB") || t.contains("REDSTONE") || m==Material.COBBLESTONE || m==Material.CRAFTING_TABLE;
     }
     private boolean protectedSite(Block b){
-        if(plugin.placed(b)||plugin.camp(b)||!inside(b)) return true;
+        if(plugin.placed(b)||plugin.camp(b)||plugin.reserved(b)||!inside(b)) return true;
         for(int y=-1;y<=2;y++)for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
             Block a=b.getRelative(x,y,z);
             if((artificial(a)&&!(a.getType()==Material.TORCH && plugin.ownLight(a)))||a.isLiquid()||DANGER.contains(a.getType())||
@@ -413,6 +413,7 @@ final class Work {
         if(goal==null || p.getWorld()!=goal.getWorld())return false;
         origin(p);
         if(!goal.equals(approachTarget)){release();returning=false;approachTarget=goal;}
+        if(radius<1)radius=Math.min(.46,radius);
         double range=radius*radius;
         if(p.getLocation().distanceSquared(center(goal))<=range){route.clear();return true;}
         if(route.isEmpty() && !path(p.getLocation().getBlock(),b->center(b).distanceSquared(center(goal))<=range))return false;
@@ -432,6 +433,28 @@ final class Work {
                path(p.getLocation().getBlock(),b->b.equals(item.getLocation().getBlock())) && !route.isEmpty())return true;
         }
         return false;
+    }
+    boolean gatherStone(Player p){return gather(p,"stone");}
+    boolean gatherWood(Player p){return gather(p,"logs");}
+    private boolean gather(Player p,String resource){
+        origin(p);
+        if(p.getHealth()<14||p.getFoodLevel()<=12||p.getInventory().firstEmpty()<0 ||
+           p.getWorld().getEnvironment()!=World.Environment.NORMAL || mined>=MAX_ROCK || logs>=MAX_LOGS)return false;
+        if(delay>0){delay--;return true;}
+        if(!route.isEmpty()){move(p);return true;}
+        if(target!=null){dig(p);return true;}
+        if(!p.isOnGround()||collect(p))return true;
+        if(resource.equals("stone") && pick(p,false)<0){
+            if(gear.tick(p))return true;
+            if(!gear.need(p).equals("logs"))return false;
+            resource="logs";
+        }
+        need=resource;
+        if(resource.equals("stone")){
+            var visible=faces(p);
+            if(!visible.isEmpty()){base=visible.get(0);aim(base);return true;}
+        }
+        return seek(p,resource);
     }
     void work(Player p){
         origin(p);

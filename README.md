@@ -1,6 +1,6 @@
 # Mineions
 
-A private survival world for Mac and Xbox, with autonomous builders planned.
+A private survival world for Mac and Xbox, with two Opus companions who mine, farm, build a shelter and scout together.
 
 ## Live companions
 

@@ -1,11 +1,98 @@
 import json
 import os
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from bridge import brain
 
 
 class BrainTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name)
+        (self.root/'runtime').mkdir()
+        root=patch.object(brain,'ROOT',self.root)
+        root.start()
+        self.addCleanup(root.stop)
+
+    def mock_turn(self, run, name, decision, live=True, **obs):
+        run.return_value.returncode = 0
+        run.return_value.stdout = json.dumps({
+            'modelUsage':{'claude-opus-5-5':{}}, 'result':json.dumps(decision)
+        })
+        with patch.dict(os.environ, {}, clear=True):
+            return brain.decide(dict(name=name, **obs), live=live)
+
+    @patch('bridge.brain.subprocess.run')
+    def test_conversation_and_memory(self, run):
+        first=dict(action='farm', say='I can plant carrots. Can you bring bread?',
+                   plan='Plant the field',memory='Alder likes to eat before a long dig.')
+        self.mock_turn(run,'Willow',first,social=True,autonomous=True)
+        history=['old']*15+['Willow: '+first['say']]
+        reply=self.mock_turn(run,'Alder',dict(action='share',item='BREAD',count=2,
+            say='Two loaves coming.',plan='Meet Willow at the field.'),
+            social=True,autonomous=True,replyTo=first['say'],history=history,
+            inventory={'BREAD':4},team={'partner':'Willow','food':12})
+        obs=json.loads(run.call_args.kwargs['input'])
+        self.assertEqual(obs['history'],history[-10:])
+        self.assertEqual(obs['team']['partner'],'Willow')
+        self.assertEqual(obs['recollection']['partnerPlan'],'Plant the field')
+        self.assertEqual(obs['recollection']['memories'],[])
+        self.assertEqual((reply['item'],reply['count']),('BREAD',2))
+        self.assertEqual(brain.recall('Willow')['memories'],[first['memory']])
+        self.assertNotIn(first['say'],(self.root/'runtime/companions.json').read_text())
+        self.mock_turn(run,'Willow',{'action':'report','plan':''},autonomous=True)
+        self.assertEqual(brain.recall('Willow')['plan'],'')
+
+    @patch('bridge.brain.subprocess.run')
+    def test_social_turn_does_not_repeat_or_silence_owner(self,run):
+        reply=self.mock_turn(run,'Alder',dict(action='farm',say='Willow, need a hand?'),
+                             autonomous=True,social=True,job='guard')
+        self.assertEqual((reply['action'],reply['say']),('report','Willow, need a hand?'))
+        fields=dict(name='Willow',decision={'action':'report','say':'Ready to go.'},
+                    history=['Willow: Ready to go.'])
+        self.assertEqual(self.mock_turn(run,**fields,autonomous=True,social=True)['say'],'')
+        self.assertEqual(self.mock_turn(run,**fields,autonomous=False)['say'],'Ready to go.')
+
+    @patch('bridge.brain.subprocess.run')
+    def test_share_rejections(self, run):
+        for name, count in [('bread',1), ('BREAD',0), ('BREAD',17), ('BREAD',True),
+                            ('BREAD',1.5), ('/give',2), ('IRON_INGOT',2)]:
+            with self.assertRaises(ValueError):
+                self.mock_turn(run, 'Willow',dict(action='share',item=name,count=count,
+                    memory='should not persist'),inventory={'BREAD':20,'IRON_INGOT':1})
+        self.assertFalse((self.root/'runtime/companions.json').exists())
+
+    @patch('bridge.brain.subprocess.run')
+    def test_short_tasks_and_combat_priority(self, run):
+        for action in ['farm','meet','home','store','explore','build']:
+            result = self.mock_turn(run,'Willow',dict(action=action,plan='x'*500))
+            self.assertEqual(len(result['plan']),140)
+            self.assertEqual(result['action'],action)
+            with self.assertRaises(ValueError):
+                self.mock_turn(run,'Willow',dict(action=action),enemy='ZOMBIE')
+
+    @patch('bridge.brain.subprocess.run')
+    def test_lab_isolation(self, run):
+        brain.remember('Alder',dict(memory='main world'),1)
+        self.mock_turn(run,'Alder',dict(action='report',memory='test world'),live=False)
+        self.assertEqual(json.loads(run.call_args.kwargs['input'])['recollection'],{})
+        self.assertEqual(brain.recall('Alder')['memories'],['main world'])
+
+    def test_memory_bounds_and_stale_turn(self):
+        for i in range(11):
+            brain.remember('Alder',dict(memory=f'fact {i}',plan=f'plan {i}'),i)
+        brain.remember('Alder',dict(memory='old',plan='old'),1)
+        brain.remember('Alder',dict(memory='FACT 9'),12)
+        values=brain.recall('Alder')
+        self.assertEqual(values['plan'],'plan 10')
+        self.assertEqual(len(values['memories']),8)
+        self.assertEqual(values['memories'][-1],'FACT 9')
+        self.assertNotIn('fact 9',values['memories'])
+        self.assertNotIn('old',values['memories'])
+
     def test_wrapped_decision(self):
         self.assertEqual(brain.parse_decision('{"action":"report"}')['say'], '')
         decision = '{"action":"fight","say":"Cover me."}'
@@ -27,7 +114,6 @@ class BrainTests(unittest.TestCase):
         self.assertIn('2,400 tokens',brain.summarize(rows,4200))
         self.assertIn('0 in 1h',brain.summarize(rows,5000))
 
-    @patch('pathlib.Path.open',unittest.mock.mock_open())
     @patch.dict(os.environ, {}, clear=True)
     @patch('bridge.brain.subprocess.run')
     def test_live_observations_and_priorities(self, run):
@@ -49,7 +135,6 @@ class BrainTests(unittest.TestCase):
             args = run.call_args.args[0]
             self.assertEqual(args[args.index('--tools')+1], '')
 
-    @patch('pathlib.Path.open',unittest.mock.mock_open())
     @patch.dict(os.environ, {}, clear=True)
     @patch('bridge.brain.subprocess.run')
     def test_craft_protocol(self, run):
