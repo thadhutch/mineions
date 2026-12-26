@@ -6,6 +6,13 @@ from bridge import brain
 
 
 class BrainTests(unittest.TestCase):
+    def test_wrapped_decision(self):
+        decision = '{"action":"fight","say":"Cover me."}'
+        self.assertEqual(brain.parse_decision('My decision: '+decision+' Done.'), json.loads(decision))
+        for invalid in ['', 'no decision', decision+decision, '{"action":"console","say":""}']:
+            with self.assertRaises(ValueError):
+                brain.parse_decision(invalid)
+
     def test_queue_priority(self):
         for raw, expected in [('{"enemy":"zombie","autonomous":true}',0),
                               ('{"autonomous":false}',1),('{"autonomous":true}',2),('bad',3)]:

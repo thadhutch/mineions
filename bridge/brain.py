@@ -57,6 +57,17 @@ def meter(folder):
     tmp.replace(folder/'usage.txt')
 
 
+def parse_decision(raw):
+    # Allow a single decision wrapped in a code fence or explanatory prose.
+    start, end = raw.find('{'), raw.rfind('}')
+    if start < 0 or end < start:
+        raise ValueError('Missing decision object')
+    answer = json.loads(raw[start:end+1])
+    if answer.get('action') not in ACTIONS or not isinstance(answer.get('say'), str):
+        raise ValueError('Invalid decision')
+    return answer
+
+
 def decide(obs, live=True):
     role = ROLES[obs['name']]
     env = dict(os.environ)
@@ -67,7 +78,10 @@ def decide(obs, live=True):
             '--append-system-prompt',role+' '+SYSTEM]
     p = subprocess.run(args, input=json.dumps({**obs,'channel':'mineions'}), text=True, capture_output=True,
                        cwd=ROOT, timeout=75, env=env)
-    result = json.loads(p.stdout)
+    try:
+        result = json.loads(p.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f'Invalid Claude CLI envelope, exit {p.returncode}') from exc
     models = list(result.get('modelUsage',{}))
     usage=result.get('usage',{})
     metrics={key:usage.get(key,0) for key in ('input_tokens','output_tokens',
@@ -79,10 +93,7 @@ def decide(obs, live=True):
         log.write(json.dumps(metrics)+'\n')
     if p.returncode or result.get('is_error') or not any('opus' in m for m in models):
         raise RuntimeError('No confirmed Opus response: '+str(result.get('result',''))[:120])
-    raw = result['result'].strip().removeprefix('```json').removesuffix('```').strip()
-    answer = json.loads(raw)
-    if answer['action'] not in ACTIONS or not isinstance(answer['say'],str):
-        raise ValueError('Invalid decision')
+    answer = parse_decision(result.get('result') or '')
     print(obs['name'], models, answer['action'], flush=True)
     return {'action':answer['action'], 'target':str(answer.get('target',''))[:2], 'say':re.sub(r'[\r\n§@]', '', answer['say'])[:140]}
 
@@ -106,9 +117,12 @@ def handle(request):
         obs=json.loads(pending.read_text())
         if time.time()-pending.stat().st_mtime > (8 if obs.get("enemy") else 60): return
         reply=decide(obs,request.parent.resolve()==ROOT/'data/plugins/Mineions/queue')
+    except ValueError as e:
+        print('Skipped malformed decision', request.stem, type(e).__name__, flush=True)
+        reply={'action':'report','say':'I missed that reply. Local survival controls are still running.'}
     except Exception as e:
         print(type(e).__name__,str(e)[:180],flush=True)
-        reply={'action':'report','say':'Opus is unavailable. Local survival controls are still running.'}
+        reply={'action':'report','say':'One Opus request failed. Local survival controls are still running.'}
     finally:
         pending.unlink(missing_ok=True)
     temp=request.with_suffix('.tmp')
