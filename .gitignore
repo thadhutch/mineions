@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+runtime/
+data/
+backups/
+*.jar
+*.log
+*.pem
+*.key
+.DS_Store
