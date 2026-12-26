@@ -27,27 +27,36 @@ work phase, health or food changes. Observations include the bot inventory,
 coordinates, time, a sample of nearby terrain, threats, last reports and
 work progress. A decision can favor coal or stone, pause, retry a blocked
 route, or continue. The local controller handles the individual actions.
-Each worker gets up to eight automated decisions per shift, at least 20
-seconds apart, while the owner is online. Direct messages count separately.
-A new mining order or server restart starts a fresh budget.
-Use `/mineions stop` to suspend both workers until a new order or restart.
+Routine decisions are at least five seconds apart, with up to 16 per
+companion in five minutes. Combat has eight additional decisions per
+companion in that window, spaced at least 3.5 seconds apart. The two workers
+can run concurrently. Local movement, mining and defense run every five
+game ticks. Direct messages count separately. Use `/mineions usage` for
+local CLI counters including cache tokens. These are separate from the
+account-wide plan percentage. Use `/mineions stop` to suspend both workers
+until a new order or restart.
 
 Use `/mineions mine` to start a new shift for both, or ask one by name.
-Each companion seeks a reachable natural tree, collects logs, crafts boards
-and sticks and uses or places a crafting table to make a wooden pickaxe.
-A shift targets up to 12 exposed stone or coal blocks per worker. They use
-nearby terrain within 18 blocks of their starting point. They pause work
-at night, at low health, when very hungry, or while the owner is offline.
-They avoid known construction and nearby liquids. The optional
+They gather logs, craft wooden and stone picks, seek fuel and iron, run their
+own furnaces and equip armor. They check nearby faces first, including
+adjacent floor blocks with safe footing underneath. If no iron is exposed,
+they can cut steps toward Y16 and explore branches. Blocked paths time out.
+A shift allows up to 320 rock blocks and 32 logs per companion within a
+40-block horizontal radius. A complete suit takes 24 ingots each. Ore,
+reachable trees and food can run out. Check `/mineions status` for the
+resource or safety condition each companion is working on.
+
+They pause work outdoors at night, at low health, when very hungry, or
+while the owner is offline. They avoid known construction and nearby liquids. The optional
 `camp: [x, y, z]` in the Mineions config excludes a 7 by 9 by 7 box
 centered at those coordinates from harvesting and workbench placement.
 Placed blocks tracked since installation are also excluded. Earlier player-placed
 natural blocks can look like terrain. Keep them away from delicate builds.
-They eat supported foods from their inventory. Toss them bread or apples.
+They eat from inventory, share food and forage for ripe sweet berries. Toss them bread or apples.
 They ignore sleep votes and can hit a hostile mob targeting them at close
 range. Combat, falls and moving hazards still pose risks.
 They can die, drop items, and attract mobs. Death messages save exact
-coordinates locally. Use summon to bring back fallen bots.
+coordinates locally. Automatic respawns are limited to two per companion in five minutes. Use summon if needed.
 
 ## Rebuild
 
@@ -60,3 +69,17 @@ Start with `docker compose up -d`. The installer preserves existing configs.
 Keep data/plugins/Mineions/config.yml private. To disable the companions,
 stop the worker and Paper, then move Mineions, fakeplayer and CommandAPI
 jars out of both runtime/plugins and data/plugins before starting Paper.
+
+## Survival checks
+
+The gear fixture requires a disposable Paper container named `mineions-hill`
+with network mode `none`, a `runtime/hill` data mount, lab-only RCON
+credentials, the matching plugins and `lab: true` in its Mineions config.
+Keep that flag off the live server. Start each run with a clean copy of
+the lab config. The fixture clears NPC inventories and replaces the test
+platforms. No Claude worker is required.
+
+Run `python3 lab/gear_check.py start` and check progress with
+`python3 lab/gear_check.py status`. Once both finish, `python3 lab/gear_check.py verify`
+checks every equipped slot. The separate `floor` scenario puts stone below
+foot level only. Run `verify-floor` once they upgrade their picks.

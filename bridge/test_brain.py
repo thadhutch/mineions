@@ -6,6 +6,13 @@ from bridge import brain
 
 
 class BrainTests(unittest.TestCase):
+    def test_queue_priority(self):
+        for raw, expected in [('{"enemy":"zombie","autonomous":true}',0),
+                              ('{"autonomous":false}',1),('{"autonomous":true}',2),('bad',3)]:
+            path=unittest.mock.Mock()
+            path.read_text.return_value=raw
+            self.assertEqual(brain.priority(path),expected)
+
     def test_monitor(self):
         rows=[{'at':900,'output_tokens':100,'auto':True}]*24+[{'at':0,'output_tokens':100}]
         self.assertIn('High activity',brain.summarize(rows,1000))

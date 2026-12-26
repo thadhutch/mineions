@@ -1,0 +1,288 @@
+package world.mineions;
+
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Furnace;
+import org.bukkit.block.TileState;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.inventory.*;
+import org.bukkit.persistence.PersistentDataType;
+import static org.bukkit.Material.*;
+
+/** One inventory transaction per tick. The world owns all furnace progress. */
+final class Gear {
+    private record Piece(Material item, EquipmentSlot slot, String pattern) {
+        int cost() { return pattern.replace(" ", "").length(); }
+    }
+    private static final List<Piece> SUIT = List.of(
+        new Piece(IRON_CHESTPLATE, EquipmentSlot.CHEST, "x xxxxxxx"),
+        new Piece(IRON_LEGGINGS, EquipmentSlot.LEGS, "xxxx xx x"),
+        new Piece(IRON_HELMET, EquipmentSlot.HEAD, "xxxx x   "),
+        new Piece(IRON_BOOTS, EquipmentSlot.FEET, "x xx x   ")
+    );
+    private final Mineions plugin;
+    private final String name;
+    private final NamespacedKey owner;
+    private String task="wait", phase="checking gear";
+    private Block goal;
+    private boolean move;
+    private boolean announced;
+
+    Gear(Mineions plugin, String name) {
+        this.plugin=plugin;
+        this.name=name;
+        owner=new NamespacedKey(plugin,"smith");
+    }
+    String need(Player p) { return task; }
+    String status() { return phase; }
+    Block destination(Player p) { return goal; }
+    boolean relocate() { return move; }
+    private boolean request(String what, String why) {
+        task=what;
+        phase=why;
+        return false;
+    }
+    private static int amount(ItemStack it) { return it==null || it.isEmpty()?0:it.getAmount(); }
+    private static int count(Player p, Material type) {
+        int n=0;
+        for(ItemStack i:p.getInventory().getStorageContents())
+            if(i!=null && i.getType()==type)n+=i.getAmount();
+        return n;
+    }
+    private static List<Material> boards(Player p) {
+        List<Material> planks=new ArrayList<>();
+        for(ItemStack i:p.getInventory().getStorageContents())
+            if(i!=null && Tag.PLANKS.isTagged(i.getType()) && !i.hasItemMeta())
+                planks.addAll(Collections.nCopies(i.getAmount(), i.getType()));
+        return planks;
+    }
+    private boolean craft(Player p,Material result,Material... recipe) {
+        PlayerInventory inv=p.getInventory();
+        if(inv.firstEmpty()<0)return request("wait","inventory full");
+        var costs=new EnumMap<Material,Integer>(Material.class);
+        ItemStack[] matrix=new ItemStack[9];
+        for(int i=0;i<recipe.length;i++) if(recipe[i]!=null){
+            costs.merge(recipe[i],1,Integer::sum);
+            matrix[i]=new ItemStack(recipe[i]);
+        }
+        for(var e:costs.entrySet()) if(!inv.containsAtLeast(new ItemStack(e.getKey()),e.getValue()))
+            return request("wait","missing "+e.getKey());
+        ItemStack output=Bukkit.craftItem(matrix,p.getWorld());
+        if(output==null || output.getType()!=result)return request("wait","recipe rejected: "+result);
+        costs.forEach((m,n)->inv.removeItem(new ItemStack(m,n)));
+        inv.addItem(output);
+        p.swingMainHand();
+        phase="crafted "+result;
+        plugin.getLogger().info(name+" "+phase);
+        return true;
+    }
+    private static Location center(Block b){return b.getLocation().add(.5,.5,.5);}
+    private static boolean visible(Player p,Block b) {
+        Location eye=p.getEyeLocation();
+        if(eye.distanceSquared(center(b))>4.5*4.5)return false;
+        var hit=p.getWorld().rayTraceBlocks(eye,center(b).subtract(eye).toVector(),4.5,FluidCollisionMode.ALWAYS,true);
+        return hit!=null && b.equals(hit.getHitBlock());
+    }
+    private static boolean accessible(Player p,Block b) {
+        return b!=null && b.getWorld()==p.getWorld() && visible(p,b);
+    }
+    private Block bench(Player p) {
+        Block at=p.getLocation().getBlock();
+        for(int y=-1;y<=2;y++)for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++) {
+            Block b=at.getRelative(x,y,z);
+            if(b.getType()==CRAFTING_TABLE && visible(p,b))return b;
+        }
+        return null;
+    }
+    private String key() { return "smith."+name; }
+    private Furnace furnace(Player p) {
+        Location loc=plugin.getConfig().getLocation(key());
+        if(loc==null || loc.getWorld()!=p.getWorld())return null;
+        if(!loc.getWorld().isChunkLoaded(loc.getBlockX()>>4,loc.getBlockZ()>>4))return null;
+        if(loc.getBlock().getState() instanceof Furnace f &&
+            name.equals(f.getPersistentDataContainer().get(owner,PersistentDataType.STRING)))return f;
+        return null;
+    }
+    private static boolean nearContainer(Block b){
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++){
+            Block n=b.getRelative(x,y,z);
+            if(n.getState(false) instanceof TileState || n.getType().name().contains("TORCH"))return true;
+        }
+        return false;
+    }
+    private boolean place(Player p,Material type) {
+        PlayerInventory inv=p.getInventory();
+        ItemStack item=new ItemStack(type);
+        if(!inv.containsAtLeast(item,1))return request("wait","missing "+type);
+        Block feet=p.getLocation().getBlock();
+        for(int r=1;r<=3;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y:new int[]{0,-1,1}){
+            if(Math.max(Math.abs(x),Math.abs(z))!=r)continue;
+            Block spot=feet.getRelative(x,y,z);
+            if(plugin.camp(spot)||plugin.placed(spot)||!Work.safe(spot)||
+                (!spot.getType().isAir() && spot.getType()!=SNOW)||!p.hasLineOfSight(center(spot))||
+                !spot.getWorld().getNearbyEntities(center(spot),.75,.75,.75,e->e instanceof LivingEntity).isEmpty()||
+                nearContainer(spot))continue;
+            BlockState old=spot.getState();
+            spot.setType(type,false);
+            var event=new BlockPlaceEvent(spot,old,spot.getRelative(0,-1,0),item.clone(),p,true,EquipmentSlot.HAND);
+            Bukkit.getPluginManager().callEvent(event);
+            if(event.isCancelled() || !event.canBuild()){old.update(true,false);continue;}
+            inv.removeItem(item);
+            if(type==FURNACE){
+                Furnace f=(Furnace)spot.getState();
+                f.getPersistentDataContainer().set(owner,PersistentDataType.STRING,name);
+                f.update(false,false);
+                plugin.getConfig().set(key(),spot.getLocation());
+                plugin.saveConfig();
+            }
+            phase="placed "+type;
+            p.swingMainHand();
+            return true;
+        }
+        move=true;
+        return request("wait","finding room for "+type);
+    }
+    private boolean makeBench(Player p,List<Material> wood){
+        if(count(p,CRAFTING_TABLE)>0)return place(p,CRAFTING_TABLE);
+        if(wood.size()<4)return request("logs","wood for bench");
+        return craft(p,CRAFTING_TABLE,wood.get(0),wood.get(1),null,wood.get(2),wood.get(3));
+    }
+    private boolean tools(Player p,List<Material> wood,boolean stone){
+        if(count(p,STICK)<2){
+            if(wood.size()<2)return request("logs","wood for sticks");
+            return craft(p,STICK,wood.get(0),null,null,wood.get(1));
+        }
+        if(!stone && wood.size()<3)return request("logs","wood for pick");
+        if(bench(p)==null)return makeBench(p,wood);
+        if(!stone)return craft(p,WOODEN_PICKAXE,wood.get(0),wood.get(1),wood.get(2),null,STICK,null,null,STICK);
+        Material[] parts=rocks(p,3);
+        return craft(p,STONE_PICKAXE,parts[0],parts[1],parts[2],null,STICK,null,null,STICK);
+    }
+    private static Material[] rocks(Player p,int amount){
+        Material[] result=new Material[amount];
+        int first=Math.min(amount,count(p,COBBLESTONE));
+        Arrays.fill(result,0,first,COBBLESTONE);
+        Arrays.fill(result,first,amount,COBBLED_DEEPSLATE);
+        return result;
+    }
+    private boolean equip(Player p,Piece piece){
+        PlayerInventory inv=p.getInventory();
+        ItemStack old=inv.getItem(piece.slot());
+        int i=inv.first(piece.item());
+        if(i<0)return false;
+        ItemStack gear=inv.getItem(i);
+        inv.setItem(i,old);
+        inv.setItem(piece.slot(),gear);
+        phase="equipped "+piece.item();
+        plugin.say(name,phase+".");
+        return true;
+    }
+    private static int burn(Material m){return (m==COAL || m==CHARCOAL)?1600:300;}
+    private boolean smelt(Player p,Furnace f,int missing,List<Material> wood){
+        if(!accessible(p,f.getBlock())){
+            goal=f.getBlock();
+            return request("wait","returning to my furnace");
+        }
+        FurnaceInventory inv=f.getInventory();
+        ItemStack in=inv.getSmelting(),out=inv.getResult(),fuel=inv.getFuel();
+        if(!inv.getViewers().isEmpty() || amount(in)>0 && in.getType()!=RAW_IRON ||
+            amount(out)>0 && out.getType()!=IRON_INGOT)return request("wait","furnace in use");
+        if(amount(out)>0){
+            int n=Math.min(amount(out),missing);
+            if(n>0 && p.getInventory().firstEmpty()>=0){
+                ItemStack collected=out.clone();
+                collected.setAmount(n);
+                out.setAmount(amount(out)-n);
+                inv.setResult(out.isEmpty()?null:out);
+                p.getInventory().addItem(collected);
+                phase="collected "+n+" iron";
+                return true;
+            }
+        }
+        int load=Math.min(missing-amount(in),count(p,RAW_IRON));
+        if(load>0 && p.getInventory().containsAtLeast(new ItemStack(RAW_IRON),load)){
+            p.getInventory().removeItem(new ItemStack(RAW_IRON,load));
+            inv.setSmelting(new ItemStack(RAW_IRON,amount(in)+load));
+            phase="loaded raw iron";
+            return true;
+        }
+        int ticks=amount(in)*200-f.getCookTime()-Math.max(0,f.getBurnTime());
+        if(ticks>0 && amount(fuel)==0){
+            Material material=count(p,COAL)>0?COAL:count(p,CHARCOAL)>0?CHARCOAL:wood.isEmpty()?null:wood.get(0);
+            if(material==null)return request("coal","fuel for furnace");
+            int n=Math.min(count(p,material),(ticks+burn(material)-1)/burn(material));
+            ItemStack stack=new ItemStack(material,n);
+            if(!inv.isFuel(stack) || !p.getInventory().containsAtLeast(stack,n))return request("wait","invalid fuel");
+            p.getInventory().removeItem(stack.clone());
+            inv.setFuel(stack);
+            phase="fuelled furnace";
+            return true;
+        }
+        return request("wait","smelting "+amount(in)+" raw iron");
+    }
+    boolean tick(Player p){
+        task="wait";goal=null;move=false;
+        PlayerInventory inv=p.getInventory();
+        int cost=0;
+        Piece next=null;
+        for(Piece piece:SUIT){
+            ItemStack worn=inv.getItem(piece.slot());
+            if(amount(worn)>0 && (worn.getType()==piece.item() || worn.getType().name().startsWith("DIAMOND_") ||
+                worn.getType().name().startsWith("NETHERITE_")))continue;
+            if(equip(p,piece))return true;
+            if(next==null)next=piece;
+            cost+=piece.cost();
+        }
+        if(next==null){
+            if(!announced)plugin.say(name,"Full armor equipped.");
+            announced=true;
+            return request("done","fully armored");
+        }
+        announced=false;
+        for(ItemStack i:inv.getStorageContents())if(i!=null && i.getType().name().endsWith("_LOG") && !i.hasItemMeta()){
+            Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
+            if(plank!=null)return craft(p,plank,i.getType());
+        }
+        List<Material> wood=boards(p);
+        int bars=count(p,IRON_INGOT),missing=cost-bars;
+        if(bars>=next.cost()){
+            if(bench(p)==null)return makeBench(p,wood);
+            Material[] grid=new Material[9];
+            for(int i=0;i<9;i++)if(next.pattern().charAt(i)=='x')grid[i]=IRON_INGOT;
+            return craft(p,next.item(),grid);
+        }
+        Furnace f=furnace(p);
+        int rocks=count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE);
+        if(f!=null && accessible(p,f.getBlock())){
+            FurnaceInventory fi=f.getInventory();
+            if(amount(fi.getResult())>0 || amount(fi.getSmelting())>0)return smelt(p,f,missing,wood);
+        }
+        if(f!=null && !accessible(p,f.getBlock()) && (amount(f.getInventory().getSmelting())>0 ||
+            amount(f.getInventory().getResult())>0) && (!wood.isEmpty() || count(p,COAL)>0 ||
+            f.getBurnTime()>0 || amount(f.getInventory().getResult())>0))return smelt(p,f,missing,wood);
+        if(f==null && count(p,FURNACE)==0 && rocks>=8 && count(p,RAW_IRON)>=missing){
+            if(bench(p)==null)return makeBench(p,wood);
+            Material[] m=rocks(p,8);
+            return craft(p,FURNACE,m[0],m[1],m[2],m[3],null,m[4],m[5],m[6],m[7]);
+        }
+        if(count(p,RAW_IRON)>=missing && (f!=null || count(p,FURNACE)>0)){
+            if(f==null)return place(p,FURNACE);
+            return smelt(p,f,missing,wood);
+        }
+        boolean stone=count(p,STONE_PICKAXE)+count(p,IRON_PICKAXE)+count(p,DIAMOND_PICKAXE)+count(p,NETHERITE_PICKAXE)>0;
+        if(!stone && (rocks>=3 || count(p,WOODEN_PICKAXE)==0))return tools(p,wood,rocks>=3);
+        if(!stone || (f==null && count(p,FURNACE)==0 && rocks<8))return request("stone","stone for pick and furnace");
+        // Keep enough boards to set up a workbench at the ore seam. A new
+        // table can cost four planks that would otherwise be counted as fuel.
+        int reserve=count(p,CRAFTING_TABLE)>0 ? 0 : 4;
+        if(wood.size()<reserve && bench(p)==null)return request("logs","wood for a portable bench");
+        int plankFuel=Math.max(0,wood.size()-reserve);
+        if((count(p,COAL)+count(p,CHARCOAL))*1600 + plankFuel*300 < missing*200)
+            return request("coal","fuel for iron");
+        return request("iron","raw iron "+count(p,RAW_IRON)+"/"+missing);
+    }
+}

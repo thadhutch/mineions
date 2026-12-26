@@ -6,7 +6,7 @@ A private survival world for Mac and Xbox, with autonomous builders planned.
 
 See the [companion guide](bridge/README.md) for installation and controls.
 Press T in Java Edition, type `Alder, follow me` and press Return.
-The live code uses server-side players. Mineflayer is only an offline prototype.
+Alder and Willow can gather materials and work toward full iron armor with `/mineions mine`. The live code uses server-side players. Mineflayer is only an offline prototype.
 
 ## Start on a Mac
 
@@ -63,7 +63,7 @@ Run `docker compose down` to stop. The world persists in `data/`.
 ## Next milestones
 
 - Verify Mac → Xbox → Mac with a shared inventory and a server restart.
-- Extend the live companions to handle elevation changes and routes around obstacles.
+- Improve long-distance navigation and recovery after death.
 - Start with a small fenced plot. Build a shelter from a blueprint, verify
   each block and stop on player edits. Add persistent jobs after that works.
 

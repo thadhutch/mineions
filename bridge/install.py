@@ -24,6 +24,7 @@ with zipfile.ZipFile(jar) as z:
 config = (config.replace("server-limit: 1000","server-limit: 2")
           .replace("player-limit: 1","player-limit: 2").replace("skin: true","skin: false")
           .replace("locale: zh","locale: en").replace("name-prefix: ''","name-prefix: 'NPC_'")
+          .replace('follow-quiting: true','follow-quiting: false')
           .replace('check-for-updates: true','check-for-updates: false'))
 for name, text in [('fakeplayer',config),('Mineions',f'owner: {owner}\nfirstJoin: true\n')]:
     folder = plugins/name

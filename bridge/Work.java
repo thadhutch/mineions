@@ -3,15 +3,28 @@ package world.mineions;
 import org.bukkit.*;
 import org.bukkit.block.*;
 import org.bukkit.entity.*;
-import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.util.Vector;
 import java.util.*;
 import java.util.function.Predicate;
 
 final class Work {
-    private static final int[][] DIR={{1,0},{-1,0},{0,1},{0,-1}};
-    private static final Set<Material> ORE=EnumSet.of(Material.STONE,Material.COAL_ORE,Material.DEEPSLATE_COAL_ORE);
+    private static final int[][] DIR={{1,0},{0,1},{-1,0},{0,-1}};
+    private static final Set<Material> STONE=EnumSet.of(Material.STONE,Material.DEEPSLATE);
+    private static final Set<Material> IRON=EnumSet.of(Material.IRON_ORE,Material.DEEPSLATE_IRON_ORE);
+    private static final Set<Material> COAL=EnumSet.of(Material.COAL_ORE,Material.DEEPSLATE_COAL_ORE);
+    private static final Set<Material> FILL=EnumSet.of(Material.ANDESITE,Material.GRANITE,Material.DIORITE,Material.TUFF);
+    private static final int MAX_ROCK=320, MAX_LOGS=32;
+    private final Gear gear;
+    private String need="logs";
+    private Block approachTarget, stepGoal, lastWaypoint;
+    private int heading, routeAge, branchLength;
+    private final Map<Block,Long> avoid=new HashMap<>();
+    private long prospectAt, escapeAt;
+    private int scanAt;
+    private boolean returning, fleeing;
+    private long evadeAt;
+    private final Set<Block> visited=new HashSet<>();
     private static final Set<Material> DANGER=EnumSet.of(Material.LAVA,Material.WATER,Material.MAGMA_BLOCK,
         Material.FIRE,Material.SOUL_FIRE,Material.CACTUS,Material.CAMPFIRE,Material.SOUL_CAMPFIRE,
         Material.SWEET_BERRY_BUSH,Material.POWDER_SNOW,Material.POINTED_DRIPSTONE);
@@ -19,19 +32,19 @@ final class Work {
     private final Mineions plugin;
     private final String name;
     private final Deque<Block> route=new ArrayDeque<>();
-    private Block base,target,home,station;
+    private Block base,target,home;
     private Material expected;
     private double progress;
     private int mined,delay,stuck,logs;
     private boolean coalFirst;
     private long pause;
-    String snapshot(){return mined/4+":"+logs/3+":"+phase.split(" ")[0];}
+    String snapshot(){return need+":"+mined/4+":"+logs/3+":"+phase.split(" ")[0];}
     void decision(String action){
         switch(action){
             case "coal" -> coalFirst=true;
             case "stone" -> coalFirst=false;
             case "rest" -> pause=System.currentTimeMillis()+15000;
-            case "reroute" -> {if(phase.startsWith("No safe")||stuck>=3){abandon();skipped.clear();}}
+            case "reroute" -> {if(phase.startsWith("No safe")||stuck>=3){abandon();turn();}}
         }
     }
     private Location previous;
@@ -45,12 +58,15 @@ final class Work {
             notice=System.currentTimeMillis()+90000;
         }
     }
-    Work(Mineions plugin,String name){this.plugin=plugin;this.name=name;}
-    String status(){return phase+" logs="+logs+" mined="+mined;}
+    Work(Mineions plugin,String name){
+        this.plugin=plugin;this.name=name;gear=new Gear(plugin,name);
+        heading=name.equals("Alder")?0:2;
+    }
+    String status(){return phase+" logs="+logs+" mined="+mined+" need="+need+" "+gear.status();}
     void release(){
         if(base!=null) claimed.remove(base);
         if(target!=null)claimed.remove(target);
-        target=base=null; progress=0; route.clear();
+        target=base=stepGoal=null; progress=0; route.clear();routeAge=0;lastWaypoint=null;
     }
     private static boolean clear(Block b){
         Material m=b.getType();
@@ -77,7 +93,7 @@ final class Work {
             t.contains("SLAB") || t.contains("REDSTONE") || m==Material.COBBLESTONE || m==Material.CRAFTING_TABLE;
     }
     private boolean protectedSite(Block b){
-        if(plugin.placed(b)||plugin.camp(b)) return true;
+        if(plugin.placed(b)||plugin.camp(b)||!inside(b)) return true;
         for(int y=-1;y<=2;y++)for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
             Block a=b.getRelative(x,y,z);
             if(artificial(a)||a.isLiquid()||DANGER.contains(a.getType())||
@@ -96,7 +112,8 @@ final class Work {
         return true;
     }
     private boolean rock(Block b){
-        return ORE.contains(b.getType()) && !protectedSite(b);
+        Material type=b.getType();
+        return (STONE.contains(type)||COAL.contains(type)||IRON.contains(type)||FILL.contains(type)) && !protectedSite(b);
     }
     private final Map<String,Block> offered=new LinkedHashMap<>();
     private Block selected;
@@ -110,21 +127,55 @@ final class Work {
         }
         return null;
     }
+    private boolean inside(Block b){
+        if(home==null || home.getWorld()!=b.getWorld())return false;
+        long dx=b.getX()-home.getX(), dz=b.getZ()-home.getZ();
+        return dx*dx+dz*dz<=40*40 && b.getY()>=Math.min(15,home.getY()-1);
+    }
+    private boolean eligible(Material type, String resource){
+        return switch(resource){
+            case "stone" -> STONE.contains(type) || COAL.contains(type) && coalFirst;
+            case "iron" -> IRON.contains(type);
+            case "coal" -> COAL.contains(type);
+            default -> false;
+        };
+    }
+    private boolean landing(Block b){
+        Block floor=b.getRelative(0,-1,0);
+        return floor.getType().isOccluding() && !floor.getType().hasGravity()
+            && !DANGER.contains(floor.getType()) && !claimed.contains(floor);
+    }
+    private boolean floorSafe(Block b,Block feet){
+        if(b.getY()>=feet.getY()){
+            // Head-height faces may overhang air, but refuse drops into an abyss.
+            for(int y=b.getY();y>=feet.getY()-1;y--){
+                Block candidate=b.getRelative(0,y-b.getY(),0);
+                if(landing(candidate))return true;
+                if(!clear(candidate.getRelative(0,-1,0)))return false;
+            }
+            return false;
+        }
+        if(b.getY()!=feet.getY()-1 || !landing(b) ||
+            !clear(b.getRelative(0,1,0)) || !clear(b.getRelative(0,2,0)))return false;
+        int dx=Math.abs(b.getX()-feet.getX()),dz=Math.abs(b.getZ()-feet.getZ());
+        return dx+dz==1 && b.getWorld().getNearbyEntities(center(b).add(0,1.5,0),.52,1,.52,
+            e->e instanceof LivingEntity).isEmpty();
+    }
     private List<Block> faces(Player p){
         List<Block> result=new ArrayList<>();
         Block feet=p.getLocation().getBlock();
-        if(pick(p)<0 || mined>=12)return result;
-        for(int y=1;y>=0;y--)for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
+        if(pick(p,false)<0 || mined>=MAX_ROCK || need.equals("logs"))return result;
+        for(int y=2;y>=-1;y--)for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
             if(x==0 && z==0)continue;
             Block b=feet.getRelative(x,y,z);
-            if(!ORE.contains(b.getType()) || claimed.contains(b) || skipped.contains(b))continue;
-            if(y==0 && !b.getRelative(0,-1,0).getType().isOccluding())continue;
-            if(sight(p,b)!=null && rock(b))result.add(b);
+            if(!eligible(b.getType(),need) || claimed.contains(b) || skipped.contains(b))continue;
+            if(y==0 && !landing(b) || y==2 && !IRON.contains(b.getType()) && !COAL.contains(b.getType()))continue;
+            if(floorSafe(b,feet) && sight(p,b)!=null && rock(b))result.add(b);
         }
         Vector facing=p.getEyeLocation().getDirection();
         result.sort(java.util.Comparator.comparingDouble(b->{
             Vector ray=center(b).subtract(p.getLocation()).toVector();
-            return ray.lengthSquared()-ray.dot(facing)*1.3-(coalFirst&&b.getType()!=Material.STONE?50:0);
+            return ray.lengthSquared()-ray.dot(facing)*1.3-(coalFirst&&COAL.contains(b.getType())?50:0);
         }));
         return result;
     }
@@ -148,54 +199,130 @@ final class Work {
         var from=new HashMap<Block,Block>();
         var queue=new ArrayDeque<Block>();
         queue.add(start); from.put(start,null);
-        while(!queue.isEmpty() && from.size()<850){
+        long now=System.currentTimeMillis();
+        avoid.values().removeIf(t->t<now);
+        Set<Block> rejected=new HashSet<>();
+        while(!queue.isEmpty() && from.size()<1500){
             Block b=queue.remove();
             if(goal.test(b)){
-                route.clear();
+                route.clear();routeAge=0;lastWaypoint=null;
                 for(Block r=b;!r.equals(start);r=from.get(r)) route.addFirst(r);
                 return true;
             }
             for(int[] d:DIR)for(int dy:new int[]{0,1,-1}){
                 Block next=b.getRelative(d[0],dy,d[1]);
-                if(from.containsKey(next)||next.getLocation().distanceSquared(home.getLocation())>18*18 ||
+                if(from.containsKey(next)||avoid.containsKey(next)||rejected.contains(next)||!inside(next)||
                    !next.getWorld().isChunkLoaded(next.getX()>>4,next.getZ()>>4)) continue;
                 if(dy>0&&!clear(b.getRelative(0,2,0)) || dy<0&&!clear(next.getRelative(0,2,0))) continue;
-                if(!safe(next))continue;
+                if(!safe(next)){rejected.add(next);continue;}
                 from.put(next,b);queue.add(next);break;
             }
         }
         return false;
     }
-    private boolean seek(Player p,boolean wood,boolean coal){
+    private boolean seek(Player p,String resource){
+        boolean wood=resource.equals("logs");
         return path(p.getLocation().getBlock(),stand->{
-            for(int dy=wood?0:1;dy>=0;dy--)for(int[] d:DIR){
+            for(int dy=wood?0:2;dy>=(wood?0:-1);dy--)for(int[] d:DIR){
                 Block b=stand.getRelative(d[0],dy,d[1]);
                 if(claimed.contains(b)||skipped.contains(b))continue;
-                if(wood?tree(b):(!coal || b.getType()!=Material.STONE) && rock(b) &&
-                    (dy==1 || b.getRelative(0,-1,0).getType().isOccluding()) &&
-                    (dy==1 || clear(b.getRelative(0,1,0)))){
-                    phase=wood?"approaching tree":"approaching rock";
+                if(wood?tree(b):eligible(b.getType(),resource) && rock(b) &&
+                    floorSafe(b,stand) && (dy!=0 || landing(b)) &&
+                    (dy!=0 || clear(b.getRelative(0,1,0))) &&
+                    (dy!=2 || !STONE.contains(b.getType()))){
+                    phase=wood?"approaching tree":"approaching "+resource;
                     base=b;claimed.add(b);aim(wood?b.getRelative(0,1,0):b);return true;
                 }
             }
             return false;
         });
     }
+    private void turn(){
+        heading=(heading+(name.equals("Alder")?1:3))%4;
+        branchLength=0;stepGoal=null;
+    }
+    // Cut a walkable, reversible staircase. Never dig beneath the miner.
+    private boolean prospect(Player p){
+        Block feet=p.getLocation().getBlock();
+        visited.add(feet);
+        if(branchLength>=10)turn();
+        for(int i=0;i<4;i++){
+            int[] d=DIR[heading];
+            Block lower=feet.getRelative(d[0],0,d[1]);
+            Block upper=lower.getRelative(0,1,0);
+            Block down=lower.getRelative(0,-1,0);
+            if(!inside(lower)||visited.contains(lower)||visited.contains(upper)||visited.contains(down)||
+                avoid.containsKey(lower)||avoid.containsKey(down)||
+                !landing(lower)||!validCell(lower)||!validCell(upper)){
+                turn();continue;
+            }
+            Block cut=null;
+            if(!clear(upper))cut=upper;
+            else if(!clear(lower))cut=lower;
+            else if(feet.getY()>16 && validCell(down) && floorSafe(down,feet))cut=down;
+            if(cut!=null){
+                if(sight(p,cut)==null){turn();continue;}
+                stepGoal=feet.getY()>16?down:null;
+                base=cut;aim(cut);phase="prospecting";return true;
+            }
+            if(!safe(lower)){turn();continue;}
+            route.add(lower);branchLength++;return true;
+        }
+        // A new opening at a previous landing can launch another branch.
+        return path(feet,stand->{
+            if(visited.contains(stand)||stand.equals(feet))return false;
+            for(int[] d:DIR){
+                Block front=stand.getRelative(d[0],0,d[1]);
+                if(STONE.contains(front.getType())&&validCell(front)&&validCell(front.getRelative(0,1,0)))return true;
+            }
+            return false;
+        });
+    }
+    private boolean validCell(Block b){
+        return !claimed.contains(b)&&!skipped.contains(b)&&!plugin.camp(b)&&
+            (clear(b)||rock(b));
+    }
     private void aim(Block b){target=b;expected=b.getType();progress=0;claimed.add(b);}
     private void abandon(){
         if(base!=null)skipped.add(base);
+        if(!route.isEmpty())avoid.put(route.peek(),System.currentTimeMillis()+15000);
         release();stuck=0;delay=4;
+    }
+    // Only step off a ledge as a fallback. Check both the shaft and the landing.
+    private boolean descend(Block feet) {
+        for(int[] d:DIR){
+            Block next=feet.getRelative(d[0],-2,d[1]);
+            if(!inside(next)||avoid.containsKey(next)||!safe(next)||
+                !clear(next.getRelative(0,2,0))||!clear(next.getRelative(0,3,0)))continue;
+            if(!next.getWorld().getNearbyEntities(center(next),.6,1,.6,e->e instanceof LivingEntity).isEmpty())continue;
+            route.add(next);phase="descending ledge";return true;
+        }
+        return false;
+    }
+    boolean evade(Player p,Location danger){
+        if(!fleeing){release();fleeing=true;evadeAt=0;}
+        origin(p);
+        long now=System.currentTimeMillis();
+        if(route.isEmpty() && now>=evadeAt){
+            evadeAt=now+1000;
+            Block feet=p.getLocation().getBlock();
+            double distance=p.getLocation().distance(danger);
+            path(feet,b->b.getY()>=feet.getY() && center(b).distance(danger)>=distance+4);
+        }
+        if(route.isEmpty())return false;
+        phase="retreating";move(p);return true;
     }
     private void move(Player p) {
         Location l=p.getLocation();
         Block next=route.peek();
-        if(!safe(next)){abandon();return;}
+        if(!next.equals(lastWaypoint)){lastWaypoint=next;routeAge=0;}
+        if(++routeAge>20 || !safe(next)){abandon();return;}
         Vector v=center(next).subtract(l).toVector();
         double dy=v.getY(); v.setY(0);
         if(v.length()<.34 && Math.abs(dy)<.55){route.remove();stuck=0;return;}
-        if(previous!=null && l.distanceSquared(previous)<.015) stuck++; else stuck=0;
+        if(previous!=null && previous.getWorld()==l.getWorld() && l.distanceSquared(previous)<.015) stuck++; else stuck=0;
         previous=l;
-        if(stuck>10 || v.length()>2.3 || Math.abs(dy)>1.6){abandon();return;}
+        if(stuck>10 || v.length()>2.3 || dy>1.6 || dy< -2.1){abandon();return;}
         if(v.length()<.02)return;
         if(!p.isOnGround()){
             if(dy<=0 && dy>-.6 && v.length()<1.5){
@@ -212,110 +339,31 @@ final class Work {
             p.setVelocity(v.multiply(.14).setY(.42));
         } else p.setVelocity(v.multiply(speed));
     }
-    private static int count(Player p,Material type){
-        int n=0;
-        for(ItemStack item:p.getInventory().getStorageContents()) if(item!=null&&item.getType()==type)n+=item.getAmount();
-        return n;
-    }
-    private static boolean craft(Player p,Material result, Material... recipe){
-        PlayerInventory inv=p.getInventory();
-        if(inv.firstEmpty()<0)return false;
-        var costs=new EnumMap<Material,Integer>(Material.class);
-        ItemStack[] grid=new ItemStack[9];
-        for(int i=0;i<recipe.length;i++) if(recipe[i]!=null){
-            costs.merge(recipe[i],1,Integer::sum);
-            grid[i]=new ItemStack(recipe[i]);
-        }
-        for(var e:costs.entrySet()) if(!inv.containsAtLeast(new ItemStack(e.getKey()),e.getValue()))return false;
-        ItemStack output=Bukkit.craftItem(grid,p.getWorld());
-        if(output==null||output.getType()!=result)return false;
-        costs.forEach((m,n)->inv.removeItem(new ItemStack(m,n)));
-        inv.addItem(output);
-        p.swingMainHand();
-        return true;
-    }
-    private boolean place(Player p){
-        PlayerInventory inv=p.getInventory();
-        if(count(p,Material.CRAFTING_TABLE)==0)return false;
-        for(int r=1;r<=2;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y:new int[]{0,-1,1}){
-            if(Math.max(Math.abs(x),Math.abs(z))!=r)continue;
-            Block spot=p.getLocation().getBlock().getRelative(x,y,z);
-            if(!p.hasLineOfSight(center(spot).add(0,.6,0)))continue;
-            if(!safe(spot)||(!spot.getType().isAir() && spot.getType()!=Material.SNOW)||protectedSite(spot)||
-                !spot.getWorld().getNearbyEntities(center(spot),.75,1,.75,e->e instanceof LivingEntity).isEmpty())continue;
-            BlockState old=spot.getState();
-            ItemStack table=new ItemStack(Material.CRAFTING_TABLE);
-            spot.setType(Material.CRAFTING_TABLE,false);
-            var event=new BlockPlaceEvent(spot,old,spot.getRelative(0,-1,0),table,p,true,EquipmentSlot.HAND);
-            Bukkit.getPluginManager().callEvent(event);
-            if(event.isCancelled()||!event.canBuild()){old.update(true,false);continue;}
-            inv.removeItem(table);p.swingMainHand();station=spot;
-            return true;
-        }
-        return false;
-    }
-    private int pick(Player p){
+    private int pick(Player p,boolean needStone){
+        int wooden=-1;
         for(int i=0;i<36;i++){
             ItemStack it=p.getInventory().getItem(i);
-            if(it!=null && it.getType().name().endsWith("_PICKAXE"))return i;
-        }
-        return -1;
-    }
-    private boolean visible(Player p,Block b){
-        Location eye=p.getEyeLocation();
-        var hit=p.getWorld().rayTraceBlocks(eye,center(b).add(0,.5,0).subtract(eye).toVector(),4.5,FluidCollisionMode.ALWAYS,true);
-        return hit!=null && b.equals(hit.getHitBlock());
-    }
-    private boolean prepare(Player p){
-        Material boards=null;
-        for(ItemStack it:p.getInventory().getStorageContents()) if(it!=null){
-            Material t=it.getType();
-            if(t.name().endsWith("_LOG")){
-                Material planks=Material.matchMaterial(t.name().replace("_LOG","_PLANKS"));
-                if(planks!=null && craft(p,planks,t)){phase="making planks";return true;}
+            if(it==null)continue;
+            switch(it.getType()){
+                case STONE_PICKAXE,IRON_PICKAXE,DIAMOND_PICKAXE,NETHERITE_PICKAXE -> {return i;}
+                case WOODEN_PICKAXE -> wooden=i;
+                default -> {}
             }
-            if(Tag.PLANKS.isTagged(t) && count(p,t)>=3)boards=t;
         }
-        if(boards==null)return false;
-        if(count(p,Material.STICK)<2){
-            phase="making sticks";return craft(p,Material.STICK,boards,null,null,boards);
-        }
-        Block feet=p.getLocation().getBlock();
-        station=null;
-        for(int x=-2;x<=2;x++) for(int y=-1;y<=1;y++)for(int z=-2;z<=2;z++){
-            Block b=feet.getRelative(x,y,z);
-            if(b.getType()==Material.CRAFTING_TABLE && visible(p,b))station=b;
-        }
-        if(station==null){
-            if(count(p,Material.CRAFTING_TABLE)==0){
-                phase="making workbench";
-                return craft(p,Material.CRAFTING_TABLE,boards,boards,null,boards,boards);
-            }
-            phase="placing workbench";
-            if(!place(p)){
-                path(p.getLocation().getBlock(),b->b.getLocation().distanceSquared(feet.getLocation())>=4);
-                delay=4;return true;
-            }
-            return true;
-        }
-        phase="crafting pickaxe";
-        if(craft(p,Material.WOODEN_PICKAXE,boards,boards,boards,null,Material.STICK,null,null,Material.STICK)){
-            plugin.say(name,"Wooden pick ready. Looking for exposed stone.");return true;
-        }
-        return false;
+        return needStone?-1:wooden;
     }
     private void dig(Player p){
         boolean wood=Tag.LOGS.isTagged(expected);
         Location eye=p.getEyeLocation();
         Vector ray=sight(p,target);
         if(target.getType()!=expected || ray==null ||
-            protectedSite(target) || (!wood && (!rock(target)||target.getY()<p.getLocation().getBlockY()))){
+            protectedSite(target) || (!wood && (!rock(target)||!floorSafe(target,p.getLocation().getBlock())))){
 
             abandon();return;
         }
         PlayerInventory inv=p.getInventory();
         if(!wood){
-            int i=pick(p);
+            int i=pick(p,IRON.contains(expected));
             if(i<0){abandon();return;}
             Mineions.equip(p,i);
             if(!target.isPreferredTool(inv.getItemInMainHand())){abandon();return;}
@@ -332,61 +380,129 @@ final class Work {
         if(!wood){
             mined++;
             Block low=target.getRelative(0,-1,0);
-            if(mined<12 && low.getY()==p.getLocation().getBlockY() && !claimed.contains(low) && rock(low) && low.getRelative(0,-1,0).getType().isOccluding()){
+            if(target.getY()<p.getLocation().getBlockY() && safe(target)){
+                Block step=target;
+                release();route.add(step);branchLength++;return;
+            }
+            if(stepGoal!=null && low.equals(stepGoal) && mined<MAX_ROCK && validCell(low)
+               && floorSafe(low,p.getLocation().getBlock()) && sight(p,low)!=null){
+                aim(low);return;
+            }
+            if(mined<MAX_ROCK && low.getY()==p.getLocation().getBlockY() && !claimed.contains(low) && rock(low) && (!IRON.contains(low.getType()) || pick(p,true)>=0) && low.getRelative(0,-1,0).getType().isOccluding()){
                 aim(low);return;
             }
         }else logs++;
         if(wood && target.getY()==base.getY()+1){aim(base);return;}
         Block above=target.getRelative(0,wood && target.equals(base)?2:1,0);
-        if(wood && above.getType()==expected && above.getY()-base.getY()<6){
+        if(logs<MAX_LOGS && wood && above.getType()==expected && above.getY()-base.getY()<6){
             aim(above);
             if(above.getY()-base.getY()==2 && safe(base))route.add(base);
         } else {release();delay=4;}
     }
+    private void origin(Player p){
+        Block feet=p.getLocation().getBlock();
+        if(home==null || home.getWorld()!=feet.getWorld()){
+            release();home=feet;previous=null;visited.clear();skipped.clear();approachTarget=null;
+        }
+    }
+    boolean approach(Player p,Block goal,double radius){
+        if(goal==null || p.getWorld()!=goal.getWorld())return false;
+        origin(p);
+        if(!goal.equals(approachTarget)){release();returning=false;approachTarget=goal;}
+        double range=radius*radius;
+        if(p.getLocation().distanceSquared(center(goal))<=range){route.clear();return true;}
+        if(route.isEmpty() && !path(p.getLocation().getBlock(),b->center(b).distanceSquared(center(goal))<=range))return false;
+        if(!route.isEmpty())move(p);
+        return true;
+    }
+    private boolean canSeeStation(Block b,Block dest){
+        Location eye=center(b).add(0,1.62,0);
+        var hit=b.getWorld().rayTraceBlocks(eye,center(dest).add(0,.5,0).subtract(eye).toVector(),4.5,FluidCollisionMode.ALWAYS,true);
+        return hit!=null && dest.equals(hit.getHitBlock());
+    }
+    private boolean collect(Player p){
+        for(Entity e:p.getNearbyEntities(4,2,4)) if(e instanceof Item item && item.getOwner()==null){
+            Material t=item.getItemStack().getType();
+            if((Tag.LOGS.isTagged(t)||t==Material.COBBLESTONE||t==Material.COBBLED_DEEPSLATE||t==Material.COAL||t==Material.RAW_IRON) &&
+               safe(item.getLocation().getBlock()) && item.getLocation().distanceSquared(p.getLocation())>1 &&
+               path(p.getLocation().getBlock(),b->b.equals(item.getLocation().getBlock())) && !route.isEmpty())return true;
+        }
+        return false;
+    }
     void work(Player p){
-        if(home!=null && home.getWorld()!=p.getWorld()){release();home=null;previous=null;}
-        if(home==null)home=p.getLocation().getBlock();
+        origin(p);
+        if(fleeing){release();fleeing=false;}
         if(System.currentTimeMillis()<pause)return;
         if(delay>0){delay--;return;}
+        Block feet=p.getLocation().getBlock();
+        boolean outside=p.getWorld().getTime()>=12000 && feet.getLightFromSky()>8;
+        boolean emergency=p.getFireTicks()>0 || p.isInWater() || p.getFreezeTicks()>0;
+        boolean hungry=p.getFoodLevel()<=12 && feet.getY()<home.getY()-4 && p.getWorld().getTime()<12000;
+        if(emergency || hungry){
+            if(!returning){release();returning=true;escapeAt=0;}
+            long now=System.currentTimeMillis();
+            if(route.isEmpty() && now>=escapeAt){
+                escapeAt=now+3000;
+                path(feet,b->!b.equals(feet) && (emergency ? safe(b) :
+                    b.getY()>=feet.getY()+5 || b.getLightFromSky()>8));
+            }
+            if(!route.isEmpty()){phase="leaving danger";move(p);return;}
+            if(emergency){waitAt("No safe escape found");return;}
+        } else if(returning){release();returning=false;}
         if(p.getHealth()<14||p.getFoodLevel()<=12||p.getInventory().firstEmpty()<0||
-           p.getWorld().getEnvironment()!=World.Environment.NORMAL || p.getWorld().getTime()>=12000 ||
-           p.getLocation().distanceSquared(home.getLocation())>20*20 || !p.isOnGround() && route.isEmpty()){
+           p.getWorld().getEnvironment()!=World.Environment.NORMAL || outside){
             if(p.getFoodLevel()<=12)waitAt("Hungry, please toss me food");
             else if(p.getHealth()<14)waitAt("Hurt, resting");
-            else if(p.getWorld().getTime()>=12000)waitAt("Waiting for daylight");
+            else if(outside)waitAt("Waiting for daylight");
             else if(p.getInventory().firstEmpty()<0)waitAt("Inventory full");
             else phase="resting";
+            if(target!=null)release();
             return;
         }
-
+        approachTarget=null;
         if(!route.isEmpty()){phase="walking to "+route.peek().getLocation().toVector();move(p);return;}
         if(target!=null){phase="breaking "+expected;dig(p);return;}
         if(!p.isOnGround())return;
-        for(Entity e:p.getNearbyEntities(3,2,3)) if(e instanceof Item item && item.getOwner()==null){
-            Material t=item.getItemStack().getType();
-            if((Tag.LOGS.isTagged(t)||t==Material.COBBLESTONE||t==Material.COAL) &&
-               safe(item.getLocation().getBlock()) && item.getLocation().distanceSquared(p.getLocation())>1 &&
-               path(p.getLocation().getBlock(),b->b.equals(item.getLocation().getBlock())) && !route.isEmpty())return;
-        }
-        if(mined>=12){
-            if(!phase.equals("shift complete"))plugin.say(name,"Finished 12 blocks. Use /mineions mine for another shift.");
-            phase="shift complete";return;
-        }
-        boolean wood=pick(p)<0;
-        if(wood && prepare(p))return;
-        if(wood && logs>=8){phase="need more supplies";return;}
-        if(!wood){
-            List<Block> visible=faces(p);
-            if(!visible.isEmpty()){
-                base=visible.contains(selected)?selected:visible.get(0);
-                selected=null;aim(base);phase="approaching rock";return;
+        if(collect(p))return;
+        if(gear.tick(p)){phase="crafting";return;}
+        need=gear.need(p);
+        if(need.equals("done")){phase="armored";return;}
+        if(need.equals("wait")){
+            phase="workstation";
+            Block dest=gear.destination(p);
+            if(dest!=null && dest.getWorld()==p.getWorld()){
+                if(!path(feet,b->center(b).distanceSquared(center(dest))<=5 &&
+                    canSeeStation(b,dest)))delay=8;
+            } else if(gear.relocate()){
+                if(!path(feet,b->center(b).distanceSquared(center(feet))>=9 && !plugin.camp(b)))delay=8;
             }
-            if(coalFirst && seek(p,false,true))return;
+            return;
         }
-        if(!seek(p,wood,false)){
-            waitAt(wood?"No safe tree nearby":"No safe rock nearby");
-            if(System.currentTimeMillis()>retry){skipped.clear();retry=System.currentTimeMillis()+30000;}
-            delay=24;
+        if(mined>=MAX_ROCK || logs>=MAX_LOGS && need.equals("logs")){waitAt("Reached the work limit. Use /mineions mine for another shift");return;}
+        long now=System.currentTimeMillis();
+        if(now>=retry){skipped.clear();retry=now+30000;}
+        if(need.equals("logs")){
+            if(!seek(p,"logs")){waitAt("No safe tree nearby");delay=24;}
+            return;
+        }
+        // Get off a camp ledge before mining out of pickup range.
+        if(plugin.camp(feet) && descend(feet))return;
+        List<Block> visible=faces(p);
+        if(!visible.isEmpty()){
+            base=visible.contains(selected)?selected:visible.get(0);
+            selected=null;aim(base);phase="approaching "+need;return;
+        }
+        if(need.equals("coal")){
+            if(seek(p,"coal")||logs<MAX_LOGS && seek(p,"logs"))return;
+        }
+        if(need.equals("stone") || need.equals("iron") && (now>=prospectAt || mined>=scanAt)){
+            prospectAt=now+15000;scanAt=mined+6;
+            if(seek(p,need))return;
+        }
+        if(!prospect(p)){
+            if(descend(feet))return;
+            waitAt("No safe route to "+need+" nearby");
+            visited.clear();turn();delay=16;
         }
     }
 }
