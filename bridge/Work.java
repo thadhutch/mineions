@@ -109,6 +109,7 @@ final class Work {
     }
     String status(){return phase+" logs="+logs+" mined="+mined+" need="+need+" "+gear.status();}
     void release(){
+        visitTarget=null;
         if(base!=null) claimed.remove(base);
         if(target!=null)claimed.remove(target);
         recess=false;routing=false;target=base=stepGoal=null; progress=0; route.clear();routeAge=0;lastWaypoint=null;
@@ -375,7 +376,7 @@ final class Work {
         if(!next.equals(lastWaypoint)){lastWaypoint=next;routeAge=0;}
         if(++routeAge>20){abandon();return;}
         if(!safe(next)){
-            if(routing && repaired<6 && p.isOnGround() && next.getY()>=l.getBlockY() &&
+            if(visitTarget==null && routing && repaired<6 && p.isOnGround() && next.getY()>=l.getBlockY() &&
                 Trail.repairable(plugin,next)){
                 Block step=next.getRelative(0,-1,0);
                 Material m=p.getInventory().contains(Material.COBBLESTONE)?Material.COBBLESTONE:Material.COBBLED_DEEPSLATE;
@@ -493,6 +494,19 @@ final class Work {
             timberReturn=saved!=null && saved.getWorld()==feet.getWorld()?saved.getBlock():null;
             release();home=feet;lastMine=null;previous=null;visited.clear();skipped.clear();approachTarget=null;
         }
+    }
+    private Block visitTarget;
+    boolean walkToSite(Player p,Block goal){
+        origin(p);
+        if(!goal.equals(visitTarget)){
+            release();
+            visitTarget=goal;
+            lastTrail=0;
+        }
+        if(route.isEmpty() && !trail(p,goal,0,false))return false;
+        if(!p.getWorld().isChunkLoaded(route.peek().getX()>>4,route.peek().getZ()>>4))return false;
+        move(p);
+        return true;
     }
     boolean approach(Player p,Block goal,double radius){
         if(goal==null || p.getWorld()!=goal.getWorld())return false;

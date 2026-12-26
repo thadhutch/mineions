@@ -12,6 +12,10 @@ final class Planner {
     private final Mineions plugin;
     private final String name;
     private final Deque<JsonObject> steps=new ArrayDeque<>();
+    final FieldNotes notes;
+    private final JsonArray outcomes=new JsonArray();
+    private long sequence;
+    private int visitTicks;
     private String goal=DEFAULT, blocked="", running="", result="";
     private int idle, retry, revision, failures;
     private String progress="";
@@ -19,12 +23,18 @@ final class Planner {
 
     Planner(Mineions plugin,String name){
         this.plugin=plugin;this.name=name;
+        notes=new FieldNotes(plugin,name);
         String saved=plugin.getConfig().getString("planner."+name);
         if(saved!=null)try{
             JsonObject q=JsonParser.parseString(saved).getAsJsonObject();
             var restored=validate(q.getAsJsonArray("steps"),12);
             goal=q.get("goal").getAsString();
             blocked=q.get("blocked").getAsString();
+            if(q.has("outcomes"))for(var event:q.getAsJsonArray("outcomes")){
+                sequence=event.getAsJsonObject().get("id").getAsLong();
+                outcomes.add(event);
+                if(outcomes.size()>12)outcomes.remove(0);
+            }
             steps.addAll(restored);
         }catch(RuntimeException bad){plugin.getLogger().warning("Ignoring invalid plan for "+name);}
     }
@@ -36,6 +46,7 @@ final class Planner {
     private String action(){return active()?steps.peek().get("action").getAsString():"mine";}
     JsonObject observation(){
         JsonObject q=new JsonObject();
+        q.add("outcomes",outcomes);
         q.addProperty("goal",goal);
         q.add("steps",new Gson().toJsonTree(steps));
         q.addProperty("blocked",blocked);
@@ -43,12 +54,32 @@ final class Planner {
         q.addProperty("canPlan",!active()||!blocked.isEmpty());
         return q;
     }
+    void prompt(Player p,JsonObject request){
+        request.add("planner",observation());
+        notes.prompt(p,request,goal+" "+action()+" "+blocked+" "+request.get("message").getAsString());
+    }
+    private void record(boolean success,String reason){
+        Player p=plugin.bot(name);
+        if(p==null)return;
+        var e=new JsonObject();
+        e.addProperty("id",++sequence);
+        e.addProperty("world",p.getWorld().getUID().toString());
+        e.addProperty("position",plugin.coords(p.getLocation()));
+        e.addProperty("success",success);
+        e.addProperty("reason",reason.substring(0,Math.min(160,reason.length())));
+        JsonObject step=active()?steps.peek().deepCopy():new JsonObject();
+        step.addProperty("action",action());
+        e.add("step",step);
+        outcomes.add(e);
+        if(outcomes.size()>12)outcomes.remove(0);
+        if(!success)notes.mark(p,"blocked",action()+" "+reason);
+    }
     String status(){
         return goal+" | "+(active()?steps.toString():"local mining")+
             (blocked.isEmpty()?"":" | blocked: "+blocked)+(result.isEmpty()?"":" | "+result);
     }
     private void save(){
-        revision++;idle=0;progress="";visited.clear();
+        revision++;idle=visitTicks=0;progress="";visited.clear();
         plugin.getConfig().set("planner."+name,observation().toString());
         plugin.saveConfig();
         plugin.reconsider(name);
@@ -64,8 +95,13 @@ final class Planner {
             JsonObject step=e.getAsJsonObject();
             String a=step.get("action").getAsString();
             if(!RESOURCES.contains(a)&&!Crew.ERRANDS.contains(a)&&
-                !Set.of("craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
+                !Set.of("visit","craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
             Set<String> keys=new HashSet<>(Set.of("action"));
+            if(a.equals("visit")){
+                keys.add("site");
+                var id=step.getAsJsonPrimitive("site");
+                if(!id.isString() || !id.getAsString().matches("[a-z0-9_-]{1,32}"))throw new IllegalArgumentException();
+            }
             if(a.equals("craft")){
                 keys.add("recipe");
                 if(!step.get("recipe").getAsString().matches("[a-z0-9_][a-z0-9_./:-]{0,127}"))throw new IllegalArgumentException();
@@ -92,6 +128,7 @@ final class Planner {
             if(!Set.of("replace","insert").contains(mode)||title.isBlank()||title.length()>120)return false;
             var next=validate(q.getAsJsonArray("steps"),8);
             if(next.isEmpty())return false;
+            for(var step:next)if(step.has("site") && !notes.allowed(plugin.bot(name),step.get("site").getAsString()))return false;
             boolean insert=mode.equals("insert");
             // Models sometimes include the interrupted step again after their
             // prerequisites. Merge that overlap before spending any materials.
@@ -122,16 +159,20 @@ final class Planner {
         return true;
     }
     private void done(String outcome){
+        record(true,outcome);
         steps.removeFirst();running=blocked="";failures=retry=0;
         result=outcome;
         if(!active()){result="Finished steps for "+goal+" ("+outcome+")";goal=DEFAULT;}
         save();
     }
     private void fail(String reason){
+        record(false,reason);
         running="";failures++;retry=failures>=2?240:80;
         Player bot=plugin.bot(name);
         String location=bot==null?"offline":plugin.coords(bot.getLocation());
         blocked=action()+" at "+location+": "+reason;
+        // A failed detour must not trap the original task if Opus is offline.
+        if(action().equals("visit"))notes.avoid(steps.removeFirst().get("site").getAsString());
         plugin.getLogger().info(name+" blocked "+blocked);
         save();
     }
@@ -168,6 +209,15 @@ final class Planner {
             idle=0;
             // Don't continue queued movement or digging while hurt.
             w.work(p);
+            return;
+        }
+        if(action().equals("visit") && retry==0){
+            String outcome=++visitTicks>160 || stalled(p,w)?"Walking route stalled":
+                notes.visit(p,w,steps.peek().get("site").getAsString());
+            if(outcome!=null){
+                w.release();
+                if(outcome.startsWith("Reached "))done(outcome);else fail(outcome);
+            }
             return;
         }
         if(retry>0){

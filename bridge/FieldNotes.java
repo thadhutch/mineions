@@ -1,0 +1,142 @@
+package world.mineions;
+
+import com.google.gson.*;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/** Coordinates of a safe viewing stance, with the observed block in evidence. */
+final class FieldNotes {
+    private final Mineions plugin;
+    private final Path path;
+    private final SpatialMemory sites;
+    private static final Set<String> VISIT=Set.of("surface","waypoint","wood","iron","coal","bench","furnace");
+    private long nextSave;
+    private boolean retrySave;
+    private final Map<String,Long> failedRoutes=new HashMap<>();
+
+    void avoid(String id){
+        long now=System.currentTimeMillis();
+        failedRoutes.values().removeIf(until->until<=now);
+        failedRoutes.put(id,now+60000);
+    }
+
+    FieldNotes(Mineions plugin,String name){
+        this.plugin=plugin;
+        path=plugin.getDataFolder().toPath().resolve("sites-"+name+".json");
+        String saved=null;
+        try{
+            if(Files.exists(path) && Files.size(path)<=512000)saved=Files.readString(path);
+        }catch(IOException e){plugin.getLogger().warning("Reading landmarks: "+e);}
+        sites=new SpatialMemory(saved);
+    }
+    void flush(){
+        if(!sites.dirty()&&!retrySave)return;
+        Path temp=path.resolveSibling(path.getFileName()+".tmp");
+        try{
+            Files.writeString(temp,sites.save());
+            Files.move(temp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            retrySave=false;
+        }catch(IOException e){retrySave=true;plugin.getLogger().warning("Saving landmarks: "+e);}
+    }
+    private static String world(Player p){return p.getWorld().getUID().toString();}
+    void mark(Player p,String kind,String evidence){
+        Block b=p.getLocation().getBlock();
+        sites.remember(world(p),b.getX(),b.getY(),b.getZ(),kind,evidence);
+    }
+    private static String kind(Material m){
+        return switch(m){
+            case CRAFTING_TABLE -> "bench";
+            case FURNACE -> "furnace";
+            case COAL_ORE,DEEPSLATE_COAL_ORE -> "coal";
+            case IRON_ORE,DEEPSLATE_IRON_ORE -> "iron";
+            case LAVA -> "lava";
+            default -> Tag.LOGS.isTagged(m)?"wood":null;
+        };
+    }
+    private static boolean visible(Player p,Block b){
+        Location eye=p.getEyeLocation();
+        var delta=b.getLocation().add(.5,.5,.5).subtract(eye).toVector();
+        if(delta.lengthSquared()>30.25 || delta.lengthSquared()<.01)return false;
+        var hit=p.getWorld().rayTraceBlocks(eye,delta,5.5,FluidCollisionMode.ALWAYS,true);
+        return hit!=null && b.equals(hit.getHitBlock());
+    }
+    void sample(Player p){
+        long now=System.currentTimeMillis();
+        if(now>=nextSave){flush();nextSave=now+30000;}
+        Block feet=p.getLocation().getBlock();
+        if(!p.isOnGround() || !Work.safe(feet))return;
+        String key=world(p);
+        int x=feet.getX(),y=feet.getY(),z=feet.getZ();
+        String type=feet.getLightFromSky()>=12?"surface":"waypoint";
+        var closest=sites.nearby(key,x,y,z,type,1);
+        if(closest.isEmpty() || distanceSquared(feet,closest.getFirst())>=36 || distanceSquared(feet,closest.getFirst())==0)
+            mark(p,type,"walked here");
+        // At most one visible example per kind. No buried ore or remote chunk scans.
+        Set<String> seen=new HashSet<>();
+        int rays=0;
+        for(int r=1;r<=4;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+            if(!p.getWorld().isChunkLoaded((x+dx)>>4,(z+dz)>>4))continue;
+            for(int dy=-1;dy<=3;dy++){
+                if(Math.max(1,Math.max(Math.abs(dx),Math.max(Math.abs(dz),Math.abs(dy-1))))!=r)continue;
+                Block b=feet.getRelative(dx,dy,dz);
+                String k=kind(b.getType());
+                if(k==null || seen.contains(k))continue;
+                if(++rays>24)return;
+                if(!visible(p,b))continue;
+                seen.add(k);
+                String evidence=b.getType().name()+" "+b.getX()+" "+b.getY()+" "+b.getZ();
+                var nearby=sites.nearby(key,x,y,z,k,1);
+                if(!nearby.isEmpty() && distanceSquared(feet,nearby.getFirst())>0 && distanceSquared(feet,nearby.getFirst())<16
+                        && nearby.getFirst().evidence().equals(evidence))continue;
+                mark(p,k,evidence);
+            }
+        }
+    }
+    private static double distanceSquared(Block b,SpatialMemory.Site s){
+        double x=b.getX()-s.x(),y=b.getY()-s.y(),z=b.getZ()-s.z();
+        return x*x+y*y+z*z;
+    }
+    private boolean allowed(Player p,SpatialMemory.Site s){
+        return s!=null && failedRoutes.getOrDefault(s.id(),0L)<=System.currentTimeMillis()
+            && VISIT.contains(s.kind()) && distanceSquared(p.getLocation().getBlock(),s)<=1600
+            && p.getWorld().isChunkLoaded(s.x()>>4,s.z()>>4);
+    }
+    boolean allowed(Player p,String id){return p!=null && allowed(p,sites.find(world(p),id));}
+    void prompt(Player p,JsonObject request,String goal){
+        Block b=p.getLocation().getBlock();
+        request.addProperty("world",world(p));
+        var rows=sites.observation(world(p),b.getX(),b.getY(),b.getZ(),goal,8);
+        for(var row:rows){
+            var site=row.getAsJsonObject();
+            if(!allowed(p,site.get("id").getAsString()))site.remove("id");
+        }
+        request.add("landmarks",rows);
+    }
+    private boolean confirmed(Player p,SpatialMemory.Site s){
+        if(s.kind().equals("waypoint"))return true;
+        if(s.kind().equals("surface"))return p.getLocation().getBlock().getLightFromSky()>=12;
+        String[] parts=s.evidence().split(" ");
+        if(parts.length!=4)return false;
+        try{
+            int x=Integer.parseInt(parts[1]),y=Integer.parseInt(parts[2]),z=Integer.parseInt(parts[3]);
+            if(Math.abs((long)x-s.x())>4 || Math.abs((long)y-s.y())>3 || Math.abs((long)z-s.z())>4 ||
+                    !p.getWorld().isChunkLoaded(x>>4,z>>4))return false;
+            Block b=p.getWorld().getBlockAt(x,y,z);
+            return visible(p,b) && parts[0].equals(b.getType().name()) && s.kind().equals(kind(b.getType()));
+        }catch(NumberFormatException bad){return false;}
+    }
+    String visit(Player p,Work w,String id){
+        var s=sites.find(world(p),id);
+        if(!allowed(p,s))return "Landmark expired, unloaded or out of range";
+        Block goal=p.getWorld().getBlockAt(s.x(),s.y(),s.z());
+        if(!goal.equals(p.getLocation().getBlock()))
+            return w.walkToSite(p,goal)?null:"No safe walking route to "+s.kind();
+        if(Work.safe(goal) && confirmed(p,s))return "Reached "+s.kind()+" at "+plugin.coords(goal.getLocation());
+        sites.forget(s.world(),s.x(),s.y(),s.z(),s.kind());
+        return "Cannot confirm "+s.kind()+" here anymore";
+    }
+}

@@ -161,7 +161,10 @@ public final class Mineions extends JavaPlugin implements Listener {
         job(n,task);
         if(w!=null)workers.put(n,w);
     }
-    @Override public void onDisable(){if(crew!=null)crew.save();}
+    @Override public void onDisable(){
+        for(var planner:planners.values())planner.notes.flush();
+        if(crew!=null)crew.save();
+    }
     private final Set<String> lights=new HashSet<>();
     boolean ownLight(org.bukkit.block.Block b){return lights.contains(coords(b.getLocation()));}
     void light(org.bukkit.block.Block b){
@@ -173,6 +176,7 @@ public final class Mineions extends JavaPlugin implements Listener {
     Player leader(){return Bukkit.getPlayer(owner);}
     JsonObject dashboard(String n){
         JsonObject state=planners.get(n).observation();
+        state.remove("outcomes");
         state.addProperty("job",current(n));
         state.addProperty("progress",contacts.containsKey(n)?"Defending against "+contacts.get(n).getType():
             !meals.get(n).status().isEmpty()?meals.get(n).status():
@@ -290,6 +294,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         for (String name:NAMES) if (p.getName().equals("NPC_"+name)) {
             getConfig().set("logout."+name,null);
             String at = coords(p.getLocation());
+            planners.get(name).notes.mark(p,"death","died here");
             getConfig().set("lastDeath."+name,at);
             saveConfig();
             boolean working=current(name).equals("mine") || Crew.ERRANDS.contains(current(name));
@@ -444,7 +449,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         q.addProperty("autonomous",sender==null);
         crew.prompt(q,n,social);
         if(enemy==null)q.addProperty("foodRun",meals.get(n).status());
-        if(enemy==null)q.add("planner",planners.get(n).observation());
+        if(enemy==null)planners.get(n).prompt(p,q);
         if(base!=null)q.addProperty("home",coords(base));
         if(enemy==null){
             homestead.observe(n,p,q);
@@ -694,6 +699,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 }
             }
             if(p!=null) {
+                if(Bukkit.getCurrentTick()%20<5)planners.get(n).notes.sample(p);
                 if (!p.isSleepingIgnored()) p.setSleepingIgnored(true);
                 act(n,p);
             }
