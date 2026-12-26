@@ -137,12 +137,72 @@ final class Defense {
         runner=null;
         status="";
     }
-    boolean escape(Player p,Creeper creeper,Work w){
+    // A strike is allowed only with a clear retreat lane. Never let an Opus
+    // reply override fuse state, another player's safety or the attack cooldown.
+    private static Vector lane(Player p,Location threat){
+        Location at=p.getLocation();
+        Vector away=at.toVector().subtract(threat.toVector()).setY(0);
+        if(away.lengthSquared()<.01)return null;
+        away.normalize();
+        for(double turn:new double[]{0,.45,-.45,.85,-.85}){
+            Vector dir=away.clone().rotateAroundY(turn);
+            boolean clear=true;
+            for(int i=1;i<=7;i++){
+                Block cell=at.clone().add(dir.clone().multiply(.5*i)).getBlock();
+                if(!loaded(cell)||!Work.safe(cell)){clear=false;break;}
+            }
+            if(clear)return dir;
+        }
+        return null;
+    }
+    boolean canHunt(Player p,Creeper c){
+        if(c.isPowered() || c.isIgnited() || c.getMaxFuseTicks()<30 ||
+           c.getFuseTicks()>6 || p.getHealth()<16 || p.getFoodLevel()<14 ||
+           !p.isOnGround() || p.isInWater() || p.getFireTicks()>0 || p.getFreezeTicks()>0 ||
+           p.isSneaking() || !p.hasLineOfSight(c) || c.getTarget()!=null && !c.getTarget().getUniqueId().equals(p.getUniqueId()) ||
+           !Work.safe(p.getLocation().getBlock()))return false;
+        int slot=Equipment.best(p,"SWORD");
+        if(slot<0 || Equipment.rank(p.getInventory().getItem(slot).getType(),"SWORD")<4 ||
+           Equipment.remaining(p.getInventory().getItem(slot))<6)return false;
+        for(Entity e:c.getNearbyEntities(6,5,6))
+            if(e instanceof Player && !e.equals(p) || e instanceof Enemy && e!=c)return false;
+        return lane(p,c.getLocation())!=null;
+    }
+    private int retreatUntil;
+    private boolean duel(Player p,Creeper c){
+        int now=Bukkit.getCurrentTick();
+        if(now<retreatUntil)return false;
+        Location here=p.getLocation(),there=c.getLocation();
+        double distance=here.distance(there);
+        if(distance<1.35 || distance>12)return false;
+        Equipment.fight(p,c,true);
+        if(distance>2.95){
+            if(c.getFuseTicks()>0 && distance<6)return false;
+            // Let the pursuer cross the last few blocks. Never run into the fuse.
+            p.setSprinting(false);
+            status="Waiting for creeper to enter sword reach";
+            return true;
+        }
+        if(p.getAttackCooldown()<.95)return false;
+        Vector away=lane(p,there);
+        if(away==null)return false;
+        p.setSprinting(true);
+        p.swingMainHand();
+        p.attack(c);
+        p.setSprinting(false);
+        p.setVelocity(away.multiply(.54));
+        retreatUntil=now+10;
+        status="Struck creeper, backing away";
+        return true;
+    }
+
+    boolean escape(Player p,Creeper creeper,Work w,boolean fight){
         if(runner!=p){
             reset();
             w.release();
             runner=p;
         }
+        if(fight && duel(p,creeper))return true;
         Location here=p.getLocation(), threat=creeper.getLocation();
         double distance=here.distance(threat);
         boolean fuse=creeper.getFuseTicks()>0 || creeper.isIgnited();

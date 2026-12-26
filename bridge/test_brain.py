@@ -17,6 +17,19 @@ class BrainTests(unittest.TestCase):
         root.start()
         self.addCleanup(root.stop)
 
+    @patch('bridge.brain.subprocess.run')
+    def test_creeper_tactics(self,run):
+        def turn(action,**state):
+            return self.mock_turn(run,'Alder',dict(action=action,say='Taking the fight.'),
+                live=False,autonomous=True,enemy='CREEPER',**state)
+        self.assertEqual(turn('fight',safeCreeperDuel=True)['action'],'fight')
+        for condition in ({},{'charged':True,'safeCreeperDuel':True},
+                          {'ignited':True,'safeCreeperDuel':True},{'safeCreeperDuel':False}):
+            response=turn('fight',**condition)
+            self.assertEqual((response['action'],response['say']),('retreat',''))
+        self.assertEqual(turn('attack',safeCreeperDuel=True)['action'],'retreat')
+        self.assertEqual(turn('retreat',safeCreeperDuel=True)['action'],'retreat')
+
     def test_pavilion_contract(self):
         example = json.loads((Path(__file__).resolve().parents[1]/'examples/pavilion.json').read_text())
         step, = brain.executable_plan(example)['steps']

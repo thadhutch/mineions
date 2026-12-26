@@ -31,9 +31,11 @@ def setup(x):
     time.sleep(.4)
 
 def archer(x):
+    # Enter the active job before spawning. A hit while still on hold can
+    # trigger a retreat tick and shift the expected wall by a block.
     cmd('difficulty normal')
-    cmd('summon skeleton '+str(x+6.5)+' 260 0.5 {Tags:["defense_lab"],NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}')
     cmd('mineions mine')
+    cmd('summon skeleton '+str(x+6.5)+' 260 0.5 {Tags:["defense_lab"],NoAI:1b,Silent:1b,PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:bow",count:1}}}')
 
 def wall(x,y):
     return 'passed' in cmd(f'execute if block {x} {y} 0 cobblestone').lower()

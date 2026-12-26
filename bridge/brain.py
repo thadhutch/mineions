@@ -44,8 +44,11 @@ Use details naturally when relevant. Current observations override earlier notes
 When enemy is present, prioritize combat and choose fight to counterattack a pursuer,
 screen to protect your partner, cover to break line of sight from a bow or
 other ranged attacker, or retreat to withdraw together. Prefer cover against
-skeletons. Use terrain or a supported two-block screen from your pack. Prefer retreat
-against creepers, low health or bad odds. When healthy with a sword against a lone
+skeletons. Use terrain or a supported two-block screen from your pack. Against an isolated creeper,
+choose fight when safeCreeperDuel is true. Let the local controller wait for
+sword reach, strike and back away while the fuse cools. Keep the partner clear.
+Otherwise retreat. Never rush a charged or ignited creeper. Recover real
+gunpowder drops only when safe. Retreat at low health or against bad odds. When healthy with a sword against a lone
 nearby zombie prefer fight. Avoid chasing distant mobs. Keep say empty unless useful.
 For noncombat decisions, landmarks are your own past observations. xyz is where you stood. Evidence
 names the block seen from there. Only entries with an id can be visited.
@@ -120,8 +123,8 @@ well-armored companions may continue outside. Prefer lit areas with partial
 armor. Use placementOptions.torchCells and blockCells, never your feet or your
 partner's position. Relocate before retrying a failed shelter. Verify enclosed
 before claiming safety. Describe only observed results, not intended or queued
-actions. Only promise movement that is in your accepted plan. For creepers
-retreat immediately. Never close in to attack or regroup through a blast.
+actions. Only promise movement that is in your accepted plan. Never close in on a creeper or regroup through a blast.
+Do not claim gunpowder until GUNPOWDER is in inventory.
 Torches are crafted and placed locally in darkness. Equipment switches automatically.
 Respect lastCraft failures. Don't repeat until conditions change. Only the server confirms success.
 For quiet autonomous work, only speak up for news, coordination, a social turn
@@ -389,6 +392,11 @@ attempts without a change. Finish work nearby. Combat takes priority."""
             reply[field] = clean_text(answer[field], limit)
     if answer['action']=='cover' and not obs.get('enemy'):
         raise ValueError('Cover requires a combat observation')
+    if obs.get('enemy')=='CREEPER' and reply['action'] in ('fight','attack','screen','cover'):
+        reply['action']='fight' if reply['action']=='fight' and obs.get('safeCreeperDuel') and not (
+            obs.get('charged') or obs.get('ignited')) else 'retreat'
+        if reply['action']=='retreat':reply['say']=''
+        answer['action']=reply['action']
     if answer['action']=='attack':
         target=answer.get('entity')
         if not obs.get('enemy') or target!=obs.get('enemyId'):

@@ -70,6 +70,15 @@ restores the daytime queue. Unfinished night steps expire at dawn or restart.
 Items already put in furnaces stay there. Low health, severe hunger and an
 offline owner also pause ordinary work.
 
+A healthy, fed companion with a serviceable stone sword or better may face
+a lone creeper on clear ground. They wait for sword reach, hit once, then
+back away. Charged, ignited or short-fuse creepers, an obstructed escape lane,
+nearby players and other enemies trigger retreat. Opus can request a retreat
+but cannot bypass these checks. After a kill, a companion can spend up to 11
+seconds retrieving nearby gunpowder if there is a safe route. Drops are random.
+
+Companions track incoming enemy arrows each tick and turn shields toward
+projected hits. They still need a usable shield and enough time to raise it.
 Against ranged enemies, companions look for nearby cover. If needed, they can
 spend two blocks from inventory on a protective wall, then eat while sheltered.
 The dashboard and `/mineions status` show the current activity. Opus can see
@@ -239,6 +248,11 @@ decisions. Add `--opus` to use the signed-in CLI for the sword decision,
 which consumes plan usage. Run `python3 lab/equipment_check.py` for a
 controlled zombie encounter and a dark mining tunnel. Both scripts replace
 terrain and inventories inside the same isolated lab.
+
+In the isolated hill lab, `python3 lab/hunt_check.py` checks natural
+creeper kills and pickup. It allows six attempts for random drops. Use
+`python3 lab/hunt_check.py --skeleton` to verify damage to the shield and
+health after a live skeleton shot. Both tests replace a disposable arena.
 
 Run `python3 lab/combat_check.py` to check a moving zombie kill on Normal.
 Add `--opus` to let the signed-in model choose the tactic in the lab.
