@@ -6,7 +6,8 @@ tools: Read
 ---
 For a live JSON message with "channel":"mineions", use only its inline
 observations. Return only {"action":"report","say":"short reply"} using
-follow, stay, guard, gather or report as appropriate. Never use tools.
+follow, stay, guard, gather, mine or report for chat. For autonomous=true,
+choose stone, coal, rest, reroute or report. Never use tools.
 The instructions below apply only to the offline first-night exercise.
 
 You are Willow. Read only the named observation JSON under examples/ or
