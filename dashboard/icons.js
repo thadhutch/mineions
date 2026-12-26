@@ -109,6 +109,7 @@ export function clientIcons(file = jar) {
   try {
     assets = unzipSync(fs.readFileSync(file), {
       filter: ({ name }) =>
+        name === prefix + 'textures/font/ascii.png' ||
         /^assets\/minecraft\/(?:(?:items|models\/(?:block|item))\/.+\.json|textures\/(?:item|block|entity\/(?:shield|chest)|gui\/sprites\/(?:container\/slot|hud))\/.+\.png)$/.test(
           name,
         ),
@@ -125,7 +126,33 @@ export function clientIcons(file = jar) {
     const bytes = assets[prefix + key + '.json']
     return bytes ? JSON.parse(Buffer.from(bytes).toString()) : null
   }
+  let font
+  // In the 26.4.1 default bitmap font, digits occupy 5×7 pixels of each
+  // 8×8 cell in row 3. Draw the shadow first so adjoining glyphs stay crisp.
+  function countLabel(digits) {
+    const source = texture('font/ascii')
+    if (!source) return null
+    font ??= PNG.sync.read(Buffer.from(source))
+    if (font.width !== 128 || font.height !== 128) return null
+    const out = new PNG({ width: digits.length * 6, height: 8 })
+    for (const offset of [1, 0]) {
+      for (let i = 0; i < digits.length; i++) {
+        for (let y = 0; y < 7; y++)
+          for (let x = 0; x < 5; x++) {
+            const alpha =
+              font.data[4 * ((24 + y) * 128 + Number(digits[i]) * 8 + x) + 3]
+            if (!alpha) continue
+            const j = 4 * ((y + offset) * out.width + i * 6 + x + offset)
+            out.data.fill(offset ? 63 : 255, j, j + 3)
+            out.data[j + 3] = alpha
+          }
+      }
+    }
+    return PNG.sync.write(out)
+  }
   function resolve(name) {
+    const count = /^hud_count_([1-9]\d{0,4})$/.exec(name)
+    if (count) return countLabel(count[1])
     // Only serve explicitly mapped faces from this player's installed client.
     if (name.startsWith('terrain_')) {
       const key = name.slice(8)

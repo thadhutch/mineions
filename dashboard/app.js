@@ -121,7 +121,13 @@ function slot(id, count, place = '', placeholder = '', active = false) {
     '<span class="fallback">' +
     esc(id ? name : place) +
     '</span>' +
-    (count > 1 ? '<strong>' + count + '</strong>' : '') +
+    (count > 1
+      ? '<strong><img class="stackCount" src="/icons/hud_count_' +
+        Number(count) +
+        '.png" alt="' +
+        Number(count) +
+        '"></strong>'
+      : '') +
     '</button>'
   )
 }
@@ -177,6 +183,10 @@ const updateHTML = (node, html) => {
 document.addEventListener(
   'error',
   (e) => {
+    if (e.target.classList?.contains('stackCount')) {
+      e.target.replaceWith(e.target.alt)
+      return
+    }
     if (!e.target.classList?.contains('sprite')) return
     e.target.hidden = true
     e.target.closest('.slot')?.classList.add('missing')

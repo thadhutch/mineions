@@ -14,6 +14,9 @@ test('inventory icons use only local client textures and resolve inherited block
   const image = new PNG({ width: 16, height: 16 })
   image.data.fill(255)
   const white = PNG.sync.write(image)
+  const font = new PNG({ width: 128, height: 128 })
+  font.data[4 * (24 * 128 + 6 * 8) + 3] = 255
+  font.data[4 * (30 * 128 + 4 * 8 + 4) + 3] = 255
   const json = (o) => Buffer.from(JSON.stringify(o))
   fs.writeFileSync(
     file,
@@ -38,6 +41,7 @@ test('inventory icons use only local client textures and resolve inherited block
       'assets/minecraft/textures/block/fill.png': white,
       'assets/minecraft/textures/block/stone.png': white,
       'assets/minecraft/textures/gui/sprites/hud/heart/half.png': white,
+      'assets/minecraft/textures/font/ascii.png': PNG.sync.write(font),
       'private.png': white,
     }),
   )
@@ -46,6 +50,12 @@ test('inventory icons use only local client textures and resolve inherited block
   assert.deepEqual(Buffer.from(get('terrain_stone')), white)
   assert.deepEqual(Buffer.from(get('hud_heart_half')), white)
   assert.equal(get('terrain_fill'), null)
+  const label = PNG.sync.read(get('hud_count_64'))
+  assert.deepEqual([label.width, label.height], [12, 8])
+  assert.deepEqual([...label.data.subarray(0, 4)], [255, 255, 255, 255])
+  assert.deepEqual([...label.data.subarray(-4)], [63, 63, 63, 255])
+  assert.equal(label.data[7], 0)
+  assert.equal(get('hud_count_123456'), null)
   const cube = PNG.sync.read(get('rock'))
   assert.equal(cube.width, 64)
   assert.equal(cube.data[3], 0)

@@ -514,7 +514,11 @@ export function createViewer(syncDepth) {
       node.append(icon)
       if (stack.count > 1) {
         const amount = document.createElement('b')
-        amount.textContent = stack.count
+        const count = new Image()
+        count.className = 'stackCount'
+        count.alt = String(stack.count)
+        count.src = '/icons/hud_count_' + Number(stack.count) + '.png'
+        amount.append(count)
         node.append(amount)
       }
       if (stack.remaining != null) {

@@ -940,6 +940,15 @@ select {
   position: absolute;
   pointer-events: none;
 }
+.stackCount {
+  display: block;
+  image-rendering: pixelated;
+  height: 1em;
+  width: auto;
+}
+#hotbar .stackCount {
+  height: calc(8 * var(--u));
+}
 .slot strong {
   position: absolute;
   bottom: 3%;
@@ -1333,6 +1342,7 @@ select {
 .beltSlot b,
 .offhand b {
   position: absolute;
+  z-index: 1;
   bottom: var(--u);
   right: 0;
   letter-spacing: calc(-0.3 * var(--u));
