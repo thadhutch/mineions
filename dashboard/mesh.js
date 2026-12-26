@@ -7,6 +7,12 @@ const colors = [
 const linear = colors.map((c) =>
   [16, 8, 0].map((i) => (((c >> i) & 255) / 255) ** 2.2),
 )
+const directions = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+]
 const top = bottom + stride - 1
 // Rebuild only when zoom crosses a band boundary.
 export function caveRadius(distance) {
@@ -34,6 +40,42 @@ export function buildVolume(
   const floors = new Int16Array(N * N).fill(-1000),
     tops = floors.slice(),
     surfaces = floors.slice()
+  const walls = [],
+    ceilings = []
+  function quad(vertices, a, b, c, d) {
+    vertices.push(...a, ...b, ...c, ...a, ...c, ...d)
+  }
+  // Merge contiguous wall blocks into a single quad. Never close a passage
+  // at a tile edge or add a ceiling where the viewing band cuts through air.
+  function enclose(x, y, z, air) {
+    const start = y + 1,
+      roof = start + air,
+      end = Math.min(roof, maxY + 1)
+    if (roof <= maxY)
+      quad(
+        ceilings,
+        [x, roof, z],
+        [x, roof, z + 1],
+        [x + 1, roof, z + 1],
+        [x + 1, roof, z],
+      )
+    for (const [dx, dz] of directions) {
+      const a = x + dx,
+        b = z + dz
+      if (a < 0 || b < 0 || a >= N || b >= N) continue
+      const X = x + Number(dx > 0),
+        Z = z + Number(dz > 0),
+        U = X + Math.abs(dz),
+        V = Z + Math.abs(dx)
+      let first = start
+      for (let h = start; h <= end; h++) {
+        if (h < end && solid(data[index(a, h, b)])) continue
+        if (first < h)
+          quad(walls, [X, first, Z], [U, first, V], [U, h, V], [X, h, Z])
+        first = h + 1
+      }
+    }
+  }
   const torches = [],
     heights = []
   const solid = (m) => m && m !== 2
@@ -62,6 +104,7 @@ export function buildVolume(
           heights.push(y)
           if (surface) break
           levels[i].push(y)
+          enclose(x, y, z, air)
         }
         if (cave && y <= minY) break
         air = 0
@@ -99,12 +142,16 @@ export function buildVolume(
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3)
     const col = linear[tint]
     const factor = shade * (1 - heat * 0.68)
-    for (let k = 0; k < 4; k++)
-      rgb.push(
-        col[0] * factor + heat * 1.35,
-        col[1] * factor + heat * 0.51,
-        col[2] * factor + heat * 0.08,
-      )
+    let r = col[0] * factor + heat * 1.35,
+      g = col[1] * factor + heat * 0.51,
+      blue = col[2] * factor + heat * 0.08
+    if (cave) {
+      const warmth = Math.max(0, r - blue)
+      r = r * 0.6 + warmth * 0.68
+      g = g * 0.68 + warmth * 0.13
+      blue *= 0.78
+    }
+    for (let k = 0; k < 4; k++) rgb.push(r, g, blue)
   }
   // Emit only exposed faces into one indexed mesh. Cave floors are separated from solid strata.
   for (let z = 0; z < N; z++)
@@ -168,6 +215,8 @@ export function buildVolume(
     pos,
     rgb,
     indices,
+    walls,
+    ceilings,
     mid,
     low,
     floors,

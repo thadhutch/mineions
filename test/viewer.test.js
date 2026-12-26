@@ -99,3 +99,40 @@ test('zoom expands the cave band without rendering an outdoor roof or losing low
   assert.equal(wide.surfaces[i], 23)
   assert.equal(buildVolume(v, 319, [], false, 72).maxY, 319)
 })
+
+test('cave glass follows solid boundaries, torch openings and live excavation', () => {
+  const v = volume()
+  for (const [x, z] of [
+    [31, 32],
+    [33, 32],
+    [32, 31],
+    [32, 33],
+  ])
+    for (let y = 10; y <= 12; y++) v.bytes[index(x, y, z)] = 1
+  const edits = [
+    [0, 10, 0, 'TORCH'],
+    [0, 11, 0, 'AIR'],
+    [0, 12, 0, 'AIR'],
+  ]
+  const cave = buildVolume(v, 10, edits)
+  assert.equal(cave.walls.length, 4 * 18)
+  assert.equal(cave.ceilings.length, 18)
+  assert.ok(cave.ceilings.every((n, i) => i % 3 !== 1 || n === 13))
+  const open = buildVolume(v, 10, [...edits, [1, 11, 0, 'AIR']])
+  assert.equal(open.walls.length, 5 * 18)
+  assert.equal(buildVolume(v, 10, edits, false, 2).ceilings.length, 0)
+  const surface = buildVolume(v, null, edits)
+  assert.equal(surface.walls.length + surface.ceilings.length, 0)
+  assert.equal(v.bytes[index(32, 10, 32)], 1)
+})
+
+test('open tile edges stay clear and stacked tunnels have separate roofs', () => {
+  const v = volume()
+  for (const y of [-5, -2, 9, 12]) v.bytes[index(0, y, 0)] = 1
+  const cave = buildVolume(v, 0)
+  assert.equal(cave.walls.length, 0)
+  assert.deepEqual(
+    cave.ceilings.filter((_, i) => i % 18 === 1),
+    [12, 9, -2],
+  )
+})

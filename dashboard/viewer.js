@@ -48,6 +48,19 @@ export function createViewer() {
     blending: T.AdditiveBlending,
   })
   const material = new T.MeshBasicMaterial({ vertexColors: true })
+  const haze = new T.Fog(0x101d2a, 180, 251)
+  function glass(color, opacity) {
+    return new T.MeshBasicMaterial({
+      color,
+      opacity,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+    })
+  }
+  const wallMaterial = glass(0x5595bb, 0.24),
+    ceilingMaterial = glass(0x89cdef, 0.18)
   const lineMat = new T.LineBasicMaterial({ color: 0xffd780 })
   const trails = new T.LineSegments(new T.BufferGeometry(), lineMat)
   scene.add(trails)
@@ -150,10 +163,22 @@ export function createViewer() {
     geometry.setAttribute('color', new T.Float32BufferAttribute(mesh.rgb, 3))
     geometry.setIndex(mesh.indices)
     world.add(new T.Mesh(geometry, material))
+    scene.fog = centerY === null ? null : haze
+    for (const [vertices, mat] of [
+      [mesh.walls, wallMaterial],
+      [mesh.ceilings, ceilingMaterial],
+    ]) {
+      if (!vertices.length) continue
+      const shell = new T.BufferGeometry()
+      shell.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+      world.add(new T.Mesh(shell, mat))
+    }
     for (const [x, y, z] of mesh.torches) {
       const light = new T.Sprite(halo)
       light.position.set(x + 0.5, y + 1, z + 0.5)
-      light.scale.set(8, 8, 1)
+      const glow = centerY === null ? 8 : 10
+      light.scale.set(glow, glow, 1)
+      light.renderOrder = 1
       world.add(light)
       const head = new T.Mesh(box, torch)
       head.position.set(x + 0.5, y + 0.65, z + 0.5)
