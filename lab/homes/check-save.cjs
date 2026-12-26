@@ -35,7 +35,9 @@ function readBlock(x,y,z) {
   return palette[code]
 }
 for (const [name,offset] of [['Alder',0],['Willow',48]]) {
-  const scan = JSON.parse(fs.readFileSync(path.join(base,'plugins/Workshop',name+'.scan')))
+  const tag = process.argv[3] ? name+'-'+process.argv[3] : name
+  assert(/^[a-zA-Z]+(-[a-zA-Z0-9]+)?$/.test(tag))
+  const scan = JSON.parse(fs.readFileSync(path.join(base,'plugins/Workshop',tag+'.scan')))
   const map = new Map(scan.map(([x,y,z,data])=>[[x,y,z].join(','),data]))
   let checked=0
   for(let x=-17;x<=17;x++) for(let z=-17;z<=17;z++) for(let y=-3;y<=19;y++) {

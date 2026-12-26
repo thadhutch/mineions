@@ -9,7 +9,7 @@ case "$2" in
 build)
 docker run --rm --network none --tmpfs /tmp -v "$d:/lab:ro" -v "$PWD/lab/homes:/src:ro" -v "$d/plugins:/out" --entrypoint sh eclipse-temurin:25-jdk -ec '
 mkdir /tmp/classes
-javac -proc:none -cp "$(find /lab/libraries /lab/versions -name "*.jar" | paste -sd :)" -d /tmp/classes /src/Workshop.java
+javac -proc:none -cp "$(find /lab/libraries /lab/versions -name "*.jar" | paste -sd :)" -d /tmp/classes /src/Workshop.java /src/RoofTrial.java
 jar cf /out/Workshop.jar -C /tmp/classes . -C /src plugin.yml'
 ;;
 start)

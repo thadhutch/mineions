@@ -74,7 +74,7 @@ final class FieldNotes {
         if(!p.isOnGround() || !Work.safe(feet))return;
         String key=world(p);
         int x=feet.getX(),y=feet.getY(),z=feet.getZ();
-        String type=feet.getLightFromSky()>=12?"surface":"waypoint";
+        String type=Work.openGround(feet)?"surface":"waypoint";
         var closest=sites.nearby(key,x,y,z,type,1);
         if(closest.isEmpty() || distanceSquared(feet,closest.getFirst())>=36 || distanceSquared(feet,closest.getFirst())==0)
             mark(p,type,"walked here");
@@ -111,6 +111,22 @@ final class FieldNotes {
         return distanceSquared(p.getLocation().getBlock(),s)<=1600
             && p.getWorld().isChunkLoaded(s.x()>>4,s.z()>>4);
     }
+    // Follow only an already recorded connection. Revalidate the next leg
+    // against live blocks in Trail before committing the miner to it.
+    Block exitLeg(Block here){
+        var routes=paths.routes(here);
+        for(var site:sites.nearby(here.getWorld().getUID().toString(),here.getX(),here.getY(),here.getZ(),"surface",16)){
+            if(!eligible(site))continue;
+            var steps=routes.path(Footpaths.point(site));
+            if(steps.isEmpty())continue;
+            var leg=steps.get(Math.min(12,steps.size())-1);
+            if(!here.getWorld().isChunkLoaded(leg.x()>>4,leg.z()>>4))continue;
+            Block end=here.getWorld().getBlockAt(leg.x(),leg.y(),leg.z());
+            if(steps.size()<=12 && !Work.openGround(end)){avoid(site.id());continue;}
+            if(Ladders.stand(end))return end;
+        }
+        return null;
+    }
     boolean allowed(Player p,String id){
         if(p==null)return false;
         var s=sites.find(world(p),id);
@@ -134,7 +150,7 @@ final class FieldNotes {
     }
     private boolean confirmed(Player p,SpatialMemory.Site s){
         if(s.kind().equals("waypoint"))return true;
-        if(s.kind().equals("surface"))return p.getLocation().getBlock().getLightFromSky()>=12;
+        if(s.kind().equals("surface"))return Work.openGround(p.getLocation().getBlock());
         String[] parts=s.evidence().split(" ");
         if(parts.length!=4)return false;
         try{

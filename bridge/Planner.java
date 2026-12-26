@@ -258,7 +258,7 @@ final class Planner {
     private boolean stalled(Player p,Work w){
         String mark=w.progressMark()+":"+Arrays.hashCode(p.getInventory().getStorageContents());
         if(!mark.equals(progress)){progress=mark;idle=0;visited.clear();}
-        int limit=action().equals("visit")?NavigationGraph.MAX_STEPS*2:128;
+        int limit=Set.of("visit","surface","wood","mine").contains(action())?NavigationGraph.MAX_STEPS*2:128;
         if(visited.size()<limit && visited.add(plugin.coords(p.getLocation())))idle=0;
         return ++idle>=60;
     }
@@ -305,7 +305,7 @@ final class Planner {
         if(w.recovering() && (mining() || action().equals("surface") || action().equals("wood"))){
             idle=0;
             if(w.recover(p))return;
-            if(p.getLocation().getBlock().getLightFromSky()>=12){retry=failures=0;blocked="";save();}
+            if(Work.openGround(p.getLocation().getBlock())){retry=failures=0;blocked="";save();}
         }
         if(action().equals("visit") && retry==0){
             String outcome=++visitTicks>NavigationGraph.MAX_STEPS*5 || stalled(p,w)?"Walking route stalled":
@@ -365,11 +365,11 @@ final class Planner {
             if(stock(p,a)>=step.get("count").getAsInt()){
                 w.release();done("Collected "+stock(p,a)+" "+a);return;
             }
-        }else if(a.equals("surface")?p.getLocation().getBlock().getLightFromSky()>=12:Gear.bench(p)!=null){
+        }else if(a.equals("surface")?p.isOnGround() && Work.openGround(p.getLocation().getBlock()):Gear.bench(p)!=null){
             w.release();done("Reached "+a);return;
         }
         if(!w.step(p,a)){
             if(mining() || a.equals("surface") || a.equals("wood"))w.blockedMining(p);
-            w.release();fail("No safe way to reach "+a+" with current supplies");}
+            w.release();fail(w.failure(p,a));}
     }
 }

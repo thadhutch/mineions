@@ -42,17 +42,17 @@ final class Footpaths {
     NavigationGraph.Routes routes(Block b){return graph.routes(point(b),System.currentTimeMillis());}
 
     void track(Player p){
-        if(!p.isOnGround() || p.isDead())return;
+        if(p.isDead() || !p.isOnGround() && !Ladders.rung(p.getLocation().getBlock()))return;
         Block feet=p.getLocation().getBlock();
         long now=System.currentTimeMillis();
         Block from=previous;
         boolean recent=now-lastTick<=2000;
         lastTick=now;
         if(feet.equals(from))return;
-        previous=Work.safe(feet)?feet:null;
+        previous=Ladders.stand(feet)?feet:null;
         if(previous==null || from==null || !recent || from.getWorld()!=p.getWorld() ||
             from.getLocation().distanceSquared(feet.getLocation())>16 ||
-            !p.getWorld().isChunkLoaded(from.getX()>>4,from.getZ()>>4) || !Work.safe(from))return;
+            !p.getWorld().isChunkLoaded(from.getX()>>4,from.getZ()>>4) || !Ladders.stand(from))return;
         // Sampling can skip a block on a stair or corner. Verify any gap locally.
         var steps=Trail.find(plugin,from,feet,0,new HashMap<>(),0,16);
         if(steps.size()>6)return;
@@ -78,7 +78,7 @@ final class Footpaths {
                 Point step=route.get(i);
                 if(!p.getWorld().isChunkLoaded(step.x()>>4,step.z()>>4))return false;
                 Block b=p.getWorld().getBlockAt(step.x(),step.y(),step.z());
-                if(!Work.safe(b)){
+                if(!Ladders.stand(b)){
                     graph.closed(last,step);
                     var alternate=routes(here).path(target);
                     if(!alternate.isEmpty())next=alternate.get(Math.min(LEG,alternate.size())-1);

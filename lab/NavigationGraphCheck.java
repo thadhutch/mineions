@@ -10,6 +10,10 @@ public class NavigationGraphCheck {
         var g=new NavigationGraph(null,now);
         for(int x=0;x<300;x++)g.walked(point(x,0),point(x+1,0),now);
         var a=point(0,0);
+        Point rung=new Point("over",0,21,0);
+        g.walked(a,rung,now);
+        check(g.routes(rung,now).path(a).size()==1,"vertical return");
+        check(!a.reaches(new Point("over",0,22,0)),"no vertical gap");
         var b=point(48,0);
         var loaded=new NavigationGraph(g.save(),now);
         check(loaded.routes(b,now).path(a).size()==48,"return after restart");

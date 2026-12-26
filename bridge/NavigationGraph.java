@@ -11,7 +11,8 @@ final class NavigationGraph {
                 Math.abs((long)x)<=30000000 && Math.abs((long)z)<=30000000 && y>=-2048 && y<=2047;
         }
         boolean reaches(Point b){
-            return world.equals(b.world) && Math.abs(x-b.x)+Math.abs(z-b.z)==1 && b.y-y<=1 && b.y-y>=-2;
+            return world.equals(b.world) && (Math.abs(x-b.x)+Math.abs(z-b.z)==1 && b.y-y<=1 && b.y-y>=-2 ||
+                x==b.x && z==b.z && Math.abs(y-b.y)==1);
         }
     }
     private record Edge(Point from,Point to) {}

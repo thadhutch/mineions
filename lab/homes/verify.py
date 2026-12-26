@@ -20,7 +20,19 @@ for artist in artists:
         return json.loads((data / f"{name}.{ext}").read_text())
 
     stages = [s.split()[2] for s in log if f" {name} " in s and " jobs=" in s]
-    assert stages[:9] == "EXCAVATE FOOTINGS GROUND FRAME ROOF STRIP FINISH PATCH CLEAN".split()
+    integrated = "SHELL" in stages
+    if integrated:
+        assert not (data/"drill.enabled").exists()
+        if "REGROUP" in stages:
+            assert stages.index("REGROUP")==5
+            stages.remove("REGROUP")
+        assert stages[:6] == "EXCAVATE FOOTINGS GROUND FRAME SHELL STRIP".split()
+        garden = stages.index("GARDEN")
+        assert stages[6: garden] in [["ROOF", "CLEAN"]*n for n in range(1,5)]
+        assert stages[garden:garden+4] == "GARDEN FINISH PATCH CLEAN".split()
+        assert sum(f" {name} CLEAN roof_remaining=" in line for line in log) in (1,2)
+    else:
+        assert stages[:9] == "EXCAVATE FOOTINGS GROUND FRAME ROOF STRIP FINISH PATCH CLEAN".split()
     assert stages[-1] == ("CROSS" if name == "Alder" else "DONE")
     plan = {}
     for bid, state, natural, coords in artist["review"]["rows"]:
@@ -48,5 +60,11 @@ for artist in artists:
     assert all(ledger["placed"].get(actor,0)>0 for actor in ("Alder","Willow"))
     for x,y,z in ledger["temporary"]:
         assert scan[(x-(0 if name=="Alder" else 48),y-180,z)] == "minecraft:dirt"
+    if integrated:
+        from roofs import roof
+        targets = {(b["x"],b["y"],b["z"]) for b in read("json") if roof(name,b)}
+        assert targets == {(b["x"],b["y"],b["z"]) for b in read("roof")}
+        missing = {tuple(row[:3]) for row in gaps}
+        print("Final roof",len(targets-missing),"of",len(targets))
     print(checkpoint)
     print(dict(Counter(row[3] for row in gaps)))

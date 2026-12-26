@@ -66,8 +66,12 @@ a remembered landing or daylight. It ranks ordinary steps ahead of two-block
 drops. Torches are passable. During an ascent for supplies the miner may
 spend up to six cobblestone or cobbled deepslate per work controller to
 repair missing steps over solid stone. The controller checks each step again before moving.
-The search examines up to 2,400 nodes within 40 blocks on each horizontal
-axis. Mobs, missing supplies and broken passages can still interrupt travel.
+Route searches use loaded chunks, with up to 2,400 nodes for a destination
+or 4,800 for daylight. The 40-block excavation boundary still applies to
+digging. A miner can walk beyond it, follow a remembered route in short legs,
+or climb to a higher landing and search again. A shaft of daylight alone
+does not count as a walkable surface. Mobs and broken passages can still
+interrupt travel.
 
 The plugin records a shared mine landing and an individual return point
 when starting a timber trip. A miner aims for 12 spare planks before going back and can return with eight after harvesting timber. If no route to the old position remains, the miner
@@ -91,11 +95,25 @@ same preparations and tool replacement as ordinary mining.
 
 After repeated underground failures the worker looks for a route out,
 including repairable stairs. It can reclaim a nearby table or idle empty
-furnace recorded as its own, then cut ascending stairs with up to 96 cuts
-within the shift limit. Older stations without a recorded owner stay
+furnace recorded as its own. Exit stairs have a separate allowance of 96
+cuts per work controller, so the 320-block mining limit cannot strand a miner
+by itself. Wooden picks work on regular stone. Iron needs a stone pick or
+better. Miners can clear unprotected dirt near the top of a staircase. Older stations without a recorded owner stay
 protected. Workstations avoid narrow passages and jump clearance.
 Recovery can still stop at hazards, protected construction, missing tools
-or the excavation limit. Ladders are not a supported travel action.
+or the excavation limit. The movement field in planner observations reports
+tool capability and remaining excavation allowances.
+
+A walking route can ascend or descend dry ladders. During escape a miner
+can install up to 16 carried ladders up a continuous natural wall beside
+their feet, provided the entire run is affordable and has a safe landing.
+Each placement checks support, reach, visibility, occupancy and inventory.
+Mining does not treat a ladder as a solid floor. Use the surface plan step
+for this behavior. There is no separate ladder command.
+
+Run `python3 lab/movement_check.py` on the isolated hill lab with a fresh
+plugin config for ladder travel, ladder placement, long exits and wooden
+pick recovery. Each run changes lab terrain and inventory.
 
 Run `python3 lab/mining_check.py` on a fresh, isolated hill lab with the
 two NPCs online. It changes terrain and inventory only in that lab.

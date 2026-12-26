@@ -167,7 +167,14 @@ public final class Mineions extends JavaPlugin implements Listener {
         var inv=p.getInventory();
         if(!inv.containsAtLeast(unit,1))return false;
         var old=spot.getState();
-        spot.setType(material,false);
+        if(material==Material.LADDER){
+            var face=support.getFace(spot);
+            if(face==null || face.getModY()!=0 || !support.getType().isOccluding() || reserved(spot))return false;
+            var data=(org.bukkit.block.data.Directional)material.createBlockData();
+            if(!data.getFaces().contains(face))return false;
+            data.setFacing(face);
+            spot.setBlockData(data,false);
+        }else spot.setType(material,false);
         var event=new org.bukkit.event.block.BlockPlaceEvent(spot,old,support,unit.clone(),p,true,EquipmentSlot.HAND);
         Bukkit.getPluginManager().callEvent(event);
         if(event.isCancelled() || !event.canBuild() || spot.getType()!=material ||
@@ -183,6 +190,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             if(p.hasLineOfSight(at.clone().add(x,y,z)))return true;
         return false;
     }
+    FieldNotes landmarks(String n){return planners.get(n).notes;}
     String current(String n){return tasks.getOrDefault(n,"mine");}
     void progress(String n,String text){crew.progress(n,text);}
     void finish(String n,String message){crew.finish(n,message);}
@@ -518,7 +526,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             var b=p.getLocation().getBlock().getRelative(x,y,z);
             String type=b.getType().name();
             if(type.equals("STONE") || type.endsWith("_LOG") || type.endsWith("_ORE") ||
-                Set.of("WATER","LAVA","CRAFTING_TABLE","FIRE","MAGMA_BLOCK").contains(type)){
+                Set.of("WATER","LAVA","LADDER","CRAFTING_TABLE","FIRE","MAGMA_BLOCK").contains(type)){
                 if(!terrain.has(type))terrain.addProperty(type,coords(b.getLocation()));
             }
         }
@@ -532,6 +540,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             .map(i->i.getType().name()).toList().toString());
         if(workers.containsKey(n)){
             q.addProperty("progress",workers.get(n).status());
+            q.addProperty("movement",workers.get(n).capabilities(p));
             if(enemy==null)q.add("reachableFaces",new Gson().toJsonTree(workers.get(n).offer(p)));
         }
         q.addProperty("job",tasks.getOrDefault(n,"mine"));
