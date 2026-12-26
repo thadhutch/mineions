@@ -6,6 +6,13 @@ from bridge import brain
 
 
 class BrainTests(unittest.TestCase):
+    def test_monitor(self):
+        rows=[{'at':900,'output_tokens':100,'auto':True}]*24+[{'at':0,'output_tokens':100}]
+        self.assertIn('High activity',brain.summarize(rows,1000))
+        self.assertIn('2,400 tokens',brain.summarize(rows,4200))
+        self.assertIn('0 in 1h',brain.summarize(rows,5000))
+
+    @patch('pathlib.Path.open',unittest.mock.mock_open())
     @patch.dict(os.environ, {}, clear=True)
     @patch('bridge.brain.subprocess.run')
     def test_live_observations_and_priorities(self, run):

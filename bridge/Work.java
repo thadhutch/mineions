@@ -31,18 +31,25 @@ final class Work {
             case "coal" -> coalFirst=true;
             case "stone" -> coalFirst=false;
             case "rest" -> pause=System.currentTimeMillis()+15000;
-            case "reroute" -> {if(phase.startsWith("no safe")||stuck>=3){abandon();skipped.clear();}}
+            case "reroute" -> {if(phase.startsWith("No safe")||stuck>=3){abandon();skipped.clear();}}
         }
     }
     private Location previous;
     private String phase="starting";
     private final Set<Block> skipped=new HashSet<>();
-    private long retry;
+    private long retry,notice;
+    private void waitAt(String why){
+        phase=why;
+        if(System.currentTimeMillis()>=notice){
+            plugin.say(name,why+". I'll keep watch here.");
+            notice=System.currentTimeMillis()+90000;
+        }
+    }
     Work(Mineions plugin,String name){this.plugin=plugin;this.name=name;}
     String status(){return phase+" logs="+logs+" mined="+mined;}
     void release(){
         if(base!=null) claimed.remove(base);
-        if(target!=null) if(!target.equals(base))claimed.remove(target);
+        if(target!=null)claimed.remove(target);
         target=base=null; progress=0; route.clear();
     }
     private static boolean clear(Block b){
@@ -89,8 +96,52 @@ final class Work {
         return true;
     }
     private boolean rock(Block b){
-        return ORE.contains(b.getType()) && b.getRelative(0,-1,0).getType().isOccluding()
-            && !protectedSite(b);
+        return ORE.contains(b.getType()) && !protectedSite(b);
+    }
+    private final Map<String,Block> offered=new LinkedHashMap<>();
+    private Block selected;
+    private Vector sight(Player p,Block b) {
+        Location eye=p.getEyeLocation();
+        for(double height:new double[]{.5,.1,.9}){
+            Vector ray=center(b).add(0,height,0).subtract(eye).toVector();
+            if(ray.lengthSquared()>4.45*4.45 || ray.lengthSquared()<.01)continue;
+            var hit=p.getWorld().rayTraceBlocks(eye,ray,4.5,FluidCollisionMode.ALWAYS,true);
+            if(hit!=null && b.equals(hit.getHitBlock()))return ray;
+        }
+        return null;
+    }
+    private List<Block> faces(Player p){
+        List<Block> result=new ArrayList<>();
+        Block feet=p.getLocation().getBlock();
+        if(pick(p)<0 || mined>=12)return result;
+        for(int y=1;y>=0;y--)for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
+            if(x==0 && z==0)continue;
+            Block b=feet.getRelative(x,y,z);
+            if(!ORE.contains(b.getType()) || claimed.contains(b) || skipped.contains(b))continue;
+            if(y==0 && !b.getRelative(0,-1,0).getType().isOccluding())continue;
+            if(sight(p,b)!=null && rock(b))result.add(b);
+        }
+        Vector facing=p.getEyeLocation().getDirection();
+        result.sort(java.util.Comparator.comparingDouble(b->{
+            Vector ray=center(b).subtract(p.getLocation()).toVector();
+            return ray.lengthSquared()-ray.dot(facing)*1.3-(coalFirst&&b.getType()!=Material.STONE?50:0);
+        }));
+        return result;
+    }
+    Map<String,String> offer(Player p){
+        offered.clear();
+        Map<String,String> choices=new LinkedHashMap<>();
+        for(Block b:faces(p)){
+            String key="b"+offered.size();
+            offered.put(key,b);
+            choices.put(key,b.getType().name()+" "+b.getX()+" "+b.getY()+" "+b.getZ());
+            if(offered.size()==8)break;
+        }
+        return choices;
+    }
+    void choose(String key){
+        selected=offered.get(key);
+        if(selected!=null)delay=0;
     }
     private static Location center(Block b){return b.getLocation().add(.5,0,.5);}
     private boolean path(Block start,Predicate<Block> goal){
@@ -117,10 +168,13 @@ final class Work {
     }
     private boolean seek(Player p,boolean wood,boolean coal){
         return path(p.getLocation().getBlock(),stand->{
-            for(int[] d:DIR){
-                Block b=stand.getRelative(d[0],0,d[1]);
+            for(int dy=wood?0:1;dy>=0;dy--)for(int[] d:DIR){
+                Block b=stand.getRelative(d[0],dy,d[1]);
                 if(claimed.contains(b)||skipped.contains(b))continue;
-                if(wood?tree(b):(!coal || b.getType()!=Material.STONE) && rock(b)){
+                if(wood?tree(b):(!coal || b.getType()!=Material.STONE) && rock(b) &&
+                    (dy==1 || b.getRelative(0,-1,0).getType().isOccluding()) &&
+                    (dy==1 || clear(b.getRelative(0,1,0)))){
+                    phase=wood?"approaching tree":"approaching rock";
                     base=b;claimed.add(b);aim(wood?b.getRelative(0,1,0):b);return true;
                 }
             }
@@ -253,9 +307,8 @@ final class Work {
     private void dig(Player p){
         boolean wood=Tag.LOGS.isTagged(expected);
         Location eye=p.getEyeLocation();
-        Vector ray=center(target).add(0,wood?.5:.15,0).subtract(eye).toVector();
-        var hit=p.getWorld().rayTraceBlocks(eye,ray,4.5,FluidCollisionMode.ALWAYS,true);
-        if(target.getType()!=expected || hit==null || !target.equals(hit.getHitBlock()) ||
+        Vector ray=sight(p,target);
+        if(target.getType()!=expected || ray==null ||
             protectedSite(target) || (!wood && (!rock(target)||target.getY()<p.getLocation().getBlockY()))){
 
             abandon();return;
@@ -276,7 +329,13 @@ final class Work {
         if(!p.breakBlock(target)){plugin.getLogger().info("Could not break "+target);abandon();return;}
         plugin.getLogger().info(name+" harvested "+expected);
         if(!target.equals(base))claimed.remove(target);
-        if(!wood) mined++; else logs++;
+        if(!wood){
+            mined++;
+            Block low=target.getRelative(0,-1,0);
+            if(mined<12 && low.getY()==p.getLocation().getBlockY() && !claimed.contains(low) && rock(low) && low.getRelative(0,-1,0).getType().isOccluding()){
+                aim(low);return;
+            }
+        }else logs++;
         if(wood && target.getY()==base.getY()+1){aim(base);return;}
         Block above=target.getRelative(0,wood && target.equals(base)?2:1,0);
         if(wood && above.getType()==expected && above.getY()-base.getY()<6){
@@ -292,7 +351,12 @@ final class Work {
         if(p.getHealth()<14||p.getFoodLevel()<=12||p.getInventory().firstEmpty()<0||
            p.getWorld().getEnvironment()!=World.Environment.NORMAL || p.getWorld().getTime()>=12000 ||
            p.getLocation().distanceSquared(home.getLocation())>20*20 || !p.isOnGround() && route.isEmpty()){
-            phase="resting";return;
+            if(p.getFoodLevel()<=12)waitAt("Hungry, please toss me food");
+            else if(p.getHealth()<14)waitAt("Hurt, resting");
+            else if(p.getWorld().getTime()>=12000)waitAt("Waiting for daylight");
+            else if(p.getInventory().firstEmpty()<0)waitAt("Inventory full");
+            else phase="resting";
+            return;
         }
 
         if(!route.isEmpty()){phase="walking to "+route.peek().getLocation().toVector();move(p);return;}
@@ -304,13 +368,23 @@ final class Work {
                safe(item.getLocation().getBlock()) && item.getLocation().distanceSquared(p.getLocation())>1 &&
                path(p.getLocation().getBlock(),b->b.equals(item.getLocation().getBlock())) && !route.isEmpty())return;
         }
-        if(mined>=12){phase="shift complete";return;}
+        if(mined>=12){
+            if(!phase.equals("shift complete"))plugin.say(name,"Finished 12 blocks. Use /mineions mine for another shift.");
+            phase="shift complete";return;
+        }
         boolean wood=pick(p)<0;
         if(wood && prepare(p))return;
         if(wood && logs>=8){phase="need more supplies";return;}
-        if(!wood && coalFirst && seek(p,false,true))return;
+        if(!wood){
+            List<Block> visible=faces(p);
+            if(!visible.isEmpty()){
+                base=visible.contains(selected)?selected:visible.get(0);
+                selected=null;aim(base);phase="approaching rock";return;
+            }
+            if(coalFirst && seek(p,false,true))return;
+        }
         if(!seek(p,wood,false)){
-            phase=wood?"no safe tree":"no safe rock";
+            waitAt(wood?"No safe tree nearby":"No safe rock nearby");
             if(System.currentTimeMillis()>retry){skipped.clear();retry=System.currentTimeMillis()+30000;}
             delay=24;
         }
