@@ -221,6 +221,16 @@ final class Work {
         }
         return false;
     }
+    private boolean returnToBench(Block feet){
+        return path(feet,stand->{
+            if(stand.equals(feet))return false;
+            for(int[] d:DIR)for(int y=-1;y<=1;y++){
+                Block b=stand.getRelative(d[0],y,d[1]);
+                if(b.getType()==Material.CRAFTING_TABLE && canSeeStation(stand,b))return true;
+            }
+            return false;
+        });
+    }
     private boolean seek(Player p,String resource){
         boolean wood=resource.equals("logs");
         return path(p.getLocation().getBlock(),stand->{
@@ -510,7 +520,12 @@ final class Work {
         long now=System.currentTimeMillis();
         if(now>=retry){skipped.clear();retry=now+30000;}
         if(need.equals("logs")){
-            if(!seek(p,"logs")){waitAt("No safe tree nearby");delay=24;}
+            if(gear.status().equals("wood for bench")&&returnToBench(feet)){phase="returning to bench";return;}
+            if(!seek(p,"logs")){
+                if(feet.getLightFromSky()<8 && path(feet,b->b.getY()>=feet.getY()+4 && !b.equals(feet))){
+                    phase="climbing for timber";return;
+                }
+                waitAt("No safe tree nearby");delay=24;}
             return;
         }
         // Get off a camp ledge before mining out of pickup range.

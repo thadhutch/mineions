@@ -50,7 +50,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         String state=w.snapshot()+":"+p.getFoodLevel()+":"+(int)p.getHealth();
         if(state.equals(lastState.get(n)))return;
         lastState.put(n,state);
-        if(!allowance(turns,n,16)){lastState.remove(n);return;}
+        if(!allowance(turns,n,13)){lastState.remove(n);return;}
         nextTurn.put(n,System.currentTimeMillis()+5000);
         ask(n,"",null);
     }
@@ -475,6 +475,8 @@ public final class Mineions extends JavaPlugin implements Listener {
                     if(!pend.autonomous())say(n,"I need a valid task and supplies for that.");
                     return;
                 }
+                if(action.equals("share"))message=partner(n)+", I'll try to bring you "+
+                    q.get("count").getAsInt()+" "+q.get("item").getAsString().toLowerCase(Locale.ROOT).replace('_',' ')+".";
             }else if(action.equals("craft")||action.equals("recipe")){
                 if(crafting==null || pend.enemy()!=null || !lab && Bukkit.getPlayer(owner)==null)return;
                 if(contacts.containsKey(n) || p.hasActiveItem()){

@@ -15,6 +15,16 @@ final class Crew {
     private final Deque<String> history=new ArrayDeque<>();
     private final Map<String,String> plans=new HashMap<>(),results=new HashMap<>(),progress=new HashMap<>();
     private final Map<String,Long> retry=new HashMap<>(),lastErrand=new HashMap<>();
+    private record Blocked(Location from,Location to,long until) {
+        boolean unchanged(Player p,Player other,long now){
+            return now<until && p!=null && other!=null && p.getWorld()==from.getWorld() &&
+                other.getWorld()==to.getWorld() && p.getLocation().distanceSquared(from)<100 &&
+                other.getLocation().distanceSquared(to)<100;
+        }
+    }
+    private final Map<String,Blocked> blocked=new HashMap<>();
+    private record Attempt(double best,long time,int failures){}
+    private final Map<String,Attempt> attempts=new HashMap<>();
     private String nextSpeaker="Alder",replyTo="";
     private long nextChat,replyExpires;
     private int replies;
@@ -75,6 +85,8 @@ final class Crew {
         team.addProperty("progress",progress.getOrDefault(n,""));
         team.addProperty("partnerProgress",progress.getOrDefault(partner,""));
         team.addProperty("ownerTask",directed(n));
+        team.addProperty("routeBlocked",blocked.containsKey(n)&&blocked.get(n).unchanged(
+            plugin.bot(n),other,System.currentTimeMillis()));
         if(other!=null){
             team.addProperty("health",other.getHealth());
             team.addProperty("food",other.getFoodLevel());
@@ -105,11 +117,13 @@ final class Crew {
     boolean directed(String n){return errands.containsKey(n)&&errands.get(n).directed;}
     String status(String n){return progress.getOrDefault(n,"");}
     void progress(String n,String s){progress.put(n,s);}
-    void cancel(String n){errands.remove(n);retry.remove(n);progress.remove(n);}
+    void cancel(String n){attempts.remove(n);errands.remove(n);retry.remove(n);progress.remove(n);}
     boolean begin(String n,String job,boolean directed,JsonObject q){
         long now=System.currentTimeMillis();
         if(!directed && (errands.containsKey(n) || !plugin.current(n).equals("mine") ||
             now-lastErrand.getOrDefault(n,0L)<45000))return false;
+        if(!directed && (job.equals("share")||job.equals("meet")) && blocked.containsKey(n) &&
+            blocked.get(n).unchanged(plugin.bot(n),plugin.bot(plugin.partner(n)),now))return false;
         Material item=null;
         int count=1;
         if(job.equals("share")){
@@ -146,11 +160,22 @@ final class Crew {
         Player other=plugin.bot(partner);
         if(other==null||other.getWorld()!=p.getWorld()){finish(n,"I can't reach "+partner+" right now.");return true;}
         if(p.getLocation().distanceSquared(other.getLocation())>6.25 || !p.hasLineOfSight(other)){
+            double distance=p.getLocation().distance(other.getLocation());
+            Attempt a=attempts.computeIfAbsent(n,k->new Attempt(distance,now,0));
+            if(distance<a.best-.75)a=new Attempt(distance,now,0);
+            if(now-a.time>=15000 || a.failures>=2){
+                blocked.put(n,new Blocked(p.getLocation(),other.getLocation(),now+180000));
+                finish(n,"I can't reach "+partner+" safely from "+plugin.coords(p.getLocation())+
+                    (task.job.equals("share")?". I'm keeping the supplies for now.":"."));
+                return true;
+            }
             progress.put(n,"heading to "+partner);
             if(!w.approach(p,other.getLocation().getBlock(),1.7)){
-                retry.put(n,now+4000);
+                a=new Attempt(a.best,a.time,a.failures+1);
+                retry.put(n,now+2500);
                 progress.put(n,"looking for a safe route to "+partner);
             }
+            attempts.put(n,a);
             return true;
         }
         if(task.job.equals("meet")){finish(n,"Made it to "+partner+".");return true;}

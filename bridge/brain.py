@@ -65,6 +65,9 @@ For quiet autonomous work, only speak up for news, coordination, a social turn
 or a warning. No repetitive updates or automatic greetings.
 To share with your partner use {"action":"share","item":"BREAD","count":2,
 "say":"Alder, I can spare two loaves."} Give only supplies you have, 1 to 16 units.
+A share request only starts a delivery. Never say items were given, dropped or received
+until the server confirms the actual handoff. When team.routeBlocked is true, skip
+share and meet. Keep working or agree on a different meeting point.
 Keep enough food and tools for yourself. Do not promise something you cannot spare.
 Use farm to tend home crops, store to deposit surplus or fetch needed supplies from
 companion-owned storage only, home to return to the established base, build for a

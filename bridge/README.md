@@ -75,7 +75,9 @@ companion and current plans in `runtime/companions.json`. These notes may
 be mistaken. Server observations govern what actions actually happen.
 
 Ask for a task in chat or use a direct order. Each errand temporarily
-suspends the previous job. A blocked errand can end early.
+suspends the previous job. If a courier fails two route searches or stops making
+progress for 15 seconds, they keep the supplies and resume work. Automatic
+retries wait three minutes or until either companion moves ten blocks.
 
 | Command | Result |
 | --- | --- |
