@@ -58,6 +58,24 @@ range. Combat, falls and moving hazards still pose risks.
 They can die, drop items, and attract mobs. Death messages save exact
 coordinates locally. Automatic respawns are limited to two per companion in five minutes. Use summon if needed.
 
+## Navigation and resupply
+
+Opus sets priorities and discusses plans. Work handles gathering, crafting
+and travel locally. Trail searches loaded terrain for a path to a teammate,
+a remembered landing or daylight. It ranks ordinary steps ahead of two-block
+drops. Torches are passable. During an ascent for supplies the miner may
+spend up to six cobblestone or cobbled deepslate per work controller to
+repair missing steps over solid stone. The controller checks each step again before moving.
+The search examines up to 2,400 nodes within 40 blocks on each horizontal
+axis. Mobs, missing supplies and broken passages can still interrupt travel.
+
+The plugin records a shared mine landing and an individual return point
+when starting a timber trip. A miner aims for at least 12 spare planks
+before going back. If no route to the old position remains, the miner
+can resume prospecting elsewhere. A companion looking for iron checks
+for a usable route to a deeper teammate or a known landing before cutting
+another branch.
+
 ## Conversation and teamwork
 
 While the owner is online, Alder and Willow can initiate a conversation and
@@ -159,3 +177,6 @@ to check item delivery, construction, the pantry, farming and a patrol.
 Then run `python3 lab/conversation_check.py` to test an unscripted dialogue.
 This second test uses the signed-in Claude subscription. Model decisions
 and the exact wording vary between runs.
+
+Run `python3 lab/trail_check.py` on a fresh isolated hill lab to test a
+torch-lit descent, step repair and a round trip for timber.
