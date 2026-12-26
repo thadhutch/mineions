@@ -70,3 +70,36 @@ test('companions, villagers and mobs have distinct animated geometry', () => {
     assert.ok(model.every((b) => Object.values(b).every(Number.isFinite)))
   }
 })
+
+test('vertical sections preserve stacked openings, narrow shafts, and live edits on either axis', () => {
+  const v = volume()
+  for (const y of [-4, -3, 10, 11]) v.bytes[index(32, y, 32)] = 0
+  v.bytes[index(32, 3, 31)] = 1
+  v.bytes[index(33, 7, 32)] = 1
+  const edits = [
+    [0, -4, 0, 'TORCH'],
+    [0, 12, 0, 'AIR'],
+    [0, 13, 0, 'AIR'],
+  ]
+  for (const axis of ['x', 'z']) {
+    const cut = buildVolume(v, 5, edits, false, { axis, at: 0 })
+    assert.deepEqual(cut.torches, [[32, -4, 32]])
+    const faces = []
+    for (let i = 0; i < cut.pos.length; i += 12) {
+      const [x, y, z] = cut.pos.slice(i, i + 3)
+      assert.equal(axis === 'x' ? x : z, 33)
+      if ((axis === 'x' ? z - 1 : x) === 32) faces.push(y)
+    }
+    assert.deepEqual(
+      faces,
+      Array.from({ length: 34 }, (_, i) => i - 10).filter(
+        (y) => ![-4, -3, 10, 11, 12, 13].includes(y),
+      ),
+    )
+    assert.equal(cut.count, 2)
+  }
+  const adjacent = buildVolume(v, 5, edits, false, { axis: 'z', at: -1 })
+  assert.equal(adjacent.count, 1)
+  assert.deepEqual(adjacent.torches, [])
+  assert.equal(adjacent.pos[1], 3)
+})

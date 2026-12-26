@@ -36,8 +36,13 @@ log and SQLite history live in the ignored runtime directory.
   the current target. Selecting a companion card also filters the journal.
   The camera switches between surface and cave views as the target moves.
 - **Caves** displays the highest exposed floor with two blocks of headroom
-  in a 17-block band below the chosen Y. Slide the ceiling down to see lower
-  passages. The cutaway and tree shapes are approximations. Ores look like stone.
+  in a 17-block band below the chosen Y. Type a ceiling or use **− / +**.
+  In 3D, choose **Side view** for a one-block vertical cross-section. Drag to
+  pan vertically or sideways, scroll to zoom, and use **↻** to turn 90°.
+  **− / +** now steps through adjacent X or Z planes. Follow a companion to
+  keep the cut on their block. Dragging or stepping releases follow. Toggle
+  **Side view** off to inspect the floors around the center height.
+  The cutaway and tree shapes are approximations. Ores look like stone.
   **Layers** toggles wildlife, hostiles, trees, trails, bases and death markers.
 - Models track real Overworld entities with interpolated motion and simplified
   designs. Less common species reuse a model. Actors are drawn above foreground

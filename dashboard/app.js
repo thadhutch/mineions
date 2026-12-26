@@ -802,15 +802,20 @@ $('options').onclick = () => {
   $('options').setAttribute('aria-expanded', !$('choices').hidden)
 }
 for (const key of ['trails', 'bases', 'deaths']) $(key).onchange = paint
-$('depth').onchange = () =>
-  setLayer(Math.min(319, Math.max(-64, Math.round(Number($('depth').value)))))
+function changeDepth(delta) {
+  const input = $('depth')
+  const v = Math.round(Number(input.value)) + delta
+  if (three && viewer.sectionAt(v)) return
+  setLayer(Math.min(319, Math.max(-64, v)))
+}
+$('depth').onchange = () => changeDepth(0)
+$('lower').onclick = () => changeDepth(-1)
+$('higher').onclick = () => changeDepth(1)
 $('surface').onclick = () => setLayer(null)
-$('caves').onclick = () =>
-  setLayer(
-    three
-      ? Number($('cut').value)
-      : (state.bots[selected]?.pos?.y ?? Number($('depth').value)),
-  )
+$('caves').onclick = () => {
+  if (three) viewer.caves()
+  else setLayer(state.bots[selected]?.pos?.y ?? Number($('depth').value))
+}
 $('plus').onclick = () => {
   if (three) return viewer.zoom(0.8)
   zoom = Math.min(6, zoom + 0.5)
@@ -915,6 +920,7 @@ async function switchMode(value) {
       const module = await import('/viewer.js')
       viewer = module.createViewer()
     }
+    if (three && !value) slice = viewer.level()
     three = value
     requestId++
     $('map').hidden = value

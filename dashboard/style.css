@@ -763,12 +763,46 @@ select {
 #follow option {
   background: #132c27;
 }
-#cut {
-  width: 115px;
-  accent-color: #ffca7a;
-}
 #slice {
-  gap: 6px;
+  gap: 3px;
+  padding: 4px;
+}
+#slice button {
+  padding: 7px 9px;
+}
+#slice label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#depth {
+  appearance: textfield;
+  text-align: center;
+  width: 60px;
+}
+#depth::-webkit-inner-spin-button {
+  appearance: none;
+}
+#ruler {
+  position: absolute;
+  inset: 106px auto 62px 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+#ruler span {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #d1ebff38;
+  color: #fff;
+  font: 11px var(--mono);
+}
+#ruler b {
+  position: absolute;
+  transform: translateY(-50%);
+  padding: 3px 6px;
+  background: #10252bea;
+  border-radius: 0 4px 4px 0;
 }
 .three .pin {
   font-size: 11px;
@@ -1016,4 +1050,10 @@ select {
   clip-path: none;
   width: auto;
   height: auto;
+}
+
+@media (max-width: 560px) {
+  #ruler {
+    inset: 94px auto 98px 0;
+  }
 }
