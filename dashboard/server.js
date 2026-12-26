@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib'
 import http from 'node:http'
+import { clientIcons } from './icons.js'
 import fs from 'node:fs'
 import { Worker } from 'node:worker_threads'
 import { Journal } from './history.js'
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 fs.mkdirSync('runtime', { recursive: true })
+const icon = clientIcons()
 const journal = new Journal('runtime/dashboard.sqlite')
 journal.loadLogs()
 const clients = new Set(),
@@ -107,6 +109,14 @@ http
       'Content-Security-Policy',
       "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
     )
+    const match = url.pathname.match(/^\/icons\/([a-z0-9_]{1,80})\.png$/)
+    if (match) {
+      const bytes = icon(match[1])
+      if (!bytes) return reject(404)
+      res.setHeader('Content-Type', 'image/png')
+      res.setHeader('Cache-Control', 'private, max-age=3600')
+      return res.end(bytes)
+    }
     if (pages.has(url.pathname)) {
       const file = pages.get(url.pathname)
       res.setHeader(

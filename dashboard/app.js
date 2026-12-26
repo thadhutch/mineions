@@ -72,15 +72,117 @@ function face(i, mini = false) {
     '</svg>'
   )
 }
+function sprite(id, extra = '') {
+  if (!/^[A-Z0-9_]{1,80}$/i.test(id)) return ''
+  return (
+    '<img class="sprite ' +
+    extra +
+    '" alt="" draggable="false" src="/icons/' +
+    id.toLowerCase() +
+    '.png">'
+  )
+}
 function vitals(b) {
   return (
-    '<div class="vitals"><svg width="14" height="12" viewBox="0 0 14 12"><path fill="#ec6556" d="M2 0H6V2H8V0H12V2H14V6H12V8H10V10H8V12H6V10H4V8H2V6H0V2H2Z"/></svg>' +
+    '<div class="vitals"><span class="sr">Health </span>' +
+    sprite('hud_heart') +
     (b.health == null ? '–' : Math.round(b.health * 10) / 10) +
-    '/20 <svg width="14" height="14" viewBox="0 0 14 14"><path fill="#d58a3b" d="M5 0H12V2H14V8H12V10H6V8H4V2H5Z"/><path fill="#c4a87f" d="M4 8H7V11H4V14H0V10H4Z"/></svg>' +
+    '/20 <span class="sr">Hunger </span>' +
+    sprite('hud_food') +
     (b.food ?? '–') +
     '/20</div>'
   )
 }
+
+const equipmentSlots = [
+  ['HAND', 'Main hand', 'sword'],
+  ['OFF_HAND', 'Off hand', 'shield'],
+  ['HEAD', 'Head', 'helmet'],
+  ['CHEST', 'Chest', 'chestplate'],
+  ['LEGS', 'Legs', 'leggings'],
+  ['FEET', 'Feet', 'boots'],
+]
+function slot(id, count, place = '', placeholder = '', active = false) {
+  const name = id ? human(id).replace(/\b\w/g, (c) => c.toUpperCase()) : 'Empty'
+  const title =
+    (place ? place + ' · ' : active ? 'Held · ' : '') +
+    name +
+    (count > 1 ? ' × ' + count : '')
+  return (
+    '<button class="slot' +
+    (active ? ' held' : '') +
+    (!id ? ' vacant' : '') +
+    '" type="button" aria-label="' +
+    esc(title) +
+    '" title="' +
+    esc(title) +
+    '">' +
+    sprite(id || 'empty_' + placeholder) +
+    '<span class="fallback">' +
+    esc(id ? name : place) +
+    '</span>' +
+    (count > 1 ? '<strong>' + count + '</strong>' : '') +
+    '</button>'
+  )
+}
+function pack(b, i) {
+  const gear = b.equipment ?? {}
+  const inv = Object.entries(b.inventory ?? {}).filter(
+    ([, v]) => Number.isInteger(v) && v > 0,
+  )
+  const priority = (id) =>
+    id === gear.HAND ? 0 : /_(SWORD|AXE|PICKAXE|SHOVEL|HOE)$/.test(id) ? 1 : 2
+  inv.sort(([a], [b]) => priority(a) - priority(b) || a.localeCompare(b))
+  const total = inv.reduce((sum, [, n]) => sum + n, 0)
+  const bag = inv
+    .map(([id, n]) => slot(id, n, '', '', id === gear.HAND))
+    .join('')
+  const equipment = equipmentSlots
+    .map(([key, label, empty]) =>
+      slot(gear[key] ?? gear[key.replace('_', '')], 1, label, empty),
+    )
+    .join('')
+  return (
+    '<div class="bagHead"><b>Inventory</b><small>' +
+    total +
+    ' item' +
+    (total === 1 ? '' : 's') +
+    '</small></div>' +
+    (bag
+      ? '<div class="slots bag">' +
+        bag +
+        (inv.length > 6
+          ? '<button type="button" class="more" data-show="' +
+            i +
+            '" aria-label="Show all items">+' +
+            (inv.length - 5) +
+            '</button>'
+          : '') +
+        '</div>'
+      : '<div class="emptyBag">' +
+        (b.inventory ? 'Empty pack' : 'Waiting for inventory') +
+        '</div>') +
+    '<div class="loadout"><div class="bagHead"><b>Equipped</b><small>Hands & armor</small></div>' +
+    '<div class="slots">' +
+    equipment +
+    '</div></div><div class="itemHint" aria-live="polite"></div>'
+  )
+}
+const updateHTML = (node, html) => {
+  if (node._markup === html) return
+  node.innerHTML = html
+  node._markup = html
+}
+// Retain text on machines without a client installation or a matching model.
+document.addEventListener(
+  'error',
+  (e) => {
+    if (!e.target.classList?.contains('sprite')) return
+    e.target.hidden = true
+    e.target.closest('.slot')?.classList.add('missing')
+  },
+  true,
+)
 function scene(i) {
   let ctx = $('scene' + i).getContext('2d'),
     seed = 92,
@@ -274,6 +376,15 @@ function goal(b) {
     return '<div class="goal">No inventory snapshot yet</div>'
   return (
     '<div class="goal"><b>' +
+    sprite(
+      {
+        'Raw iron': 'raw_iron',
+        Logs: 'spruce_log',
+        Cobblestone: 'cobblestone',
+        Coal: 'coal',
+        'Iron armor': 'iron_chestplate',
+      }[label],
+    ) +
     label +
     '</b><small>' +
     amount +
@@ -305,18 +416,6 @@ function cards() {
       (b.blocked ? '<p class="blocked">' + esc(b.blocked) + '</p>' : '') +
       (b.lastResult ? '<p>' + esc(b.lastResult) + '</p>' : '') +
       (online ? '<p>' + esc(b.progress) + '</p>' : '') +
-      '<p><b>Equipped</b></p><div class="items">' +
-      (Object.entries(b.equipment ?? {})
-        .map(
-          ([k, v]) => '<span>' + esc(human(k) + ' · ' + human(v)) + '</span>',
-        )
-        .join('') || 'None recorded') +
-      '</div>' +
-      '<p><b>Inventory</b></p><div class="items">' +
-      (Object.entries(b.inventory ?? {})
-        .map(([k, v]) => '<span>' + esc(human(k)) + ' × ' + v + '</span>')
-        .join('') || 'Empty') +
-      '</div>' +
       (b.death ? '<p>Last death · ' + esc(b.death) + '</p>' : '')
     $('loc' + i).textContent = xyz(b.pos)
     $('status' + i).innerHTML =
@@ -330,18 +429,21 @@ function cards() {
             ? 'Blocked'
             : 'Online'
         : 'Offline')
-    $('info' + i).innerHTML =
+    updateHTML(
+      $('info' + i),
       '<div class="row"><h2>' +
-      n +
-      '</h2>' +
-      vitals(b) +
-      '</div><p class="summary" title="' +
-      esc(summary) +
-      '">' +
-      esc(summary) +
-      '</p>' +
-      goal(b)
-    if ($('d' + i).innerHTML !== details) $('d' + i).innerHTML = details
+        n +
+        '</h2>' +
+        vitals(b) +
+        '</div><p class="summary" title="' +
+        esc(summary) +
+        '">' +
+        esc(summary) +
+        '</p>' +
+        goal(b),
+    )
+    updateHTML($('pack' + i), pack(b, i))
+    updateHTML($('d' + i), details)
     $('sheet' + i).classList.toggle('selected', selected === n)
   }
 }
@@ -362,13 +464,22 @@ function journal() {
       .map((e) => {
         const chat = e.kind === 'Chat',
           i = +(e.name === 'Willow')
+        const item =
+          !chat &&
+          e.text.match(
+            /^(?:harvested |crafted |crafting: Crafted [0-9]+ )([A-Z_ ]+)$/,
+          )?.[1]
         return (
           '<div class="entry ' +
-          (chat ? '' : 'log ') +
+          (chat ? '' : item ? 'log itemEvent ' : 'log ') +
           (i ? 'w ' : '') +
           (e.kind === 'Opus' ? 'opus' : '') +
           '">' +
-          (chat ? face(i, true) : '') +
+          (chat
+            ? face(i, true)
+            : item
+              ? sprite(item.replaceAll(' ', '_'))
+              : '') +
           '<div><b>' +
           esc(e.name) +
           '</b>' +
@@ -642,6 +753,8 @@ $('pair').innerHTML = names
       '"></span></button>' +
       '<div class="info"><div id="info' +
       i +
+      '"></div><div class="pack" id="pack' +
+      i +
       '"></div><button class="expander" id="expand' +
       i +
       '" aria-expanded="false">Plan & inventory <b>+</b></button>' +
@@ -652,10 +765,30 @@ $('pair').innerHTML = names
   .join('')
 for (const [i, n] of names.entries()) {
   scene(i)
+  const packNode = $('pack' + i)
+  const tip = (e) => {
+    const slot = e.target.closest('.slot')
+    if (slot)
+      packNode.querySelector('.itemHint').textContent =
+        slot.getAttribute('aria-label')
+  }
+  packNode.onpointerover = tip
+  packNode.addEventListener('focusin', tip)
+  packNode.onclick = (e) => {
+    if (e.target.closest('.more')) $('expand' + i).click()
+    else tip(e)
+  }
+  const clear = () => {
+    if (packNode.querySelector('.itemHint'))
+      packNode.querySelector('.itemHint').textContent = ''
+  }
+  packNode.onpointerleave = clear
+  packNode.addEventListener('focusout', clear)
   $('p' + i).onclick = () => select(n === selected ? '' : n)
   $('expand' + i).onclick = (e) => {
     const d = $('d' + i)
     d.hidden = !d.hidden
+    $('pack' + i).classList.toggle('open', !d.hidden)
     e.currentTarget.setAttribute('aria-expanded', !d.hidden)
     e.currentTarget.lastChild.textContent = d.hidden ? '+' : '−'
   }

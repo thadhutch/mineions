@@ -20,6 +20,13 @@ With Node 22.13 or newer, installed dependencies (`npm ci`) and the Mineions
 background copy with `python3 dashboard/start.py --stop`. The service
 log and SQLite history live in the ignored runtime directory.
 
+- Item icons come from your locally installed Java 26.4.1 client. For another
+  installation path, set `MINEIONS_CLIENT_JAR` to the full path of the client
+  JAR before starting the dashboard. Textures stay on this machine. The server
+  reads sprites in memory and renders block icons using their model textures.
+  Unsupported items fall back to text. The grid groups all stacks of each item
+  and highlights the held item. Expand **Plan & inventory** to see both hands
+  and all four armor slots. Hover, tap or focus an item to read its name.
 - Select a portrait or map pin to locate a companion and filter the journal.
   Expand a card to see the remaining plan, obstacles, equipment and inventory.
 - The Three.js view opens by default with WebGL 2. Drag to rotate, Shift-drag
