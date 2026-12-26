@@ -699,6 +699,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 }
             }
             if(p!=null) {
+                planners.get(n).notes.paths.track(p);
                 if(Bukkit.getCurrentTick()%20<5)planners.get(n).notes.sample(p);
                 if (!p.isSleepingIgnored()) p.setSleepingIgnored(true);
                 act(n,p);

@@ -79,6 +79,7 @@ final class Planner {
             (blocked.isEmpty()?"":" | blocked: "+blocked)+(result.isEmpty()?"":" | "+result);
     }
     private void save(){
+        notes.paths.reset();
         revision++;idle=visitTicks=0;progress="";visited.clear();
         plugin.getConfig().set("planner."+name,observation().toString());
         plugin.saveConfig();
@@ -87,7 +88,7 @@ final class Planner {
     void clear(){
         goal=DEFAULT;blocked=result=running="";steps.clear();failures=retry=0;save();
     }
-    void interrupt(){running="";idle=0;revision++;}
+    void interrupt(){notes.paths.reset();running="";idle=0;revision++;}
     private static List<JsonObject> validate(JsonArray input,int limit){
         if(input.size()>limit)throw new IllegalArgumentException();
         List<JsonObject> list=new ArrayList<>();
@@ -201,7 +202,8 @@ final class Planner {
     private boolean stalled(Player p,Work w){
         String mark=w.progressMark()+":"+Arrays.hashCode(p.getInventory().getStorageContents());
         if(!mark.equals(progress)){progress=mark;idle=0;visited.clear();}
-        if(visited.size()<128 && visited.add(plugin.coords(p.getLocation())))idle=0;
+        int limit=action().equals("visit")?NavigationGraph.MAX_STEPS*2:128;
+        if(visited.size()<limit && visited.add(plugin.coords(p.getLocation())))idle=0;
         return ++idle>=60;
     }
     void tick(Player p,Work w){
@@ -212,7 +214,7 @@ final class Planner {
             return;
         }
         if(action().equals("visit") && retry==0){
-            String outcome=++visitTicks>160 || stalled(p,w)?"Walking route stalled":
+            String outcome=++visitTicks>NavigationGraph.MAX_STEPS*5 || stalled(p,w)?"Walking route stalled":
                 notes.visit(p,w,steps.peek().get("site").getAsString());
             if(outcome!=null){
                 w.release();

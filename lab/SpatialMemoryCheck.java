@@ -53,6 +53,10 @@ public final class SpatialMemoryCheck {
         check(new SpatialMemory("[broken",now::get).save().equals("[]"),"corrupt save");
         now.addAndGet(8L*24*60*60*1000);
         check(new SpatialMemory(saved,now::get).save().equals("[]"),"expire while offline");
+        var corridor=new SpatialMemory(null,now::get);
+        for(int i=0;i<12;i++)corridor.remember("over",i*7,10,0,"waypoint","walked");
+        corridor.remember("over",180,10,0,"furnace","furnace");
+        check(corridor.observation("over",0,10,0,"smelt",8).toString().contains("furnace"),"remote station retained");
         System.out.println("SpatialMemory checks passed");
     }
 }

@@ -40,6 +40,10 @@ final class Trail {
     }
     static List<Block> find(Mineions plugin,Block start,Block dest,double radius,
                             Map<Block,Long> avoid,int allowance){
+        return find(plugin,start,dest,radius,avoid,allowance,2400);
+    }
+    static List<Block> find(Mineions plugin,Block start,Block dest,double radius,
+                            Map<Block,Long> avoid,int allowance,int budget){
         if(dest!=null && dest.getWorld()!=start.getWorld())return List.of();
         long now=System.currentTimeMillis();
         avoid.values().removeIf(t->t<now);
@@ -47,7 +51,7 @@ final class Trail {
         var costs=new HashMap<Block,Integer>();
         var terrain=new HashMap<Block,Integer>();
         open.add(new Node(start,null,0,0,0));costs.put(start,0);
-        for(int expanded=0;!open.isEmpty() && expanded<2400;expanded++){
+        for(int expanded=0;!open.isEmpty() && expanded<budget;expanded++){
             Node cur=open.remove();
             Block b=cur.b;
             if(cur.cost>costs.get(b))continue;

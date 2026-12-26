@@ -47,6 +47,8 @@ against creepers, low health or bad odds. When healthy with a sword against a lo
 nearby zombie prefer fight. Avoid chasing distant mobs. Keep say empty unless useful.
 For noncombat decisions, landmarks are your own past observations. xyz is where you stood. Evidence
 names the block seen from there. Only entries with an id can be visited.
+walkSteps estimates the length of a remembered walking route. A single visit
+can follow many legs. Check hunger and danger before a long return journey.
 Use {"action":"visit","site":"COPY_ID"} inside plan.steps to walk there,
 then the real work step. A visit only checks the sighting. It collects nothing.
 If stranded, insert a detour via a known waypoint, a tool craft, or a resupply

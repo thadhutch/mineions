@@ -13,6 +13,7 @@ final class FieldNotes {
     private final Mineions plugin;
     private final Path path;
     private final SpatialMemory sites;
+    final Footpaths paths;
     private static final Set<String> VISIT=Set.of("surface","waypoint","wood","iron","coal","bench","furnace");
     private long nextSave;
     private boolean retrySave;
@@ -26,6 +27,7 @@ final class FieldNotes {
 
     FieldNotes(Mineions plugin,String name){
         this.plugin=plugin;
+        paths=new Footpaths(plugin,name);
         path=plugin.getDataFolder().toPath().resolve("sites-"+name+".json");
         String saved=null;
         try{
@@ -34,6 +36,7 @@ final class FieldNotes {
         sites=new SpatialMemory(saved);
     }
     void flush(){
+        paths.flush();
         if(!sites.dirty()&&!retrySave)return;
         Path temp=path.resolveSibling(path.getFileName()+".tmp");
         try{
@@ -100,19 +103,32 @@ final class FieldNotes {
         double x=b.getX()-s.x(),y=b.getY()-s.y(),z=b.getZ()-s.z();
         return x*x+y*y+z*z;
     }
-    private boolean allowed(Player p,SpatialMemory.Site s){
+    private boolean eligible(SpatialMemory.Site s){
         return s!=null && failedRoutes.getOrDefault(s.id(),0L)<=System.currentTimeMillis()
-            && VISIT.contains(s.kind()) && distanceSquared(p.getLocation().getBlock(),s)<=1600
+            && VISIT.contains(s.kind());
+    }
+    private boolean local(Player p,SpatialMemory.Site s){
+        return distanceSquared(p.getLocation().getBlock(),s)<=1600
             && p.getWorld().isChunkLoaded(s.x()>>4,s.z()>>4);
     }
-    boolean allowed(Player p,String id){return p!=null && allowed(p,sites.find(world(p),id));}
+    boolean allowed(Player p,String id){
+        if(p==null)return false;
+        var s=sites.find(world(p),id);
+        return eligible(s) && (local(p,s) ||
+            paths.routes(p.getLocation().getBlock()).steps().containsKey(Footpaths.point(s)));
+    }
     void prompt(Player p,JsonObject request,String goal){
         Block b=p.getLocation().getBlock();
         request.addProperty("world",world(p));
         var rows=sites.observation(world(p),b.getX(),b.getY(),b.getZ(),goal,8);
+        var routes=paths.routes(b);
         for(var row:rows){
             var site=row.getAsJsonObject();
-            if(!allowed(p,site.get("id").getAsString()))site.remove("id");
+            var s=sites.find(world(p),site.get("id").getAsString());
+            if(!eligible(s)){site.remove("id");continue;}
+            Integer steps=routes.steps().get(Footpaths.point(s));
+            if(steps!=null)site.addProperty("walkSteps",steps);
+            else if(!local(p,s))site.remove("id");
         }
         request.add("landmarks",rows);
     }
@@ -131,10 +147,10 @@ final class FieldNotes {
     }
     String visit(Player p,Work w,String id){
         var s=sites.find(world(p),id);
-        if(!allowed(p,s))return "Landmark expired, unloaded or out of range";
-        Block goal=p.getWorld().getBlockAt(s.x(),s.y(),s.z());
-        if(!goal.equals(p.getLocation().getBlock()))
-            return w.walkToSite(p,goal)?null:"No safe walking route to "+s.kind();
+        if(!eligible(s))return "Landmark expired or temporarily unavailable";
+        Block goal=p.getLocation().getBlock();
+        if(distanceSquared(goal,s)!=0)
+            return paths.walk(p,w,s,local(p,s))?null:"No safe walking route to "+s.kind();
         if(Work.safe(goal) && confirmed(p,s))return "Reached "+s.kind()+" at "+plugin.coords(goal.getLocation());
         sites.forget(s.world(),s.x(),s.y(),s.z(),s.kind());
         return "Cannot confirm "+s.kind()+" here anymore";

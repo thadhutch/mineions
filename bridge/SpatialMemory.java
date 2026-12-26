@@ -151,7 +151,14 @@ final class SpatialMemory {
     }
     JsonArray observation(String world,int x,int y,int z,String goal,int limit){
         JsonArray out=new JsonArray();
-        for(Site s:recall(world,x,y,z,goal,limit)){
+        // A line of nearby waypoints should not hide the only distant exit or station.
+        List<Site> candidates=recall(world,x,y,z,goal,CAPACITY);
+        var selected=new LinkedHashSet<Site>();
+        var kinds=new HashSet<String>();
+        for(Site s:candidates)if(kinds.add(s.kind()))selected.add(s);
+        selected.addAll(candidates);
+        for(Site s:selected){
+            if(out.size()>=limit)break;
             JsonObject row=new JsonObject();
             row.addProperty("id",s.id());row.addProperty("kind",s.kind());row.addProperty("evidence",s.evidence());
             row.addProperty("x",s.x());row.addProperty("y",s.y());row.addProperty("z",s.z());
