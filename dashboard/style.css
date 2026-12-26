@@ -733,3 +733,112 @@ select {
     padding: 5px 7px;
   }
 }
+.map:not(.three) .only3 {
+  display: none;
+}
+#world3d {
+  background: radial-gradient(ellipse at 45% 30%, #a4c9b1, #436961 85%);
+  image-rendering: auto;
+}
+#world3d.underground {
+  background: radial-gradient(ellipse at center, #253b48, #0c1622);
+}
+.map:fullscreen canvas,
+.map.expanded canvas {
+  width: 100%;
+  height: 100%;
+}
+.map.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  border-radius: 0;
+}
+.map:fullscreen {
+  border-radius: 0;
+}
+#full {
+  font-size: 17px;
+  line-height: 17px;
+}
+.camera {
+  right: 66px;
+  bottom: 15px;
+  padding: 3px;
+}
+#follow {
+  border: none;
+  color: #fff;
+  color-scheme: dark;
+  font-weight: 600;
+}
+#follow option {
+  background: #132c27;
+}
+#cut {
+  width: 115px;
+  accent-color: #ffca7a;
+}
+#slice {
+  gap: 6px;
+}
+.three .pin {
+  font-size: 11px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.three .companion.Alder {
+  border-left: 4px solid #91cfb3;
+}
+.three .companion.Willow {
+  border-left: 4px solid #ef9759;
+}
+#markers span {
+  pointer-events: none;
+}
+.three .pin.player {
+  padding: 4px 8px;
+}
+@media (max-width: 560px) {
+  .three #coords {
+    bottom: 61px;
+    left: 10px;
+  }
+  .camera {
+    left: 10px;
+    right: auto;
+    bottom: 10px;
+  }
+  .map .cluster button {
+    padding: 6px 8px;
+  }
+  .layers {
+    left: 9px;
+    top: 10px;
+  }
+  .options {
+    right: 9px;
+    top: 10px;
+  }
+  #slice {
+    top: 54px;
+    left: 9px;
+  }
+  .map canvas#world3d {
+    height: 380px;
+  }
+  .map:fullscreen canvas#world3d,
+  .map.expanded canvas#world3d {
+    height: 100%;
+  }
+}
+
+#follow {
+  max-width: 136px;
+  text-overflow: ellipsis;
+}
+@media (min-width: 561px) and (max-width: 1100px) {
+  .three #coords {
+    max-width: 200px;
+  }
+}

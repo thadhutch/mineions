@@ -15,17 +15,31 @@ The read-only service binds to loopback. Keep it local since it shows chat,
 coordinates and inventory without a sign-in. It adds no Claude requests.
 
 With Node 22.13 or newer, installed dependencies (`npm ci`) and the Mineions
-0.8.0 plugin running, use `npm run dashboard` from the checkout. Or run
+0.9.0 plugin running, use `npm run dashboard` from the checkout. Or run
 `python3 dashboard/start.py` for the current macOS login session. Stop the
 background copy with `python3 dashboard/start.py --stop`. The service
 log and SQLite history live in the ignored runtime directory.
 
 - Select a portrait or map pin to locate a companion and filter the journal.
   Expand a card to see the remaining plan, obstacles, equipment and inventory.
-- Drag to pan. Switch to Caves for a horizontal slice and choose the Y level.
-  Pins show projected positions. Layers controls trails, home and last deaths.
+- The Three.js view opens by default with WebGL 2. Drag to rotate, Shift-drag
+  or right-drag to pan and scroll to zoom. Use the fullscreen button for a
+  wider view. The 2D button returns to the flat map with drag-to-pan.
+- Pick a companion, yourself or a nearby mob in **Free camera**. **Orbit** circles
+  the current target. Selecting a companion card also filters the journal.
+  The camera switches between surface and cave views as the target moves.
+- **Caves** displays the highest exposed floor with two blocks of headroom
+  in a 17-block band below the chosen Y. Slide the ceiling down to see lower
+  passages. The cutaway and tree shapes are approximations. Ores look like stone.
+  **Layers** toggles wildlife, hostiles, trees, trails, bases and death markers.
+- Models track real Overworld entities with interpolated motion and simplified
+  designs. Less common species reuse a model. Actors are drawn above foreground
+  terrain so you can see them through trees and walls. The server samples loaded
+  mobs within 48 blocks per axis of a player or companion, up to 160 total actors.
+  Offline companions leave last-seen markers. No mobs are simulated for display.
 - The plugin publishes a snapshot once per second. Terrain is read from saved
-  Overworld chunks every 30 seconds and may lag until Paper saves. No chunks
+  Overworld chunks every 30 seconds and may lag until Paper saves. The 3D view
+  overlays up to 384 recent block breaks and placements between saves. No chunks
   are generated. Offline cards show the last known state.
 - The journal includes the latest 180 companion chat, work and decision events.
   Pause freezes this feed only. History is local, with 30 days of journal events

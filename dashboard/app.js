@@ -177,6 +177,9 @@ function scene(i) {
   }
 }
 
+let viewer,
+  three = false,
+  starting = false
 let state,
   tile,
   slice = null,
@@ -389,6 +392,10 @@ function select(name, focus = true) {
   $('feed').scrollTop = 0
   cards()
   journal()
+  if (three) {
+    viewer.focus(name)
+    return
+  }
   const p = state.bots[name]?.pos
   if (focus && p?.world === state.world) {
     center = { x: p.x, z: p.z }
@@ -415,10 +422,19 @@ function home() {
     Math.round(group.reduce((a, b) => a + b[key], 0) / group.length)
   center = { x: mid('x'), z: mid('z') }
   zoom = 1
+  if (three) {
+    viewer.home(center)
+    return
+  }
   loadMap()
   paint()
 }
 function setLayer(y) {
+  if (three) {
+    viewer.focus('')
+    viewer.layer(y)
+    return
+  }
   slice = y
   $('surface').setAttribute('aria-pressed', y === null)
   $('caves').setAttribute('aria-pressed', y !== null)
@@ -427,6 +443,7 @@ function setLayer(y) {
   loadMap()
 }
 async function loadMap(force = false) {
+  if (three) return
   const key = [Math.round(center.x), Math.round(center.z), slice].join('/')
   if (!force && loadedFor === key) return
   const id = ++requestId
@@ -485,6 +502,10 @@ function scale() {
   return ($('map').clientWidth * zoom) / 128
 }
 function paint() {
+  if (three) {
+    viewer.decorate()
+    return
+  }
   if (!tile || !state) return
   const c = $('map'),
     w = (c.width = c.clientWidth),
@@ -652,12 +673,18 @@ $('depth').onchange = () =>
   setLayer(Math.min(319, Math.max(-64, Math.round(Number($('depth').value)))))
 $('surface').onclick = () => setLayer(null)
 $('caves').onclick = () =>
-  setLayer(state.bots[selected]?.pos?.y ?? Number($('depth').value))
+  setLayer(
+    three
+      ? Number($('cut').value)
+      : (state.bots[selected]?.pos?.y ?? Number($('depth').value)),
+  )
 $('plus').onclick = () => {
+  if (three) return viewer.zoom(0.8)
   zoom = Math.min(6, zoom + 0.5)
   paint()
 }
 $('minus').onclick = () => {
+  if (three) return viewer.zoom(1.25)
   zoom = Math.max(1, zoom - 0.5)
   paint()
 }
@@ -729,8 +756,11 @@ function render(s) {
     ' errors</span>'
   cards()
   journal()
-  if (!center) home()
-  else paint()
+  if (three) viewer.update(s, center)
+  else if (!center) {
+    home()
+    if (localStorage.getItem('dimension') !== '2') switchMode(true)
+  } else paint()
 }
 const stream = new EventSource('/events')
 stream.onmessage = (e) => render(JSON.parse(e.data))
@@ -743,3 +773,46 @@ stream.onerror = () => {
 setInterval(() => {
   if (center && !drag && !document.hidden) loadMap(true)
 }, 30000)
+
+async function switchMode(value) {
+  if (starting || !state) return
+  starting = true
+  try {
+    if (value && !viewer) {
+      const module = await import('/viewer.js')
+      viewer = module.createViewer()
+    }
+    three = value
+    requestId++
+    $('map').hidden = value
+    $('world3d').hidden = !value
+    $('world3d').parentElement.classList.toggle('three', value)
+    $('dimension').setAttribute('aria-pressed', value)
+    $('dimension').textContent = value ? '2D' : '3D'
+    $('warning').hidden = true
+    viewer?.enable(value, state, center, slice)
+    if (!three) {
+      loadedFor = ''
+      setLayer(slice)
+      paint()
+    }
+    localStorage.setItem('dimension', value ? '3' : '2')
+  } catch (error) {
+    console.warn('3D viewer unavailable', error)
+    $('warning').hidden = false
+    $('warning').textContent = '3D requires WebGL 2 · Using 2D'
+    setTimeout(() => ($('warning').hidden = true), 3500)
+  } finally {
+    starting = false
+  }
+}
+$('dimension').onclick = () => switchMode(!three)
+$('full').onclick = async () => {
+  const area = $('map').parentElement
+  if (document.fullscreenElement) await document.exitFullscreen()
+  else if (area.requestFullscreen) await area.requestFullscreen()
+  else area.classList.toggle('expanded')
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!three) paint()
+})

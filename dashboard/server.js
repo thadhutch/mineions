@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import http from 'node:http'
 import fs from 'node:fs'
 import { Worker } from 'node:worker_threads'
@@ -43,11 +44,13 @@ function refresh() {
     )
     const hour = usage.filter((e) => e.at > Date.now() / 1000 - 3600)
     s.usage = { calls: hour.length, errors: hour.filter((e) => e.error).length }
+    if (!s.connected) s.actors = []
     state = JSON.stringify(s)
   } catch {
     if (!state) return
     const stale = JSON.parse(state)
     stale.connected = false
+    stale.actors = []
     delete stale.player
     for (const bot of Object.values(stale.bots)) bot.online = false
     state = JSON.stringify(stale)
@@ -64,8 +67,10 @@ setInterval(() => {
     .run(Date.now() - 30 * 86400000)
 }, 3600000)
 worker.on('message', (tile) => {
-  const key = [tile.left, tile.top, tile.y].join('/')
-  const data = JSON.stringify(tile)
+  const key = [tile.left, tile.top, tile.volume ? 'volume' : tile.y].join('/')
+  const data = tile.volume
+    ? gzipSync(tile.pixels, { level: 2 })
+    : JSON.stringify(tile)
   cache.set(key, { at: Date.now(), data })
   if (cache.size > 12) cache.delete(cache.keys().next().value)
   for (const r of waiting.get(key) ?? []) r.end(data)
@@ -73,6 +78,14 @@ worker.on('message', (tile) => {
 })
 const pages = new Map([
   ['/', 'index.html'],
+  ...['blocks', 'viewer', 'models', 'mesh'].map((n) => [
+    '/' + n + '.js',
+    n + '.js',
+  ]),
+  ...['three.module.min.js', 'three.core.min.js'].map((n) => [
+    '/' + n,
+    '../node_modules/three/build/' + n,
+  ]),
   ['/app.js', 'app.js'],
   ['/style.css', 'style.css'],
 ])
@@ -99,7 +112,7 @@ http
       res.setHeader(
         'Content-Type',
         { html: 'text/html', css: 'text/css', js: 'text/javascript' }[
-          file.split('.')[1]
+          file.split('.').at(-1)
         ] + '; charset=utf-8',
       )
       return res.end(fs.readFileSync('dashboard/' + file))
@@ -117,7 +130,12 @@ http
     }
     res.setHeader('Content-Type', 'application/json')
     if (url.pathname === '/state') return state ? res.end(state) : reject(503)
-    if (url.pathname !== '/terrain') return reject(404)
+    const volume = url.pathname === '/volume'
+    if (volume) {
+      res.setHeader('Content-Type', 'application/octet-stream')
+      res.setHeader('Content-Encoding', 'gzip')
+    }
+    if (!volume && url.pathname !== '/terrain') return reject(404)
     const q = url.searchParams,
       x = Number(q.get('x')),
       z = Number(q.get('z')),
@@ -129,13 +147,18 @@ http
       y < -64
     )
       return reject(400)
-    const key = [(x >> 4) * 16 - 96, (z >> 4) * 16 - 96, y].join('/')
+    const half = volume ? 32 : 96
+    const key = [
+      (x >> 4) * 16 - half,
+      (z >> 4) * 16 - half,
+      volume ? 'volume' : y,
+    ].join('/')
     const hit = cache.get(key)
     if (hit && Date.now() - hit.at < 30000) return res.end(hit.data)
     if (!waiting.has(key)) {
       if (waiting.size >= 8) return reject(429)
       waiting.set(key, [])
-      worker.postMessage({ x, z, y })
+      worker.postMessage({ x, z, y, volume })
     }
     waiting.get(key).push(res)
   })

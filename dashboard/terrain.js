@@ -1,3 +1,4 @@
+import { material, index, size as side, stride, bottom } from './blocks.js'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
 import nbt from 'prismarine-nbt'
@@ -72,11 +73,11 @@ function chunk(region, cx, cz) {
     .map((s) => ({ base: s.Y * 16, get: section(s.block_states) }))
 }
 
-export function terrain({ x, z, y }) {
-  const size = 192,
-    left = (x >> 4) * 16 - 96,
-    top = (z >> 4) * 16 - 96
-  const pixels = Buffer.alloc(size * size * 2),
+export function terrain({ x, z, y, volume = false }) {
+  const size = volume ? side : 192,
+    left = (x >> 4) * 16 - (volume ? 32 : 96),
+    top = (z >> 4) * 16 - (volume ? 32 : 96)
+  const pixels = Buffer.alloc(size * size * (volume ? stride : 2)),
     regions = new Map()
   let loaded = 0
   for (let row = 0; row < size; row += 16)
@@ -97,6 +98,27 @@ export function terrain({ x, z, y }) {
         const sections = chunk(region, cx, cz)
         if (!sections.length) continue
         loaded++
+        if (volume) {
+          const palette = new Map()
+          for (const { base, get } of sections) {
+            if (base < bottom || base >= bottom + stride) continue
+            const uniform = get.uniform ? material(get(0)) : null
+            if (uniform === 0) continue
+            for (let j = 0; j < 256; j++) {
+              const start = index(col + (j & 15), base, row + (j >> 4))
+              if (uniform !== null) {
+                pixels.fill(uniform, start, start + 16)
+                continue
+              }
+              for (let k = 0; k < 16; k++) {
+                const b = get(j + k * 256)
+                if (!palette.has(b)) palette.set(b, material(b))
+                pixels[start + k] = palette.get(b)
+              }
+            }
+          }
+          continue
+        }
         for (let j = 0; j < 256; j++) {
           const index = 2 * ((row + (j >> 4)) * size + col + (j & 15))
           for (const { base, get } of sections) {
@@ -131,7 +153,8 @@ export function terrain({ x, z, y }) {
     size,
     colors,
     loaded,
-    pixels: pixels.toString('base64'),
+    volume,
+    pixels: volume ? pixels : pixels.toString('base64'),
     at: Date.now(),
   }
 }

@@ -23,18 +23,36 @@
               id="map"
               aria-label="Terrain from saved chunks. Drag to pan."
             ></canvas>
+            <canvas
+              id="world3d"
+              hidden
+              aria-label="3D world. Drag to rotate, shift-drag to pan, scroll to zoom."
+            ></canvas>
             <div id="markers"></div>
             <div class="layers cluster">
               <button id="surface" aria-pressed="true">Surface</button
               ><button id="caves" aria-pressed="false">Caves</button>
             </div>
             <div id="slice" class="cluster" hidden>
+              <input
+                class="only3"
+                id="cut"
+                aria-label="Cave ceiling"
+                type="range"
+                min="-63"
+                max="319"
+                value="50"
+              />
               <label
                 >Y
                 <input id="depth" type="number" min="-64" max="319" value="32"
               /></label>
             </div>
             <div class="cluster options">
+              <button id="dimension" aria-pressed="false">3D</button>
+              <button id="full" aria-label="Fullscreen" title="Fullscreen">
+                ⛶
+              </button>
               <button
                 id="options"
                 aria-expanded="false"
@@ -52,6 +70,21 @@
                 ><input type="checkbox" checked id="bases" /> Camp & home</label
               >
               <label><input type="checkbox" id="deaths" /> Last deaths</label>
+              <label class="only3"
+                ><input type="checkbox" id="wild" checked /> Wildlife &
+                villagers</label
+              >
+              <label class="only3"
+                ><input type="checkbox" id="enemies" checked /> Hostile
+                mobs</label
+              >
+              <label class="only3"
+                ><input type="checkbox" id="canopy" checked /> Trees</label
+              >
+              <label class="only3"
+                ><input type="checkbox" id="pan" /> Drag to pan</label
+              >
+              <small class="only3">Drag to rotate · Shift-drag to pan</small>
               <small>Saved terrain · 30s refresh</small>
               <small id="mapTime"></small>
             </div>
@@ -64,6 +97,16 @@
                 ⌂</button
               ><button id="plus" aria-label="Zoom in">+</button
               ><button id="minus" aria-label="Zoom out">−</button>
+            </div>
+            <div class="cluster only3 camera">
+              <select id="follow" aria-label="Follow companion">
+                <option value="">Free camera</option>
+                <option value="Alder">Follow Alder</option>
+                <option value="Willow">Follow Willow</option>
+              </select>
+              <button id="orbit" aria-pressed="false" title="Cinematic orbit">
+                Orbit
+              </button>
             </div>
             <div id="coords" class="cluster"></div>
             <div id="warning" hidden></div>
