@@ -95,3 +95,30 @@ yet build a shelter, find food, defend itself or guarantee a route to safety.
    Never feed the example coordinates into a real session.
 4. Test navigation, failed paths, low health, food depletion, water, night,
    disconnects and a manual stop before bringing a companion into the main world.
+
+## Server-side companions without extra player accounts
+
+Run `python3 lab/pair.py` on the initialized Mac checkout with the Mineions
+Docker context active, GitHub CLI, Python 3.11 and the cached server image.
+The lab copies only Paper runtime files and existing EULA acceptance. It uses
+a new flat world, online mode, a whitelist, Normal Survival and an isolated
+container with no external network. Version and skin lookups can fail there.
+Each run leaves a disposable directory under runtime/pair-* for inspection.
+The live server and its plugin directory are never mounted.
+
+The test downloads and verifies [CommandAPI 12.1.0](https://github.com/CommandAPI/CommandAPI/releases/tag/12.1.0)
+and [Fakeplayer 0.4.4](https://github.com/CraftAmethyst/fakeplayer-QM/releases/tag/0.4.4).
+On Paper 26.4.1 build 90 the stock persistence codec fails during spawn.
+The lab changes the reflected provider name in the local plugin copy to
+match Paper's tag factories. No plugin binaries are committed.
+
+The test spawns two server-side players, applies damage to Alder, records a
+dimension and last known block, sends two scripted /say messages around
+Alder's death and spawns him again. These are unsigned server announcements.
+Neither chat interpretation nor item recovery is automated. Before live use,
+verify permissions, stable identities, inventory persistence, death drops,
+pathfinding and Xbox visibility. Keep spawn and control restricted to the
+server. This approach needs no Mineflayer login or shared player credentials.
+
+The emergency rehearsal considers an enclosed hillside or a covered stepped
+excavation with a checked floor. It only prints plans and never digs.

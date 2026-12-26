@@ -32,3 +32,15 @@ export function decide(s, plan) {
   if (s.tick >= plan.returnBy || s.health < 16 || !item) return 'shelter'
   return 'follow'
 }
+
+// Planning only. A future executor must recheck every block before breaking it.
+export function emergency(s) {
+  if (!point(s.position) || !(s.health > 0 && s.health <= 8)) return 'none'
+  const site = s.refuge
+  if (s.threat !== false || !site || !['dry','stable','unclaimed','solidFloor','clearExit']
+    .every(k => site[k] === true)) return 'escape and signal'
+  const blocks = ['dirt','cobblestone'].reduce((n,k) => n + (s.inventory?.[k] ?? 0),0)
+  if (site.hillside === true && blocks >= 2) return 'dig hillside, enter, seal doorway'
+  if (site.scannedSteps === true && blocks >= 1) return 'dig offset steps, enter, cap opening'
+  return 'escape and signal'
+}

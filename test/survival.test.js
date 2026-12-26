@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { approve, decide } from '../src/survival.js'
+import { approve, decide, emergency } from '../src/survival.js'
 import { controller } from '../src/body.js'
 import s from '../examples/morning.json' with { type: 'json' }
 import orders from '../examples/plan.json' with { type: 'json' }
@@ -50,4 +50,16 @@ test('fake body changes real pathfinder goals and consumes safe food only', asyn
   delete bot.players.player
   assert.equal(await step(),'return')
   assert.equal(bot.pathfinder.goal.x,4)
+})
+
+test('emergency plans require a verified site and carried blocks', () => {
+  const refuge = {dry:true,stable:true,unclaimed:true,solidFloor:true,clearExit:true,
+    hillside:true,scannedSteps:true}
+  const low = {...s,health:6,inventory:{dirt:2},refuge}
+  assert.match(emergency(low),/hillside/)
+  assert.match(emergency({...low,inventory:{dirt:1}}),/offset steps/)
+  for (const change of [{threat:true},{inventory:{}},{refuge:{...refuge,stable:false}},
+    {refuge:{...refuge,dry:false}},{refuge:{}}])
+    assert.equal(emergency({...low,...change}),'escape and signal')
+  assert.equal(emergency({...low,health:0}),'none')
 })
