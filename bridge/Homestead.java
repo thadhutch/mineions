@@ -56,6 +56,11 @@ final class Homestead {
             q.add("sharedSupplies",supply);
         }
     }
+    private boolean complete(String n,String message){
+        targets.remove(n);collectUntil.remove(n);
+        plugin.complete(n,message);
+        return true;
+    }
     private boolean finish(String n,String message){
         targets.remove(n);collectUntil.remove(n);
         plugin.finish(n,message);
@@ -177,7 +182,7 @@ final class Homestead {
             else if(extra<0)took+=transfer(box,bag,m,-extra);
         }
         p.swingMainHand();
-        return finish(n,"Shared chest at "+pos(loc)+", deposited "+put+", took "+took+".");
+        return complete(n,"Shared chest at "+pos(loc)+", deposited "+put+", took "+took+".");
     }
     private static boolean vacant(Block b){
         return b.getType().isAir() && b.getWorld().getNearbyEntities(b.getLocation().toCenterLocation(),.5,.5,.5,e->e instanceof LivingEntity).isEmpty();
@@ -272,7 +277,7 @@ final class Homestead {
             if(ripe(l.getBlock())){b=l.getBlock();break;}
             if(vacant(l.getBlock()))b=l.getBlock();
         }
-        if(b==null && plots.size()>=8)return finish(n,"Wheat is growing. I'll check again later.");
+        if(b==null && plots.size()>=8)return complete(n,"Wheat is growing. I'll check again later.");
         boolean grass=(b==null || !ripe(b)) && count(bag,WHEAT_SEEDS)==0;
         if(b==null && hoe(p)<0)return prepare(n,p,w,WOODEN_HOE);
         if(b==null || grass){
@@ -306,7 +311,7 @@ final class Homestead {
         if(!job.equals("home") && !job.equals("store"))return false;
         if(home==null)return finish(name,"We need a home marker or a completed shelter first.");
         if(job.equals("store"))return store(name,p,w,home);
-        if(p.getLocation().distanceSquared(home.toCenterLocation())<=6.25)return finish(name,"Home at "+pos(home));
+        if(p.getLocation().distanceSquared(home.toCenterLocation())<=6.25)return complete(name,"Home at "+pos(home));
         return move(name,p,w,home.getBlock(),2,"Heading home");
     }
 }

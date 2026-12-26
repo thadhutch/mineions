@@ -119,9 +119,12 @@ final class Crew {
     void progress(String n,String s){progress.put(n,s);}
     void cancel(String n){attempts.remove(n);errands.remove(n);retry.remove(n);progress.remove(n);}
     boolean begin(String n,String job,boolean directed,JsonObject q){
+        return begin(n,job,directed,q,false);
+    }
+    boolean begin(String n,String job,boolean directed,JsonObject q,boolean planned){
         long now=System.currentTimeMillis();
         if(!directed && (errands.containsKey(n) || !plugin.current(n).equals("mine") ||
-            now-lastErrand.getOrDefault(n,0L)<45000))return false;
+            !planned && now-lastErrand.getOrDefault(n,0L)<45000))return false;
         if(!directed && (job.equals("share")||job.equals("meet")) && blocked.containsKey(n) &&
             blocked.get(n).unchanged(plugin.bot(n),plugin.bot(plugin.partner(n)),now))return false;
         Material item=null;
@@ -139,12 +142,14 @@ final class Crew {
         lastErrand.put(n,now);
         return true;
     }
-    void finish(String n,String message){
+    void finish(String n,String message){finish(n,message,false);}
+    void finish(String n,String message,boolean ok){
         Errand old=errands.get(n);
         if(old==null)return;
         results.put(n,message);
         lastErrand.put(n,System.currentTimeMillis());
         plugin.restore(n,old.resume);
+        plugin.outcome(n,old.job,ok,message);
         if(!message.isBlank())plugin.say(n,message);
     }
     boolean tick(String n,Player p,Work w){
@@ -178,7 +183,7 @@ final class Crew {
             attempts.put(n,a);
             return true;
         }
-        if(task.job.equals("meet")){finish(n,"Made it to "+partner+".");return true;}
+        if(task.job.equals("meet")){plugin.complete(n,"Made it to "+partner+".");return true;}
         ItemStack gift=new ItemStack(task.item,task.count);
         var from=p.getInventory();
         var to=other.getInventory();
@@ -191,7 +196,7 @@ final class Crew {
             finish(n,"Couldn't pass those over.");return true;
         }
         p.swingMainHand();
-        finish(n,"Handed "+partner+" "+task.count+" "+task.item.name().toLowerCase(Locale.ROOT).replace('_',' ')+".");
+        plugin.complete(n,"Handed "+partner+" "+task.count+" "+task.item.name().toLowerCase(Locale.ROOT).replace('_',' ')+".");
         return true;
     }
 }

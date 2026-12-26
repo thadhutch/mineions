@@ -146,6 +146,27 @@ final class Gear {
             p.swingMainHand();
             return true;
         }
+        // A full-height walking cell is unnecessary for a bench. Prefer a high
+        // recess so we don't obstruct the only exit from a two-high drift.
+        if(type==CRAFTING_TABLE){
+            for(int y:new int[]{2,1,0})for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
+                Block spot=feet.getRelative(x,y,z);
+                if(!spot.getType().isAir() || plugin.reserved(spot) || nearContainer(spot) ||
+                    !p.hasLineOfSight(center(spot)) || y<2 && Work.safe(spot.getRelative(0,-y,0)))continue;
+                for(var face:List.of(org.bukkit.block.BlockFace.DOWN,org.bukkit.block.BlockFace.UP,
+                    org.bukkit.block.BlockFace.NORTH,org.bukkit.block.BlockFace.SOUTH,
+                    org.bukkit.block.BlockFace.EAST,org.bukkit.block.BlockFace.WEST)){
+                    Block support=spot.getRelative(face);
+                    if(!support.getType().isOccluding() || support.getType().hasGravity() ||
+                        plugin.placed(support)||plugin.camp(support)||plugin.reserved(support))continue;
+                    if(plugin.placeOwned(p,spot,type,support)){
+                        phase="placed wall bench";
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
         move=true;
         return request("wait","finding room for "+type);
     }

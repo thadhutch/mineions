@@ -159,3 +159,25 @@ class BrainTests(unittest.TestCase):
     def test_no_api_fallback(self):
         with self.assertRaises(RuntimeError):
             brain.decide(dict(name='Willow'))
+
+    @patch('bridge.brain.subprocess.run')
+    def test_task_plan(self, run):
+        steps=[dict(action='wood',count=3),dict(action='craft',recipe='minecraft:stick'),
+               dict(action='share',item='STICK',count=2)]
+        plan=dict(action='plan',goal='Resupply',steps=steps,mode='insert')
+        result=self.mock_turn(run,'Alder',plan,autonomous=True)
+        self.assertEqual(result['steps'][1]['recipe'],'stick')
+        self.assertEqual(result['mode'],'insert')
+        self.assertEqual(self.mock_turn(run,'Alder',plan,social=True)['action'],'report')
+        with self.assertRaises(ValueError):
+            self.mock_turn(run,'Alder',plan,enemy='ZOMBIE')
+
+    def test_reject_invalid_sequences(self):
+        for steps in ([],[dict(action='mine')]*9,[dict(action='stop')],
+                      [dict(action='mine'),dict(action='home')],
+                      [dict(action='share',item='COAL',count=17)],
+                      [dict(action='stone',count=True)],[dict(action='wood',count=33)],
+                      [dict(action='craft',recipe='/give')],[dict(action='craft',recipe='minecraft:')],
+                      [dict(action='home',command='op')],[dict(action='plan')]):
+            with self.subTest(steps=steps), self.assertRaises(ValueError):
+                brain.executable_plan(dict(mode='replace',goal='Get gear',steps=steps))

@@ -39,6 +39,9 @@ final class Projects {
     private void progress(String name,String message){
         notes.put(name,message);plugin.progress(name,message);
     }
+    private boolean complete(String name,String message){
+        reset(name);plugin.complete(name,message);return true;
+    }
     private boolean finish(String name,String message){
         reset(name);plugin.finish(name,message);return true;
     }
@@ -146,7 +149,7 @@ final class Projects {
         if(next==null){
             if(!Work.safe(door)||!Work.safe(origin.getRelative(1,0,3)))return finish(name,"The shelter entrance is blocked at "+xyz(door)+".");
             plugin.setHome(center(door));
-            return finish(name,"The shelter is ready. The open entrance is at "+xyz(door)+".");
+            return complete(name,"The shelter is ready. The open entrance is at "+xyz(door)+".");
         }
         int stock=0;
         for(ItemStack s:p.getInventory().getStorageContents())if(s!=null && masonry(s.getType()))stock+=s.getAmount();
@@ -190,7 +193,7 @@ final class Projects {
         if(t.returning){
             progress(name,"returning from patrol to "+xyz(t.home));
             if(p.getLocation().distanceSquared(center(t.home))<=9)
-                return finish(name,"Back from patrol. "+(t.findings.isEmpty()?"No resources spotted.":"I saw "+String.join(", ",t.findings)+"."));
+                return complete(name,"Back from patrol. "+(t.findings.isEmpty()?"No resources spotted.":"I saw "+String.join(", ",t.findings)+"."));
             if(t.stalled(p)||!w.approach(p,t.home,2.5))
                 return finish(name,"No safe route home from "+xyz(p.getLocation().getBlock())+".");
             return true;

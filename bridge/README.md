@@ -180,3 +180,28 @@ and the exact wording vary between runs.
 
 Run `python3 lab/trail_check.py` on a fresh isolated hill lab to test a
 torch-lit descent, step repair and a round trip for timber.
+
+## Task planning
+
+Ask in chat, for example `Alder, make a plan to get a stone pick and gather eight coal`.
+Use `/mineions plan` to see each objective, remaining steps and latest obstacle.
+Use `/mineions task Willow meet` for an interruption. The previous queue resumes
+afterward. Both `/mineions stop` and `/mineions mine` clear both queues.
+Stop also persists the hold through restart.
+
+Opus can propose up to eight steps at once. It can insert prerequisites
+before a blocked step or replace the remaining approach. The queue holds up
+to twelve steps, persists locally and resumes after combat, respawn or restart.
+Resource counts are inventory targets. A craft is one server recipe batch.
+Steps can also reach daylight or a bench, run existing crew errands or work
+toward full iron armor. Once a queue ends, ordinary mining resumes.
+
+A failed recipe or route reports its obstacle to Opus. About 15 active seconds
+without a new position, inventory change or harvest also triggers reassessment.
+Ordinary mining can continue during recovery. The existing decision budget
+still applies, so an Opus response may take longer. Hazard handling and
+eating take priority. A companion without food may need help to heal.
+
+Run `python3 lab/planner_check.py` in the isolated hillside lab to exercise
+a missing recipe ingredient, queue insertion, duplicate prevention, cutting
+a bench recess and cancellation. This replaces lab terrain and inventory.

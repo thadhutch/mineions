@@ -111,7 +111,7 @@ final class Work {
     void release(){
         if(base!=null) claimed.remove(base);
         if(target!=null)claimed.remove(target);
-        routing=false;target=base=stepGoal=null; progress=0; route.clear();routeAge=0;lastWaypoint=null;
+        recess=false;routing=false;target=base=stepGoal=null; progress=0; route.clear();routeAge=0;lastWaypoint=null;
     }
     static boolean clear(Block b){
         Material m=b.getType();
@@ -422,6 +422,19 @@ final class Work {
         }
         return needStone?-1:wooden;
     }
+    private boolean recess;
+    private boolean openRecess(Player p){
+        if(mined>=MAX_ROCK || pick(p,false)<0)return false;
+        Block feet=p.getLocation().getBlock();
+        for(int[] d:DIR){
+            Block b=feet.getRelative(d[0],1,d[1]);
+            if((STONE.contains(b.getType())||FILL.contains(b.getType())) && landing(b) &&
+                !claimed.contains(b)&&!skipped.contains(b)&&rock(b)&&sight(p,b)!=null){
+                base=b;aim(b);recess=true;phase="cutting bench recess";return true;
+            }
+        }
+        return false;
+    }
     private void dig(Player p){
         boolean wood=Tag.LOGS.isTagged(expected);
         Location eye=p.getEyeLocation();
@@ -451,6 +464,7 @@ final class Work {
         if(!target.equals(base))claimed.remove(target);
         if(!wood){
             mined++;
+            if(recess){release();return;}
             lastMine=p.getLocation().getBlock();
             Block low=target.getRelative(0,-1,0);
             if(target.getY()<p.getLocation().getBlockY() && safe(target)){
@@ -528,6 +542,44 @@ final class Work {
         }
         return seek(p,resource);
     }
+    String progressMark(){return mined+":"+logs;}
+    boolean armored(){return need.equals("done");}
+    boolean smelting(){return gear.status().startsWith("smelting ");}
+    boolean ready(Player p){
+        return p.getHealth()>=14 && p.getFoodLevel()>12 && p.getFireTicks()<=0 &&
+            !p.isInWater()&&p.getFreezeTicks()==0&&p.getWorld().getEnvironment()==World.Environment.NORMAL &&
+            !(p.getWorld().getTime()>=12000 && p.getLocation().getBlock().getLightFromSky()>8) &&
+            System.currentTimeMillis()>=pause;
+    }
+    void changeRoute(){abandon();turn();visited.clear();lastTrail=0;}
+    boolean step(Player p,String action){
+        origin(p);
+        if(delay>0){delay--;return true;}
+        if(!route.isEmpty()){move(p);return true;}
+        if(target!=null){dig(p);return true;}
+        if(!p.isOnGround()||collect(p))return true;
+        Block feet=p.getLocation().getBlock();
+        phase="planned "+action;
+        if(action.equals("bench")){
+            if(returnToBench(feet))return true;
+            if(gear.prepareBench(p,p.getInventory().getStorageContents()))return true;
+            return gear.relocate() && openRecess(p);
+        }
+        if(action.equals("surface")||action.equals("wood")&&feet.getLightFromSky()<12){
+            if(System.currentTimeMillis()-lastTrail<800)return true;
+            if(trail(p,null,0,true)){
+                if(timberReturn==null)timber(feet);
+                return true;
+            }
+            return false;
+        }
+        if(action.equals("wood"))return gatherWood(p);
+        if(pick(p,action.equals("iron"))<0 || mined>=MAX_ROCK || p.getInventory().firstEmpty()<0)return false;
+        need=action;coalFirst=false;
+        var visible=faces(p);
+        if(!visible.isEmpty()){base=visible.getFirst();aim(base);return true;}
+        return seek(p,action)||prospect(p);
+    }
     void work(Player p){
         origin(p);
         if(fleeing){release();fleeing=false;}
@@ -551,6 +603,8 @@ final class Work {
         if(p.getHealth()<14||p.getFoodLevel()<=12||p.getInventory().firstEmpty()<0||
            p.getWorld().getEnvironment()!=World.Environment.NORMAL || outside){
             if(p.getFoodLevel()<=12)waitAt("Hungry, please toss me food");
+            else if(p.getHealth()<14 && p.getFoodLevel()<18)
+                waitAt("I need food to heal at "+plugin.coords(p.getLocation()));
             else if(p.getHealth()<14)waitAt("Hurt, resting");
             else if(outside)waitAt("Waiting for daylight");
             else if(p.getInventory().firstEmpty()<0)waitAt("Inventory full");
@@ -576,6 +630,8 @@ final class Work {
             } else if(gear.relocate()){
                 if(gear.status().endsWith("CRAFTING_TABLE") && returnToBench(feet)){
                     phase="returning to bench";
+                }else if(gear.status().endsWith("CRAFTING_TABLE") && openRecess(p)){
+                    return;
                 }else if(feet.getLightFromSky()<12 && trail(p,null,0,true)){
                     if(timberReturn==null && planks(p)<4)timber(feet);
                     phase="climbing out of cramped tunnel";
