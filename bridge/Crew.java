@@ -184,6 +184,11 @@ final class Crew {
             return true;
         }
         if(task.job.equals("meet")){plugin.complete(n,"Made it to "+partner+".");return true;}
+        // Inventory may have changed during travel. Recheck automatic gear
+        // gifts at handoff so a broken tool cannot leave us without a backup.
+        if(!task.directed && !new Progression(p).canSpare(task.item,task.count)){
+            finish(n,"I need to keep my remaining equipment.");return true;
+        }
         ItemStack gift=new ItemStack(task.item,task.count);
         var from=p.getInventory();
         var to=other.getInventory();

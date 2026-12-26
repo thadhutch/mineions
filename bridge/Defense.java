@@ -39,6 +39,7 @@ final class Defense {
         moving=null;refuge=null;wall=null;terrain.reset();
     }
     void reset(){
+        endEscape();
         stop();
         shooter=null;status="";holdUntil=searchAfter=0;
     }
@@ -123,6 +124,70 @@ final class Defense {
             plugin.getLogger().info(name+" built cover at "+plugin.coords(b.getLocation()));
             buildAfter=now+20000;
             stop();
+        }
+        return true;
+    }
+
+    // A creeper can detonate before the next model turn. Do not chase the ally
+    // or follow a cached route toward yesterday's target during a blast escape.
+    private Player runner;
+    void endEscape(){
+        if(runner==null)return;
+        runner.setSprinting(false);
+        runner=null;
+        status="";
+    }
+    boolean escape(Player p,Creeper creeper,Work w){
+        if(runner!=p){
+            reset();
+            w.release();
+            runner=p;
+        }
+        Location here=p.getLocation(), threat=creeper.getLocation();
+        double distance=here.distance(threat);
+        boolean fuse=creeper.getFuseTicks()>0 || creeper.isIgnited();
+        if(screened(creeper.getEyeLocation(),here) || distance>=(creeper.isPowered()?13:9)){
+            p.setSprinting(false);
+            status="Holding clear of creeper";
+            return true;
+        }
+        // Face the blast with the shield even while backing away. Preserve
+        // vertical motion off the ground, including actual explosion knockback.
+        if(p.hasActiveItem() && p.getActiveItem().getType()!=Material.SHIELD)p.clearActiveItem();
+        boolean shield=p.getInventory().getItemInOffHand().getType()==Material.SHIELD &&
+            !p.hasCooldown(Material.SHIELD);
+        if(shield && (fuse || distance<6))Equipment.fight(p,creeper,false);
+        else Equipment.lower(p);
+        if(!p.isOnGround())return true;
+        Vector away=here.toVector().subtract(threat.toVector()).setY(0);
+        if(away.lengthSquared()<.01)away.setX(1);
+        away.normalize();
+        Vector best=null;
+        double bestScore=0;
+        for(double angle:new double[]{0,.45,-.45,.9,-.9,1.35,-1.35,1.57,-1.57}){
+            Vector dir=away.clone().rotateAroundY(angle);
+            double score=0;
+            for(int i=1;i<=6;i++){
+                Location at=here.clone().add(dir.clone().multiply(i*.5));
+                Block b=at.getBlock();
+                if(!loaded(b)||!Work.safe(b))break;
+                if(i<3)continue;
+                score=at.distance(threat)-distance;
+                if(screened(creeper.getEyeLocation(),at)){score+=5;break;}
+            }
+            if(score>bestScore){bestScore=score;best=dir;}
+        }
+        if(best==null){
+            p.setSprinting(false);
+            if(shield)Equipment.fight(p,creeper,false);
+            status="Seeking a safe exit from creeper";
+            w.evade(p,threat);
+        }else{
+            boolean sprint=p.getFoodLevel()>6 && !p.hasActiveItem() && !p.isSneaking();
+            p.setSprinting(sprint);
+            if(!p.hasActiveItem())p.setRotation(here.setDirection(best).getYaw(),0);
+            p.setVelocity(best.multiply(sprint?.55:.39));
+            status=p.hasActiveItem()?"Shielding from creeper":"Evading creeper";
         }
         return true;
     }

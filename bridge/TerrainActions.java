@@ -1,6 +1,7 @@
 package world.mineions;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.*;
@@ -122,10 +123,17 @@ final class TerrainActions {
         if(tool<0 && !loose && !wood && !reopen)return "Need a pickaxe";
         if(tool>=0)Mineions.equip(p,tool);
         else {
-            int i=0;
-            while(i<9 && inv.getItem(i)!=null)i++;
-            if(i<9)inv.setHeldItemSlot(i);
-            else if(inv.getItemInMainHand().getType().getMaxDurability()>0)return "Need a free hand or suitable tool";
+            // A full hotbar is common. Swap with an empty backpack slot or
+            // hold an ordinary block to hand-mine soil without wearing a pick.
+            int slot=inv.firstEmpty();
+            if(slot<0){
+                for(int i=0;i<36;i++){
+                    ItemStack stack=inv.getItem(i);
+                    if(stack!=null && !stack.hasItemMeta() && buildable(stack.getType())){slot=i;break;}
+                }
+            }
+            if(slot<0)return "Need a free slot, plain building block or suitable tool";
+            Mineions.equip(p,slot);
         }
         var held=inv.getItemInMainHand();
         if(!reopen && !loose && !wood && (!b.isPreferredTool(held)||b.getDrops(held,p).isEmpty()))return "Need a higher tier pickaxe";
@@ -150,15 +158,16 @@ final class TerrainActions {
         return null;
     }
     private String put(Player p,Block b,Material m,boolean temporary){
-        if(m==null || m!=TORCH && !buildable(m))return "Need dirt, cobble, cobbled deepslate, stone, andesite, diorite, granite, tuff or planks";
+        boolean table=m==SMITHING_TABLE || m==ENCHANTING_TABLE;
+        if(m==null || m!=TORCH && !table && !buildable(m))return "Need plain building material or upgrade table";
         if(!editable(b)||plugin.placed(b)||!b.getType().isAir()||occupied(b))return "Placement cell is occupied, unsafe or protected";
         Block support=null;
         for(BlockFace f:List.of(DOWN,NORTH,EAST,SOUTH,WEST,UP)){
             Block adjacent=b.getRelative(f);
             if(solid(adjacent)){support=adjacent;break;}
-            if(m==TORCH)break;
+            if(m==TORCH || table)break;
         }
-        if(support==null)return "Need solid adjacent support or a floor under the torch";
+        if(support==null)return table || m==TORCH?"Need a solid floor":"Need solid adjacent support";
         if(!p.getInventory().containsAtLeast(new ItemStack(m),1))return "Missing "+m;
         var eye=p.getEyeLocation();
         eye.setDirection(b.getLocation().add(.5,.5,.5).subtract(eye).toVector());
@@ -255,67 +264,186 @@ final class TerrainActions {
             if(!solid(b))return more(put(p,b,supply(p),true));
         return "OK Sealed entrance at "+plugin.coords(opening.getLocation())+"; mine my seal to reopen";
     }
-    private Block findDen(Player p){
-        for(BlockFace f:SIDES){
-            Block b=start.getRelative(f);
-            if(!loaded(b)||!solid(b.getRelative(DOWN)) || !solid(b.getRelative(UP,2)))continue;
+    static boolean enclosed(Block feet){
+        if(!loaded(feet) || !Work.safe(feet) || !solid(feet.getRelative(UP,2)))return false;
+        for(BlockFace side:SIDES){
+            Block wall=feet.getRelative(side);
+            if(!solid(wall)||!solid(wall.getRelative(UP)))return false;
+        }
+        return true;
+    }
+    // Prefer level doors, then the one-step exit of a downhill alcove.
+    // Never take down existing terrain or another companion's construction.
+    List<JsonObject> exitSteps(Player p){
+        Block feet=p.getLocation().getBlock();
+        if(!loaded(feet) || !Work.safe(feet))return List.of();
+        for(int rise=0;rise<=1;rise++)for(BlockFace side:SIDES){
+            Block door=feet.getRelative(side).getRelative(UP,rise);
+            if(!loaded(door)||!solid(door.getRelative(DOWN))||!Work.hazardFree(door))continue;
+            List<Block> cuts=new ArrayList<>();
+            if(rise==1)cuts.add(feet.getRelative(UP,2));
+            cuts.add(door.getRelative(UP));cuts.add(door);
+            cuts.removeIf(Work::clear);
+            if(cuts.isEmpty())return List.of();
+            if(cuts.stream().anyMatch(b->!buildable(b.getType())||!plugin.tracked(name,b)||
+                !mineable(b)||occupied(b)||b.getRelative(UP).getType().hasGravity()))continue;
+            List<JsonObject> plan=new ArrayList<>();
+            for(Block b:cuts){
+                var step=new JsonObject();
+                step.addProperty("action","mine_block");
+                step.add("position",xyz(b));
+                plan.add(step);
+            }
+            return plan;
+        }
+        return List.of();
+    }
+    private static JsonArray xyz(Block b){
+        var pos=new JsonArray();pos.add(b.getX());pos.add(b.getY());pos.add(b.getZ());
+        return pos;
+    }
+    private boolean vacant(Block b){
+        return b.getType().isAir() && editable(b) && !plugin.placed(b) && !occupied(b);
+    }
+    private boolean canClose(Player p,Block b){
+        return b.getType().isAir() && editable(b) && !plugin.placed(b) &&
+            b.getWorld().getNearbyEntities(b.getLocation().add(.5,.5,.5),.499,.499,.499,
+                e->e instanceof LivingEntity && !e.equals(p)).isEmpty();
+    }
+    private Block findDen(Player p,Block from){
+        if(!canClose(p,from)||!canClose(p,from.getRelative(UP)))return null;
+        // Take a one-step downhill alcove when a hillside has no level entrance.
+        // Never dig under our own feet. Inspect the floor, side walls and exit first.
+        for(int drop=0;drop<=1;drop++)for(BlockFace f:SIDES){
+            Block b=from.getRelative(f).getRelative(DOWN,drop);
+            if(!loaded(b)||!solid(b.getRelative(DOWN)))continue;
+            Block roof=b.getRelative(UP,2);
+            if(drop==0 && !solid(roof))continue;
+            if(drop==1 && (!vacant(roof)||stock(p)<3))continue;
             boolean valid=true;
             for(Block cell:List.of(b,b.getRelative(UP))){
-                if(!cell.getType().isAir() && (!mineable(cell)||!SOIL.contains(cell.getType()) && Equipment.best(p,"PICKAXE")<0))
-                    valid=false;
+                if(occupied(cell) || !cell.getType().isAir() && (!mineable(cell)||
+                    !SOIL.contains(cell.getType()) && Equipment.best(p,"PICKAXE")<0))valid=false;
                 for(BlockFace side:SIDES)if(side!=f.getOppositeFace() && !solid(cell.getRelative(side)))valid=false;
             }
             if(valid)return b;
         }
         return null;
     }
+    // Project the entire enclosure before consuming a block. On a slope,
+    // bridge a one-block gap from the existing floor before raising that wall.
+    private List<Block> enclosure(Block feet){
+        List<Block> walls=new ArrayList<>();
+        Block cap=feet.getRelative(UP,2),brace=null;
+        boolean exit=false;
+        for(BlockFace side:SIDES){
+            Block b=feet.getRelative(side);
+            if(!loaded(b))return null;
+            Block floor=b.getRelative(DOWN);
+            if(!solid(floor) && !solid(b)){
+                if(!solid(floor.getRelative(DOWN)))return null;
+                walls.add(floor);
+            }
+            Block head=b.getRelative(UP);
+            walls.add(b);walls.add(head);
+            Block top=b.getRelative(UP,2);
+            // Preserve a two-high exit that can be reopened without touching
+            // unrelated construction or dropping sand onto the companion.
+            if((!solid(b)||plugin.tracked(name,b)) && (!solid(head)||plugin.tracked(name,head))
+                && !top.getType().hasGravity() && Work.hazardFree(b))exit=true;
+            if(solid(top) || brace==null && vacant(top))brace=top;
+        }
+        if(!exit)return null;
+        if(!solid(cap)){
+            if(brace==null)return null;
+            walls.add(brace);walls.add(cap);
+        }
+        walls.removeIf(TerrainActions::solid);
+        for(Block b:walls)if(!vacant(b))return null;
+        return walls;
+    }
+    boolean canShelter(Player p,Block feet){
+        if(!loaded(feet)||!Work.safe(feet)||!editable(feet)||enclosed(feet))return false;
+        int blocks=stock(p);
+        if(blocks>=2 && findDen(p,feet)!=null)return true;
+        List<Block> walls=enclosure(feet);
+        return walls!=null && blocks>=walls.size();
+    }
+    void prompt(JsonObject request){
+        if(request.has("placementOptions"))return;
+        Player p=plugin.bot(name);
+        if(p==null)return;
+        Block feet=p.getLocation().getBlock();
+        var options=new JsonObject();
+        var torch=new JsonArray();
+        var blocks=new JsonArray();
+        options.addProperty("enclosed",enclosed(feet));
+        options.addProperty("shelterPossible",canShelter(p,feet));
+        // Offer only visible, supported cells. Never substitute coordinates
+        // during execution. Opus can choose a different spot after a failure.
+        outer:for(int r=1;r<=3;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+            for(int dy:new int[]{0,-1,1}){
+                Block b=feet.getRelative(dx,dy,dz);
+                Location center=b.getLocation().add(.5,.5,.5);
+                if(!loaded(b)||p.getEyeLocation().distanceSquared(center)>4.45*4.45||
+                    !b.getType().isAir()||!p.hasLineOfSight(center))continue;
+                boolean floor=solid(b.getRelative(DOWN));
+                if(!floor && (blocks.size()>=6 || SIDES.stream().noneMatch(f->solid(b.getRelative(f)))))continue;
+                if(!vacant(b))continue;
+                var pos=xyz(b);
+                if(floor && torch.size()<6)torch.add(pos);
+                if(blocks.size()<6)blocks.add(pos);
+                if(torch.size()>=6 && blocks.size()>=6)break outer;
+            }
+        }
+        options.add("torchCells",torch);
+        options.add("blockCells",blocks);
+        request.add("placementOptions",options);
+    }
     private String shelter(Player p,Work w){
         if(!p.isOnGround())return null;
         if(!surveyed){
             if(!Work.safe(start)||!editable(start))return "Need safe shelter ground";
-            den=findDen(p);surveyed=true;
+            den=findDen(p,start);surveyed=true;
         }
         Block feet=p.getLocation().getBlock();
-        // Crossing the block boundary alone can leave our hitbox in the doorway.
-        // Settle fully inside before closing either the alcove or a freestanding wall.
         if(feet.equals(den==null?start:den)){
             Vector offset=feet.getLocation().add(.5,0,.5).subtract(p.getLocation()).toVector().setY(0);
             if(offset.lengthSquared()>.15*.15){
                 p.setVelocity(offset.multiply(.38));
                 return null;
             }
+            if(enclosed(feet))return "OK Emergency shelter enclosed at "+plugin.coords(feet.getLocation())+"; mine my seal to reopen";
         }
         if(den!=null){
-            if(feet.equals(den))return seal(p,start);
+            if(feet.equals(den)){
+                String result=seal(p,start);
+                if(result==null||!result.startsWith("OK "))return result;
+                if(den.getY()<start.getY() && !solid(den.getRelative(UP,2)))
+                    return more(put(p,den.getRelative(UP,2),supply(p),true));
+                return "Shelter changed before closure. Check walls and roof";
+            }
+            // On the descending step the player can still be supported by
+            // the lip behind them after their center crosses the boundary.
+            if(den.equals(walking) && feet.equals(den.getRelative(UP)) && den.getY()<start.getY()){
+                if(!Work.safe(den))return "Shelter landing changed";
+                Vector inward=den.getLocation().add(.5,0,.5).subtract(p.getLocation()).toVector().setY(0);
+                p.setVelocity(inward.multiply(.38));
+                return null;
+            }
             if(!feet.equals(start))return "Left shelter site";
-            if(stock(p)<2)return "Need two blocks to close the shelter";
+            if(stock(p)<(den.getY()<start.getY()?3:2))return "Need more blocks to close the shelter";
             for(Block b:List.of(den.getRelative(UP),den))
                 if(!b.getType().isAir())return more(mine(p,w,b));
             return advance(p,w,den);
         }
         if(!feet.equals(start))return "Left shelter site";
-        // Fill the four sides around the companion, then cap from a supported side.
-        List<Block> walls=new ArrayList<>();
-        Block cap=start.getRelative(UP,2),brace=null;
-        for(BlockFace side:SIDES){
-            Block b=start.getRelative(side);
-            if(!loaded(b)||!solid(b.getRelative(DOWN)))return "Need level ground for shelter";
-            walls.add(b);walls.add(b.getRelative(UP));
-            Block top=b.getRelative(UP,2);
-            if(solid(top) || brace==null && editable(top) && top.getType().isAir())brace=top;
-        }
-        if(!solid(cap)){
-            if(brace==null)return "No safe roof support";
-            walls.add(brace);walls.add(cap);
-        }
-        int need=0;
-        for(Block b:walls)if(!solid(b)){
-            if(!editable(b)||!b.getType().isAir()||occupied(b))return "Shelter obstructed";
-            need++;
-        }
-        if(stock(p)<need)return "Need "+need+" blocks for shelter";
-        for(Block b:walls)if(!solid(b))return more(put(p,b,supply(p),true));
-        return "OK Emergency shelter enclosed at "+plugin.coords(start.getLocation())+"; mine my seal to reopen";
+        List<Block> walls=enclosure(start);
+        if(walls==null)return "Shelter obstructed or unsupported. Seek another site";
+        if(stock(p)<walls.size())return "Need "+walls.size()+" blocks for shelter";
+        if(walls.isEmpty())return "Shelter footing or walls changed";
+        return more(put(p,walls.getFirst(),supply(p),true));
     }
     String tick(Player p,Work w,JsonObject step){
         if(++ticks>360)return "Terrain task timed out";

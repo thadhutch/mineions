@@ -37,6 +37,8 @@ including interrupted work. The exact field names are in `physical.py`.
 | bridge_to, scaffold_up | Walk a straight level span up to eight blocks, or jump and build a pillar up to six blocks. Materials come from the pack. Structures remain in the world. |
 | dig_staircase, dig_tunnel | Cut 1–8 cardinal steps with headroom and solid footing. Stairs also need a vertical direction. |
 | seal_entrance, emergency_shelter | Close a two-high opening from the lower cell, dig into a suitable bank, or enclose the current stance. Reopen own seals with mine_block. |
+| enchant | Use a visible enchanting table at position on an eligible item. Spend lapis and levels for the highest affordable offer. Paper rolls enchantments at that power. |
+| smith | Upgrade an eligible diamond item at a visible smithing table using a template and a Netherite ingot. |
 | equip, drop_item | Equip owned gear or put 1–16 ordinary supplies on the ground. Valuable equipment and modified items cannot be discarded this way. |
 | deposit, withdraw, inspect_container | Target the exact marked companion pantry. Single, unlocked, reachable and unoccupied only. Transfers use 1–16 plain items. Personal storage stays private. |
 | cook, smelt | Request 1–16 units of raw input. Use the appropriate owned furnace and real fuel. Matching input and output already in the furnace count toward the batch. |

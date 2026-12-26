@@ -118,7 +118,7 @@ final class Meals {
             if(working)return true;
             Block dest=kitchen.destination(p);
             if(dest!=null && route.approach(p,dest,1.6))return true;
-            if(p.getHealth()>=14 && p.getFoodLevel()>12 && p.getWorld().getTime()<12000){
+            if(p.getHealth()>=14 && p.getFoodLevel()>12 && !NightShift.outside(p)){
                 if(kitchen.need(p).equals("stone") && route.gatherStone(p))return true;
                 if((kitchen.need(p).equals("logs")||kitchen.need(p).equals("coal")) && route.gatherWood(p))return true;
             }
@@ -129,7 +129,7 @@ final class Meals {
             phase="collecting meat";
             if(route.approach(p,drop.getLocation().getBlock(),.7))return true;
         }
-        if(p.getWorld().getTime()>=12000)return blocked("waiting for daylight to hunt");
+        if(NightShift.outside(p))return blocked("too exposed to hunt");
         if(p.getLocation().getBlock().getLightFromSky()<12){
             phase="climbing out to hunt";
             if(route.toDaylight(p))return true;

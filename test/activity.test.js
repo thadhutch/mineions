@@ -37,3 +37,11 @@ test('counted actions use the correct progress display', () => {
   bot.steps = [{ action: 'coal', count: 3 }]
   assert.match(goal(bot), /1 \/ 3/)
 })
+
+test('progression moves beyond iron and counts diamonds independently', () => {
+  const b = { online: true, steps: [], progression: { next: 'DIAMOND_PICKAXE' } }
+  assert.match(goal(b), /diamond pickaxe.*Next upgrade/)
+  b.inventory = { DIAMOND: 2, DIAMOND_SWORD: 1 }
+  b.steps = [{ action: 'diamond', count: 3 }]
+  assert.match(goal(b), /Diamonds.*2 \/ 3/)
+})

@@ -236,7 +236,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         Enemy threat=contacts.get(n);
         Planner plan=planners.get(n);
         String food=meals.get(n).status();
-        boolean mine=current(n).equals("mine");
+        boolean mine=current(n).equals("mine") || plan.night.paused();
         JsonObject step=mine?plan.currentStep():null;
         String batch=StationAwareness.progress(q,step);
         String station=StationAwareness.summary(q);
@@ -265,6 +265,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         state.addProperty("job",current(n));
         Player p=bot(n);
         planners.get(n).night.describe(state);
+        if(p!=null)Progression.observe(p,state);
         StationAwareness.observe(this,n,p,state);
         describeActivity(n,p,state);
         state.addProperty("thinking",waiting.containsKey(n));
@@ -356,8 +357,8 @@ public final class Mineions extends JavaPlugin implements Listener {
             boolean work=current(n).equals("mine") || Crew.ERRANDS.contains(current(n));
             if((item.getOwner()!=null && !p.getUniqueId().equals(item.getOwner())) || (!FOOD.contains(type) &&
                 !(work && (Meals.RAW.contains(item.getItemStack().getType()) || type.endsWith("_LOG") || type.endsWith("_PLANKS") || type.endsWith("_PICKAXE") ||
-                    type.endsWith("_HOE") || type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("SHIELD") ||
-                    Set.of("COBBLESTONE","COAL","RAW_IRON","IRON_INGOT","COBBLED_DEEPSLATE","WHEAT","WHEAT_SEEDS","CHEST",
+                    type.endsWith("_SHOVEL") || type.endsWith("_HOE") || type.endsWith("_SWORD") || type.endsWith("_AXE") || type.equals("SHIELD") ||
+                    Set.of("DIAMOND","LAPIS_LAZULI","STRING","BOOK","OBSIDIAN","GOLD_INGOT","NETHERITE_SCRAP","NETHERITE_INGOT","NETHERITE_UPGRADE_SMITHING_TEMPLATE","BOW","ARROW","BUCKET","WATER_BUCKET","DIAMOND_HELMET","DIAMOND_CHESTPLATE","DIAMOND_LEGGINGS","DIAMOND_BOOTS","COBBLESTONE","COAL","RAW_IRON","IRON_INGOT","COBBLED_DEEPSLATE","WHEAT","WHEAT_SEEDS","CHEST",
                         "STICK","CRAFTING_TABLE","FURNACE","CHARCOAL","IRON_HELMET","IRON_CHESTPLATE",
                         "IRON_LEGGINGS","IRON_BOOTS","TORCH").contains(type))) &&
                 !(type.endsWith("_LOG") && "gather".equals(tasks.get(n))))) event.setCancelled(true);
@@ -516,14 +517,14 @@ public final class Mineions extends JavaPlugin implements Listener {
                 (Math.abs(e.getLocation().getX()-p.getLocation().getX())<=12 &&
                  Math.abs(e.getLocation().getZ()-p.getLocation().getZ())<=12 &&
                  Math.abs(e.getLocation().getY()-p.getLocation().getY())<=6))
-            .filter(p::hasLineOfSight)
+            .filter(e->p.hasLineOfSight(e) || e instanceof Creeper c && (c.getFuseTicks()>0 || c.isIgnited()) && c.getLocation().distanceSquared(p.getLocation())<64)
             .filter(m-> m instanceof Mob mob && mob.getTarget() instanceof Player ||
                 (!(m instanceof Enderman || m instanceof PigZombie || m instanceof Piglin) &&
                  m.getLocation().distanceSquared(p.getLocation())<64))
             // A distant melee mob across a ravine must not monopolize the work loop.
             .filter(m-> !(m instanceof Zombie || m instanceof Spider || m instanceof Silverfish)
                 || m.getLocation().distanceSquared(p.getLocation())<25)
-            .sorted(Comparator.comparingDouble(m->m.getLocation().distanceSquared(p.getLocation()))).toList();
+            .sorted(Comparator.comparingDouble(m->m.getLocation().distanceSquared(p.getLocation())-(m instanceof Creeper?400:0))).toList();
     }
     private void ask(String n,String prompt,CommandSender sender) {
         ask(n,prompt,sender,null);
@@ -548,9 +549,11 @@ public final class Mineions extends JavaPlugin implements Listener {
         if(enemy==null)planners.get(n).prompt(p,q);
         if(base!=null)q.addProperty("home",coords(base));
         if(enemy==null){
+            Progression.observe(p,q);
             homestead.observe(n,p,q);
             StationAwareness.observe(this,n,p,q);
             String peer=partner(n);
+            if(bot(peer)!=null)Progression.observe(bot(peer),q.getAsJsonObject("team"));
             q.getAsJsonObject("team").add("stations",StationAwareness.stations(this,peer,bot(peer)));
             projects.observe(n,p,q);
             builder.observe(q);
@@ -579,7 +582,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             var b=p.getLocation().getBlock().getRelative(x,y,z);
             String type=b.getType().name();
             if(type.equals("STONE") || type.endsWith("_LOG") || type.endsWith("_ORE") ||
-                Set.of("WATER","LAVA","LADDER","CRAFTING_TABLE","FIRE","MAGMA_BLOCK").contains(type)){
+                Set.of("WATER","LAVA","LADDER","CRAFTING_TABLE","ENCHANTING_TABLE","SMITHING_TABLE","FIRE","MAGMA_BLOCK").contains(type)){
                 if(!terrain.has(type))terrain.addProperty(type,coords(b.getLocation()));
             }
         }
@@ -720,7 +723,11 @@ public final class Mineions extends JavaPlugin implements Listener {
         for(String n:NAMES){
             Player p=bot(n);
             if(p==null)continue;
-            if(ally(n,p)!=null && contacts.containsKey(partner(n)) && contacts.get(partner(n)).getLocation().distanceSquared(p.getLocation())<81)contacts.putIfAbsent(n,contacts.get(partner(n)));
+            Enemy shared=contacts.get(partner(n));
+            if(ally(n,p)!=null && shared!=null && shared.getLocation().distanceSquared(p.getLocation())<81 &&
+                    (!contacts.containsKey(n) || shared instanceof Creeper && !(contacts.get(n) instanceof Creeper)))
+                contacts.put(n,shared);
+            if(!(contacts.get(n) instanceof Creeper))defenses.get(n).endEscape();
             if(!contacts.containsKey(n)){tactics.remove(n);reported.remove(n);}
         }
     }
@@ -759,6 +766,7 @@ public final class Mineions extends JavaPlugin implements Listener {
             say(n,(a==null?"":partner(n)+", ")+e.getType()+" at "+coords(there)+
                 (flee?". Fall back!":". Stay together!"));
         }
+        if(e instanceof Creeper creeper && defenses.get(n).escape(p,creeper,workers.computeIfAbsent(n,k->new Work(this,k))))return;
         if(!current(n).equals("stay") && defenses.get(n).defend(p,e,
                 workers.computeIfAbsent(n,k->new Work(this,k)),tactics.getOrDefault(n,"")))return;
         boolean pressing=e instanceof Mob mob && (p.equals(mob.getTarget()) || a!=null && a.equals(mob.getTarget()));
@@ -903,7 +911,7 @@ public final class Mineions extends JavaPlugin implements Listener {
                 return;
             }
             battle(n,p,danger);
-            if(p.getLocation().distanceSquared(danger.getLocation())<36)return;
+            if(danger instanceof Creeper || p.getLocation().distanceSquared(danger.getLocation())<36)return;
         }
         if(p.hasActiveItem()) return;
         if(planners.get(n).wantsFood() && current(n).equals("mine") && Meals.fed(p))
@@ -923,6 +931,7 @@ public final class Mineions extends JavaPlugin implements Listener {
         if(!lab && leader==null)return;
         if(Crew.ERRANDS.contains(job)){
             Work w=workers.computeIfAbsent(n,k->new Work(this,k));
+            if(planners.get(n).night.tick(p,w,job)){think(n,p);return;}
             if(forage(n,p,w)||meals.get(n).tick(p,w,false))return;
             if(p.getHealth()<10 || p.getFoodLevel()<=10){
                 finish(n,"I need to recover before I can finish "+job+".");return;

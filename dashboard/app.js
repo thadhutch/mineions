@@ -335,7 +335,8 @@ const clock = (t) =>
     .join(':')
 function task(s) {
   const verb = {
-    mine: 'Work toward iron armor',
+    mine: 'Upgrade survival gear',
+    diamond: 'Gather diamonds',
     bench: 'Find a workbench',
     surface: 'Reach the surface',
     food: 'Get a meal',
@@ -387,9 +388,10 @@ function goal(b, online = b.online) {
     }
     return '<div class="goal"><b>' + esc(task(step)) + '</b><small>Queued</small></div>'
   }
-  if (['iron', 'wood', 'stone', 'coal'].includes(step?.action)) {
+  if (['iron', 'wood', 'stone', 'coal', 'diamond'].includes(step?.action)) {
     label =
-      step.action === 'iron'
+      step.action === 'diamond' ? 'Diamonds'
+      : step.action === 'iron'
         ? 'Raw iron'
         : step.action === 'wood'
           ? 'Logs'
@@ -398,6 +400,7 @@ function goal(b, online = b.online) {
             : 'Coal'
     target = step.count
     const re = {
+      diamond: /^DIAMOND$/,
       iron: /^RAW_IRON$/,
       wood: /_LOG$/,
       stone: /^COBBLE(STONE|D_DEEPSLATE)$/,
@@ -408,6 +411,13 @@ function goal(b, online = b.online) {
       0,
     )
   } else if (!step || step.action === 'mine') {
+    if (online && b.progression?.next) {
+      const next = b.progression.next
+      const title = next === 'ENCHANT_OR_SMITH' ? 'Enchant or smith' : human(next)
+      const icon = next === 'ENCHANT_OR_SMITH' ? 'enchanting_table' : next
+      return '<div class="goal"><b>' + sprite(icon) + esc(title) +
+        '</b><small>Next upgrade</small></div>'
+    }
     label = 'Iron armor'
     target = 4
     amount = Object.values(b.equipment ?? {}).filter((x) =>
@@ -425,6 +435,7 @@ function goal(b, online = b.online) {
     '<div class="goal"><b>' +
     sprite(
       {
+        Diamonds: 'diamond',
         'Raw iron': 'raw_iron',
         Logs: 'spruce_log',
         Cobblestone: 'cobblestone',

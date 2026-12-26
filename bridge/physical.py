@@ -2,6 +2,7 @@
 import re
 
 FIELDS = {
+    'enchant':'item position', 'smith':'item position',
     'walk_to':'position', 'approach_block':'position', 'jump':'', 'sneak':'enabled',
     'look_at':'position', 'climb':'vertical height', 'use_item':'item position',
     'interact':'position', 'attack':'entity', 'mine_block':'position',
@@ -58,7 +59,7 @@ Scans sample visible blocks. A missing hit does not establish absence. After a
 failure, inspect the actual state. Dependent physical work may have been canceled.
 Prefer existing skills for routine goals. Use approach_block to get within reach.
 Walk only on solid safe ground. place_block uses plain dirt, cobblestone, cobbled
-deepslate, stone, andesite, diorite, granite, tuff or planks. bridge_to is level
+deepslate, stone, andesite, diorite, granite, tuff, planks, SMITHING_TABLE or ENCHANTING_TABLE. bridge_to is level
 and straight, at most 8 blocks. Climb dry ladders, sneak lasts up to 10 seconds.
 emergency_shelter digs into a safe bank or encloses you with spare blocks. Use
 mine_block to reopen your own temporary seal. Never damage player work.
@@ -66,5 +67,8 @@ Use interact for unprotected wooden doors/gates. use_item supports BONE_MEAL on
 crops, BUCKET on contained water or WATER_BUCKET at an empty contained basin.
 Only inspect/deposit/withdraw at the marked shared pantry. Drop ordinary spare
 supplies only. For cook/smelt specify raw input and batch size, counting pending
-matching furnace work. Carry fuel and a furnace or approach your own furnace.
+matching furnace work. enchant uses the highest affordable offer at a nearby
+enchanting table with lapis and XP. smith upgrades diamond equipment at a smithing
+table using one netherite ingot and upgrade template. Supply the current item's ID.
+Use these only for your own gear. Carry fuel and a furnace or approach your own furnace.
 """

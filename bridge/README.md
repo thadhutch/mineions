@@ -40,14 +40,32 @@ Use `/mineions mine` to start a new shift for both, or ask one by name.
 They gather logs, craft wooden and stone picks, seek fuel and iron, run their
 own furnaces and equip armor. They check nearby faces first, including
 adjacent floor blocks with safe footing underneath. If no iron is exposed,
-they can cut steps toward Y16 and explore branches. Blocked paths time out.
+they can cut steps toward Y16 and explore branches. With an iron kit, they
+can target diamonds near Y−53. A diamond step needs an iron or better pick.
+Blocked paths time out.
 A shift allows up to 320 rock blocks and 32 logs per companion within a
 40-block horizontal radius. A complete suit takes 24 ingots each. Ore,
 reachable trees and food can run out. Check `/mineions status` for the
 resource or safety condition each companion is working on.
 
-At night, an exposed companion pauses travel and mining. Opus can insert up to
-eight nearby tasks, including crafting, cooking, smelting and inspections. Daylight
+The fallback gear order favors a shield, iron sword and iron pick before a full
+suit and bucket. Opus can choose different priorities. The planner sees remaining
+tool uses, spare gear, the partner’s equipment and the next unmet goal. Automatic
+equipment gifts reserve the best working item and a backup pick. Diamond gear
+leads to enchanting and smithing when station materials are available. The
+companions still need a source of templates and Netherite materials.
+
+Starting at tick 11000, exposed companions assess their health, food, equipment,
+lighting and nearby hostiles. A healthy, fed companion with 15 armor points,
+a weapon, shield and packed food may keep travelling. Seven armor points and
+a weapon can suffice for work in a lit area without hostiles. Creepers take
+priority over normal work and other enemies. Companions try to move away on
+solid ground and face the blast with a shield if one is available.
+
+When conditions are unsafe the daytime plan pauses. Opus can insert up to
+eight nearby tasks, including crafting, cooking, smelting and inspections.
+A short move to a checked shelter site is allowed. If Opus does not act, the
+companion looks for cover locally and can build a temporary enclosure. Daylight
 restores the daytime queue. Unfinished night steps expire at dawn or restart.
 Items already put in furnaces stay there. Low health, severe hunger and an
 offline owner also pause ordinary work.
@@ -253,7 +271,7 @@ before a blocked step or replace the remaining approach. The queue holds up
 to twelve steps, persists locally and resumes after combat, respawn or restart.
 Resource counts are inventory targets. A craft is one server recipe batch.
 Steps can also reach daylight or a bench, run existing crew errands or work
-toward full iron armor. Once a queue ends, ordinary mining resumes.
+toward better survival gear. Once a queue ends, ordinary mining resumes.
 
 A failed recipe or route reports its obstacle to Opus. About 15 active seconds
 without a new position, inventory change or harvest also triggers reassessment.

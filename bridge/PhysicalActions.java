@@ -7,6 +7,8 @@ import org.bukkit.entity.Player;
 
 /** The server validates every step, including restored queue entries. */
 final class PhysicalActions {
+    private final Mineions plugin;
+    private final String name;
     private final MotionActions motion;
     private final TerrainActions terrain;
     private final ItemActions items;
@@ -14,6 +16,8 @@ final class PhysicalActions {
     private int ticks;
 
     PhysicalActions(Mineions plugin,String name){
+        this.plugin=plugin;
+        this.name=name;
         motion=new MotionActions(plugin,name);
         terrain=new TerrainActions(plugin,name);
         items=new ItemActions(plugin,name);
@@ -21,6 +25,7 @@ final class PhysicalActions {
     }
 
     static final Map<String,String> FIELDS=Map.ofEntries(
+        Map.entry("enchant","item position"), Map.entry("smith","item position"),
         Map.entry("walk_to","position"), Map.entry("approach_block","position"),
         Map.entry("jump",""), Map.entry("sneak","enabled"), Map.entry("look_at","position"),
         Map.entry("climb","vertical height"), Map.entry("use_item","item position"),
@@ -93,7 +98,7 @@ final class PhysicalActions {
         ticks=0;
         motion.reset();terrain.reset();items.reset();
     }
-    void prompt(JsonObject request){senses.prompt(request);}
+    void prompt(JsonObject request){senses.prompt(request);terrain.prompt(request);}
     String tick(Player p,Work w,JsonObject step){
         String a=step.get("action").getAsString();
         if(++ticks>(a.equals("smelt")||a.equals("cook")?1000:240))return "Timed out during "+a;
@@ -105,8 +110,22 @@ final class PhysicalActions {
             if(y<=world.getMinHeight() || y>=world.getMaxHeight()-1 ||
                 p.getLocation().distanceSquared(center)>42*42 || !world.isChunkLoaded(x>>4,z>>4) ||
                 !world.getWorldBorder().isInside(center))return "Target outside loaded local area";
+            // A preceding errand (especially sharing) may move us away.
+            // Walk back using the ordinary safety-checked route, never edit remotely.
+            if((a.equals("mine_block") || a.equals("place_block") || a.equals("place_torch")) &&
+                p.getEyeLocation().distanceSquared(center)>4.5*4.5){
+                if(plugin.nightPaused(name)||!w.readyLocal(p))return "Relocation unsafe. Wait or select a closer target";
+                var target=world.getBlockAt(x,y,z);
+                if(plugin.reserved(target)||plugin.camp(target))return "Target protected";
+                boolean expectAir=!a.equals("mine_block");
+                if(target.getType().isAir()!=expectAir)return "Target changed before approach";
+                if(p.getLocation().distanceSquared(center)<=2.5*2.5 || !w.approach(p,target,2.25))
+                    return "No safe approach to target";
+                return null;
+            }
         }
         String result=switch(a){
+            case "enchant","smith" -> UpgradeStation.use(p,step);
             case "walk_to","approach_block","jump","sneak","look_at","climb","use_item","interact","attack"
                 -> motion.tick(p,w,step);
             case "mine_block","place_block","place_torch","bridge_to","scaffold_up","dig_staircase",

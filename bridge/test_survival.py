@@ -26,3 +26,16 @@ class SurvivalTests(unittest.TestCase):
             self.assertEqual(respond(dict(action='cover'),enemy='SKELETON',**night)['action'],'cover')
             self.assertNotIn('Night watch:',run.call_args.args[0][-1])
             with self.assertRaises(ValueError):respond(dict(action='cover'))
+
+    def test_receipts_and_gear_goals(self):
+        claim='Torches up and sword out.'
+        self.assertFalse(brain.supported_report(claim,dict(planner=dict(
+            lastResult='Placed TORCH',nightShift=dict(lastResult='place_torch blocked — occupied')))))
+        self.assertTrue(brain.supported_report(claim,dict(planner=dict(
+            nightShift=dict(lastResult='place_torch completed — placed TORCH')))))
+        self.assertFalse(brain.supported_report('Shelter is ready.',{}))
+        self.assertTrue(brain.supported_report('Shelter is ready.',dict(placementOptions=dict(enclosed=True))))
+        self.assertTrue(brain.supported_report("I'll look for shelter.",{}))
+        for action in ['diamond','smith','enchant']:
+            step=dict(action=action,count=3) if action=='diamond' else dict(action=action,item='DIAMOND_SWORD',position=[1,2,3])
+            self.assertEqual(brain.executable_plan(dict(mode='insert',goal='Upgrade',steps=[step]))['steps'],[step])

@@ -7,8 +7,8 @@ import org.bukkit.entity.Player;
 
 /** One durable objective per companion. Only the server advances the queue. */
 final class Planner {
-    private static final Set<String> RESOURCES=Set.of("wood","stone","coal","iron");
-    private static final String DEFAULT="Survive and equip full iron armor";
+    private static final Set<String> RESOURCES=Set.of("wood","stone","coal","iron","diamond");
+    private static final String DEFAULT="Survive and upgrade tools, weapons and armor";
     private final Mineions plugin;
     private final String name;
     private final Deque<JsonObject> steps=new ArrayDeque<>();
@@ -35,6 +35,7 @@ final class Planner {
             JsonObject q=JsonParser.parseString(saved).getAsJsonObject();
             var restored=validate(q.getAsJsonArray("steps"),12);
             goal=q.get("goal").getAsString();
+            if(goal.equals("Survive and equip full iron armor"))goal=DEFAULT;
             blocked=q.get("blocked").getAsString();
             if(q.has("outcomes"))for(var event:q.getAsJsonArray("outcomes")){
                 sequence=event.getAsJsonObject().get("id").getAsLong();
@@ -69,7 +70,7 @@ final class Planner {
         physical.reset();
     }
     void provisioned(){if(wantsFood())done("Food in pack");}
-    boolean mining(){return Set.of("mine","iron","coal").contains(action());}
+    boolean mining(){return Set.of("mine","iron","coal","diamond").contains(action());}
     boolean wantsFood(){return action().equals("food")&&retry==0;}
     boolean building(Pavilion design){
         return action().equals("pavilion") && blocked.isEmpty() && Pavilion.read(steps.peek()).equals(design);
@@ -189,7 +190,7 @@ final class Planner {
         return list;
     }
     boolean accept(JsonObject q,boolean auto){
-        if(auto && (executing()||!plugin.current(name).equals("mine")))return false;
+        if(auto && !night.paused() && (executing()||!plugin.current(name).equals("mine")))return false;
         try{
             String mode=q.get("mode").getAsString(), title=q.get("goal").getAsString().strip();
             if(!Set.of("replace","insert").contains(mode)||title.isBlank()||title.length()>120)return false;
@@ -265,6 +266,7 @@ final class Planner {
                 case "stone" -> m==Material.COBBLESTONE||m==Material.COBBLED_DEEPSLATE;
                 case "coal" -> m==Material.COAL;
                 case "iron" -> m==Material.RAW_IRON;
+                case "diamond" -> m==Material.DIAMOND;
                 default -> false;
             })total+=it.getAmount();
         }
@@ -367,8 +369,8 @@ final class Planner {
         }
         if(a.equals("mine")){
             w.work(p);
-            if(w.smelting()||w.armored())idle=0;
-            if(w.armored()&&active())done("Armor equipped");
+            if(w.smelting()||w.kitComplete())idle=0;
+            if(w.kitComplete()&&active())done("Diamond kit equipped");
             return;
         }
         JsonObject step=steps.peek();

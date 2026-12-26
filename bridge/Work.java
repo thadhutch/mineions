@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 final class Work {
     private static final int[][] DIR={{1,0},{0,1},{-1,0},{0,-1}};
     private static final Set<Material> STONE=EnumSet.of(Material.STONE,Material.DEEPSLATE);
+    private static final Set<Material> DIAMOND=EnumSet.of(Material.DIAMOND_ORE,Material.DEEPSLATE_DIAMOND_ORE);
     private static final Set<Material> IRON=EnumSet.of(Material.IRON_ORE,Material.DEEPSLATE_IRON_ORE);
     private static final Set<Material> COAL=EnumSet.of(Material.COAL_ORE,Material.DEEPSLATE_COAL_ORE);
     private static final Set<Material> FILL=EnumSet.of(Material.ANDESITE,Material.GRANITE,Material.DIORITE,Material.TUFF,Material.CALCITE,Material.PACKED_ICE,Material.DRIPSTONE_BLOCK);
@@ -96,7 +97,7 @@ final class Work {
         plugin.saveConfig();
     }
     boolean packFood(Player p){
-        return target==null && route.isEmpty() && !escaping && !Meals.fed(p) && p.getWorld().getTime()<12000 &&
+        return target==null && route.isEmpty() && !escaping && !Meals.fed(p) && !NightShift.outside(p) &&
             p.getLocation().getBlock().getLightFromSky()>=12 && pick(p,true)>=0;
     }
     private boolean prepare(Player p){
@@ -292,7 +293,7 @@ final class Work {
         heading=name.equals("Alder")?0:2;
     }
     String capabilities(Player p){
-        String tool=pick(p,true)>=0?"stone+ pick, can harvest iron":pick(p,false)>=0?
+        String tool=diamondTool(p)?"iron+ pick, can harvest diamond":pick(p,true)>=0?"stone+ pick, can harvest iron":pick(p,false)>=0?
             "wooden pick, stone stairs only, cannot harvest iron":"no pick, cannot dig stone";
         return tool+"; surface follows walking routes and dry ladders, can place up to 16 carried ladders on a clear supported wall to a safe ledge. "+
             "Stairs remaining: "+escapeBudget+" cuts. Mining shift remaining: "+Math.max(0,MAX_ROCK-mined)+
@@ -310,6 +311,7 @@ final class Work {
         if(action.equals("bench"))return "No reachable table or safe placement; need a table or four planks";
         if(action.equals("wood"))return "No reachable unprotected tree";
         if(mined>=MAX_ROCK)return "Mining shift limit reached; surface travel remains available";
+        if(action.equals("diamond") && !diamondTool(p))return "Diamond requires iron or better pickaxe";
         if(pick(p,action.equals("iron"))<0)return action.equals("iron")?"Iron requires a stone or better pickaxe":"Missing pickaxe";
         return "No safe exposed "+action+" or tunnel route within the work area";
     }
@@ -370,7 +372,7 @@ final class Work {
     }
     private boolean rock(Block b){
         Material type=b.getType();
-        return (STONE.contains(type)||COAL.contains(type)||IRON.contains(type)||FILL.contains(type)) && !protectedSite(b);
+        return (STONE.contains(type)||COAL.contains(type)||IRON.contains(type)||DIAMOND.contains(type)&&need.equals("diamond")||FILL.contains(type)) && !protectedSite(b);
     }
     private final Map<String,Block> offered=new LinkedHashMap<>();
     private Block selected;
@@ -387,12 +389,13 @@ final class Work {
     private boolean inside(Block b){
         if(home==null || home.getWorld()!=b.getWorld())return false;
         long dx=b.getX()-home.getX(), dz=b.getZ()-home.getZ();
-        return dx*dx+dz*dz<=40*40 && b.getY()>=Math.min(15,home.getY()-1);
+        return dx*dx+dz*dz<=40*40 && b.getY()>=Math.min(galleryLevel()-1,home.getY()-1);
     }
     private boolean eligible(Material type, String resource){
         return switch(resource){
             case "stone" -> STONE.contains(type) || COAL.contains(type) && coalFirst;
             case "iron" -> IRON.contains(type);
+            case "diamond" -> DIAMOND.contains(type);
             case "coal" -> COAL.contains(type);
             default -> false;
         };
@@ -426,13 +429,13 @@ final class Work {
             if(x==0 && z==0 && y!=2)continue;
             Block b=feet.getRelative(x,y,z);
             if(!eligible(b.getType(),need) || claimed.contains(b) || skipped.contains(b))continue;
-            if(y==0 && !landing(b) || y==2 && !IRON.contains(b.getType()) && !COAL.contains(b.getType()))continue;
+            if(y==0 && !landing(b) || y==2 && !IRON.contains(b.getType()) && !DIAMOND.contains(b.getType()) && !COAL.contains(b.getType()))continue;
             if(floorSafe(b,feet) && sight(p,b)!=null && rock(b))result.add(b);
         }
         Vector facing=p.getEyeLocation().getDirection();
         result.sort(java.util.Comparator.comparingDouble(b->{
             Vector ray=center(b).subtract(p.getLocation()).toVector();
-            double vein=seam!=null && IRON.contains(b.getType()) &&
+            double vein=seam!=null && (IRON.contains(b.getType()) || DIAMOND.contains(b.getType())) &&
                 b.getLocation().distanceSquared(seam.getLocation())<=3?40:0;
             return ray.lengthSquared()-vein-ray.dot(facing)*1.3-(coalFirst&&COAL.contains(b.getType())?50:0);
         }));
@@ -514,7 +517,7 @@ final class Work {
     private boolean prospect(Player p){
         Block feet=p.getLocation().getBlock();
         visited.add(feet);
-        if(feet.getY()<=16){
+        if(feet.getY()<=galleryLevel()){
             // Parallel galleries separated by two unmined columns.
             if(connector==0 && branchLength>=24){
                 heading=(heading+bend)%4;connector=3;branchLength=0;
@@ -535,10 +538,10 @@ final class Work {
             Block cut=null;
             if(!clear(upper))cut=upper;
             else if(!clear(lower))cut=lower;
-            else if(feet.getY()>16 && validCell(down) && floorSafe(down,feet))cut=down;
+            else if(feet.getY()>galleryLevel() && validCell(down) && floorSafe(down,feet))cut=down;
             if(cut!=null){
                 if(sight(p,cut)==null){turn();continue;}
-                stepGoal=feet.getY()>16?down:null;
+                stepGoal=feet.getY()>galleryLevel()?down:null;
                 base=cut;aim(cut);phase="prospecting";return true;
             }
             if(!safe(lower)){turn();continue;}
@@ -635,18 +638,19 @@ final class Work {
         } else p.setVelocity(v.multiply(speed));
     }
     private int pick(Player p,boolean needStone){
-        int wooden=-1;
-        for(int i=0;i<36;i++){
-            ItemStack it=p.getInventory().getItem(i);
-            if(it==null)continue;
-            switch(it.getType()){
-                case STONE_PICKAXE,IRON_PICKAXE,DIAMOND_PICKAXE,NETHERITE_PICKAXE -> {return i;}
-                case WOODEN_PICKAXE -> wooden=i;
-                default -> {}
-            }
-        }
-        return needStone?-1:wooden;
+        int slot=Equipment.best(p,"PICKAXE");
+        if(slot<0 || !needStone)return slot;
+        return switch(p.getInventory().getItem(slot).getType()){
+            case STONE_PICKAXE,COPPER_PICKAXE,IRON_PICKAXE,DIAMOND_PICKAXE,NETHERITE_PICKAXE -> slot;
+            default -> -1;
+        };
     }
+    private boolean diamondTool(Player p){
+        int slot=pick(p,true);
+        return slot>=0 && Equipment.rank(p.getInventory().getItem(slot).getType(),"PICKAXE")>=Equipment.rank(Material.IRON_PICKAXE,"PICKAXE");
+    }
+    private boolean oreGoal(){return need.equals("iron") || need.equals("diamond");}
+    private int galleryLevel(){return need.equals("diamond")?-53:16;}
     private boolean recess;
     private boolean openRecess(Player p){
         if(mined>=MAX_ROCK || pick(p,false)<0)return false;
@@ -677,7 +681,7 @@ final class Work {
             else for(int i=0;i<9;i++)if(inv.getItem(i)==null){inv.setHeldItemSlot(i);break;}
         }else if(!wood && expected!=Material.CRAFTING_TABLE){
             int i=pick(p,IRON.contains(expected));
-            if(i<0){abandon();return;}
+            if(i<0 || DIAMOND.contains(expected) && !diamondTool(p)){abandon();return;}
             Mineions.equip(p,i);
             if(!target.isPreferredTool(inv.getItemInMainHand())){abandon();return;}
         }else{
@@ -692,7 +696,7 @@ final class Work {
         if(!p.breakBlock(target)){plugin.getLogger().info("Could not break "+target);abandon();return;}
         plugin.getLogger().info(name+" harvested "+expected);
         if(reclaiming){release();lastTrail=0;return;}
-        if(IRON.contains(expected))seam=target;
+        if(IRON.contains(expected)||DIAMOND.contains(expected))seam=target;
         blockedAttempts=0;
         if(!target.equals(base))claimed.remove(target);
         if(!wood){
@@ -774,7 +778,7 @@ final class Work {
     private boolean collect(Player p){
         for(Entity e:p.getNearbyEntities(4,2,4)) if(e instanceof Item item && item.getOwner()==null){
             Material t=item.getItemStack().getType();
-            if((Tag.LOGS.isTagged(t)||t==Material.COBBLESTONE||t==Material.COBBLED_DEEPSLATE||t==Material.COAL||t==Material.CRAFTING_TABLE||t==Material.FURNACE||t==Material.RAW_IRON) &&
+            if((Tag.LOGS.isTagged(t)||t==Material.COBBLESTONE||t==Material.COBBLED_DEEPSLATE||t==Material.COAL||t==Material.CRAFTING_TABLE||t==Material.FURNACE||t==Material.RAW_IRON||t==Material.DIAMOND) &&
                safe(item.getLocation().getBlock()) && item.getLocation().distanceSquared(p.getLocation())>1 &&
                path(p.getLocation().getBlock(),b->b.equals(item.getLocation().getBlock())) && !route.isEmpty())return true;
         }
@@ -803,7 +807,7 @@ final class Work {
         return seek(p,resource);
     }
     String progressMark(){return mined+":"+logs+":"+escapeBudget;}
-    boolean armored(){return need.equals("done");}
+    boolean kitComplete(){return need.equals("done");}
     boolean smelting(){return gear.status().startsWith("smelting ");}
     boolean terrainAvailable(Block b){return mined<MAX_ROCK && !claimed.contains(b);}
     void terrainMined(){mined++;}
@@ -842,6 +846,7 @@ final class Work {
         }
         if(action.equals("wood"))return gatherWood(p);
         if(mined>=MAX_ROCK || p.getInventory().firstEmpty()<0)return false;
+        if(action.equals("diamond") && !diamondTool(p)){work(p);return true;}
         if(pick(p,action.equals("iron"))<0){
             // A resource step still needs the normal tool crafting and bench logic.
             if(action.equals("iron")){work(p);return true;}
@@ -870,7 +875,7 @@ final class Work {
         Block feet=p.getLocation().getBlock();
         boolean outside=NightShift.outside(p);
         boolean emergency=p.getFireTicks()>0 || p.isInWater() || p.getFreezeTicks()>0;
-        boolean hungry=p.getFoodLevel()<=12 && feet.getY()<home.getY()-4 && p.getWorld().getTime()<12000;
+        boolean hungry=p.getFoodLevel()<=12 && feet.getY()<home.getY()-4 && !NightShift.outside(p);
         if(emergency || hungry){
             if(!returning){release();returning=true;escapeAt=0;}
             long now=System.currentTimeMillis();
@@ -888,7 +893,7 @@ final class Work {
             else if(p.getHealth()<14 && p.getFoodLevel()<18)
                 waitAt("I need food to heal at "+plugin.coords(p.getLocation()));
             else if(p.getHealth()<14)waitAt("Hurt, resting");
-            else if(outside)waitAt("Waiting for daylight");
+            else if(outside)waitAt("Waiting for safer conditions");
             else if(p.getInventory().firstEmpty()<0)waitAt("Inventory full");
             else phase="resting";
             if(target!=null)release();
@@ -902,7 +907,7 @@ final class Work {
         if(mined>0 && gear.illuminate(p)){phase="lighting tunnel";return;}
         if(gear.tick(p)){phase="crafting";return;}
         need=gear.need(p);
-        if(need.equals("done")){phase="armored";return;}
+        if(need.equals("done")){phase="diamond kit ready";return;}
         if(need.equals("wait")){
             phase="workstation";
             Block dest=gear.destination(p);
@@ -935,7 +940,7 @@ final class Work {
             }else if(++returnFailures<3){delay=12;return;}
             else {timber(null);returnFailures=0;waitAt("The old mining route is blocked. I'll try another opening");}
         }
-        if((need.equals("iron")||need.equals("coal")) && prepare(p))return;
+        if((oreGoal()||need.equals("coal")) && prepare(p))return;
         if(need.equals("logs")){
             if(!openGround(feet) && trail(p,null,0,true)){
                 if(timberReturn==null)timber(feet);
@@ -959,14 +964,14 @@ final class Work {
         if(need.equals("coal")){
             if(seek(p,"coal")||logs<MAX_LOGS && seek(p,"logs"))return;
         }
-        if(need.equals("stone") || need.equals("iron") && (now>=prospectAt || mined>=scanAt)){
+        if(need.equals("stone") || oreGoal() && (now>=prospectAt || mined>=scanAt)){
             prospectAt=now+15000;scanAt=mined+6;
             if(seek(p,need))return;
         }
-        if(need.equals("iron") && joinMine(p,feet,now))return;
+        if(oreGoal() && joinMine(p,feet,now))return;
         // After a wood trip, return to the mine rather than wandering on grass.
         if(feet.getLightFromSky()>8 && now>=returnAt &&
-           (need.equals("iron") || need.equals("coal"))){
+           (oreGoal() || need.equals("coal"))){
             returnAt=now+8000;
             if(lastMine!=null && lastMine.getWorld()==feet.getWorld() &&
                lastMine.getY()<feet.getY()-3 &&

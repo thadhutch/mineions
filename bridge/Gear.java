@@ -15,15 +15,6 @@ import static org.bukkit.Material.*;
 
 /** One inventory transaction per tick. The world owns all furnace progress. */
 final class Gear {
-    private record Piece(Material item, EquipmentSlot slot, String pattern) {
-        int cost() { return pattern.replace(" ", "").length(); }
-    }
-    private static final List<Piece> SUIT = List.of(
-        new Piece(IRON_CHESTPLATE, EquipmentSlot.CHEST, "x xxxxxxx"),
-        new Piece(IRON_LEGGINGS, EquipmentSlot.LEGS, "xxxx xx x"),
-        new Piece(IRON_HELMET, EquipmentSlot.HEAD, "xxxx x   "),
-        new Piece(IRON_BOOTS, EquipmentSlot.FEET, "x xx x   ")
-    );
     private final Mineions plugin;
     private final String name;
     private final NamespacedKey owner;
@@ -224,18 +215,6 @@ final class Gear {
         Arrays.fill(result,first,amount,COBBLED_DEEPSLATE);
         return result;
     }
-    private boolean equip(Player p,Piece piece){
-        PlayerInventory inv=p.getInventory();
-        ItemStack old=inv.getItem(piece.slot());
-        int i=inv.first(piece.item());
-        if(i<0)return false;
-        ItemStack gear=inv.getItem(i);
-        inv.setItem(i,old);
-        inv.setItem(piece.slot(),gear);
-        phase="equipped "+piece.item();
-        plugin.say(name,phase+".");
-        return true;
-    }
     private static int burn(Material m){return (m==COAL || m==CHARCOAL)?1600:300;}
     private boolean smelt(Player p,Furnace f,int missing,List<Material> wood){
         if(!accessible(p,f.getBlock())){
@@ -347,7 +326,7 @@ final class Gear {
             Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
             if(plank!=null && Tag.PLANKS.isTagged(plank))return craft(p,plank,i.getType());
         }
-        int picks=count(p,STONE_PICKAXE)+count(p,IRON_PICKAXE)+count(p,DIAMOND_PICKAXE)+count(p,NETHERITE_PICKAXE);
+        int picks=new Progression(p).workingPicks();
         boolean spare=picks<2 && count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE)>=3;
         boolean light=count(p,TORCH)<16 && count(p,COAL)+count(p,CHARCOAL)>0;
         if((light || spare) && count(p,STICK)<2 && wood.size()>=2)
@@ -357,39 +336,54 @@ final class Gear {
             return tools(p,wood,true);
         return false;
     }
+    private boolean upgrade(Player p,Material item,int handles,int boards,List<Material> wood,Progression bag){
+        if(bag.plain(STICK)<handles){
+            if(wood.size()<2)return request("logs","wood for handles");
+            return craft(p,STICK,wood.get(0),null,null,wood.get(1));
+        }
+        if(wood.size()<boards)return request("logs","wood for "+item);
+        if(bench(p)==null){
+            if(bag.plain(CRAFTING_TABLE)==0 && wood.size()<boards+4)return request("logs","wood for portable bench");
+            return makeBench(p,wood);
+        }
+        if(plugin.crafting==null)return request("wait","waiting for recipes");
+        var q=new com.google.gson.JsonObject();
+        q.addProperty("action","craft");
+        q.addProperty("recipe",item.name().toLowerCase(Locale.ROOT));
+        phase=plugin.crafting.request(p,name,q,true);
+        return phase.startsWith("Crafted ");
+    }
     boolean tick(Player p){
         task="wait";goal=null;move=false;
         PlayerInventory inv=p.getInventory();
-        int cost=0;
-        Piece next=null;
-        for(Piece piece:SUIT){
-            ItemStack worn=inv.getItem(piece.slot());
-            if(amount(worn)>0 && (worn.getType()==piece.item() || worn.getType().name().startsWith("DIAMOND_") ||
-                worn.getType().name().startsWith("NETHERITE_")))continue;
-            if(equip(p,piece))return true;
-            if(next==null)next=piece;
-            cost+=piece.cost();
-        }
-        if(next==null){
+        Progression bag=new Progression(p);
+        if(Progression.armored(p)){
             if(!announced)plugin.say(name,"Full armor equipped.");
             announced=true;
-            return request("done","fully armored");
-        }
-        announced=false;
+        }else announced=false;
+        Material prep=bag.stationPrep(p);
+        if(bag.missing.isEmpty() && prep==null)return request("done","diamond kit ready for enchanting and smithing");
         for(ItemStack i:inv.getStorageContents())if(i!=null && i.getType().name().endsWith("_LOG") && !i.hasItemMeta()){
             Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
             if(plank!=null)return craft(p,plank,i.getType());
         }
         List<Material> wood=boards(p);
-        int bars=count(p,IRON_INGOT),missing=cost-bars;
-        if(bars>=next.cost()){
-            if(bench(p)==null)return makeBench(p,wood);
-            Material[] grid=new Material[9];
-            for(int i=0;i<9;i++)if(next.pattern().charAt(i)=='x')grid[i]=IRON_INGOT;
-            return craft(p,next.item(),grid);
+        int bars=bag.plain(IRON_INGOT),missing=bag.cost(false)-bars;
+        int rocks=bag.plain(COBBLESTONE)+bag.plain(COBBLED_DEEPSLATE);
+        // An explicit Opus step takes precedence. Only the default mining job spends here.
+        if(prep!=null)return upgrade(p,prep,0,prep==SMITHING_TABLE?4:0,wood,bag);
+        var u=bag.affordable(wood.size());
+        if(u!=null)return upgrade(p,u.item(),u.sticks(),u.boards(),wood,bag);
+        if(bag.workingPicks()>0 && rocks>=3 && (bag.plain(STICK)>=2 || wood.size()>=2)){
+            if(!bag.has(STONE_SWORD))return upgrade(p,STONE_SWORD,1,0,wood,bag);
+            if(!bag.has(STONE_SHOVEL))return upgrade(p,STONE_SHOVEL,2,0,wood,bag);
+            if(!bag.has(STONE_AXE))return upgrade(p,STONE_AXE,2,0,wood,bag);
         }
+        if(!bag.has(BOW) && bag.plain(STRING)>=3 && bag.plain(ARROW)>0)
+            return upgrade(p,BOW,3,0,wood,bag);
+        if(bag.cost(false)==0)return request("diamond","diamond kit "+bag.plain(DIAMOND)+"/"+bag.cost(true));
+        if(missing<=0)return request("logs","wood for shield");
         Furnace f=furnace(p);
-        int rocks=count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE);
         if(f!=null && accessible(p,f.getBlock())){
             FurnaceInventory fi=f.getInventory();
             if(amount(fi.getResult())>0 || amount(fi.getSmelting())>0)return smelt(p,f,missing,wood);
@@ -397,16 +391,18 @@ final class Gear {
         if(f!=null && !accessible(p,f.getBlock()) && (amount(f.getInventory().getSmelting())>0 ||
             amount(f.getInventory().getResult())>0) && (!wood.isEmpty() || count(p,COAL)>0 ||
             f.getBurnTime()>0 || amount(f.getInventory().getResult())>0))return smelt(p,f,missing,wood);
-        if(f==null && count(p,FURNACE)==0 && rocks>=8 && count(p,RAW_IRON)>=missing){
+        // Don't require an entire suit's worth of ore before making the first tool.
+        int batch=Math.min(missing,Math.max(1,bag.missing.getFirst().cost()-bars));
+        if(f==null && count(p,FURNACE)==0 && rocks>=8 && bag.plain(RAW_IRON)>=batch){
             if(bench(p)==null)return makeBench(p,wood);
             Material[] m=rocks(p,8);
             return craft(p,FURNACE,m[0],m[1],m[2],m[3],null,m[4],m[5],m[6],m[7]);
         }
-        if(count(p,RAW_IRON)>=missing && (f!=null || count(p,FURNACE)>0)){
+        if(bag.plain(RAW_IRON)>=batch && (f!=null || count(p,FURNACE)>0)){
             if(f==null)return place(p,FURNACE);
             return smelt(p,f,missing,wood);
         }
-        boolean stone=count(p,STONE_PICKAXE)+count(p,IRON_PICKAXE)+count(p,DIAMOND_PICKAXE)+count(p,NETHERITE_PICKAXE)>0;
+        boolean stone=bag.workingPicks()>0;
         if(!stone && (rocks>=3 || count(p,WOODEN_PICKAXE)==0))return tools(p,wood,rocks>=3);
         if(!stone || (f==null && count(p,FURNACE)==0 && rocks<8))return request("stone","stone for pick and furnace");
         // Keep enough boards to set up a workbench at the ore seam. A new
@@ -414,7 +410,7 @@ final class Gear {
         int reserve=count(p,CRAFTING_TABLE)>0 ? 0 : 4;
         if(wood.size()<reserve && bench(p)==null)return request("logs","wood for a portable bench");
         int plankFuel=Math.max(0,wood.size()-reserve);
-        if((count(p,COAL)+count(p,CHARCOAL))*1600 + plankFuel*300 < missing*200)
+        if((count(p,COAL)+count(p,CHARCOAL))*1600 + plankFuel*300 < batch*200)
             return request("coal","fuel for iron");
         return request("iron","raw iron "+count(p,RAW_IRON)+"/"+missing);
     }
