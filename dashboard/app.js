@@ -334,23 +334,60 @@ const clock = (t) =>
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
 function task(s) {
+  const verb = {
+    mine: 'Work toward iron armor',
+    bench: 'Find a workbench',
+    surface: 'Reach the surface',
+    food: 'Get a meal',
+    visit: 'Visit a landmark',
+    share: 'Share',
+    drop_item: 'Drop',
+    wood: 'Gather wood',
+    iron: 'Gather raw iron',
+    stone: 'Gather cobblestone',
+    coal: 'Gather coal',
+  }[s.action] || human(s.action).replace(/^./, (c) => c.toUpperCase())
   if (s.recipe) return 'Craft ' + human(s.recipe)
-  if (s.action === 'share') return 'Share ' + s.count + ' ' + human(s.item)
-  if (s.count) return 'Gather ' + s.count + ' ' + s.action
-  return (
-    {
-      mine: 'Work toward iron armor',
-      bench: 'Find a workbench',
-      surface: 'Reach the surface',
-      food: 'Get a meal',
-    }[s.action] || s.action
-  )
+  if (s.item) return [verb, s.count, human(s.item)].filter(Boolean).join(' ')
+  if (s.count) return verb + ' × ' + s.count
+  return [verb, human(s.material), s.direction, s.vertical, s.position?.join(', ')]
+    .filter(Boolean).join(' ')
 }
-function goal(b) {
-  const step = b.steps[0],
+function stationDetails(b) {
+  return Object.entries(b.stations || {}).map(([kind, f]) => {
+    const item = (slot) => slot ? slot.count + ' ' + human(slot.item) : ''
+    const label = kind === 'kitchen' ? 'Kitchen' : 'Furnace'
+    const parts = [label, f.position?.join(', '), human(f.state)]
+    if (f.input) parts.push('In: ' + item(f.input))
+    if (f.output) parts.push('Ready: ' + item(f.output))
+    if (f.fuel) parts.push('Fuel: ' + item(f.fuel))
+    if (f.burnTicks > 0) parts.push(Math.ceil(f.burnTicks / 20) + 's of heat')
+    return '<p>' + esc(parts.filter(Boolean).join(' · ')) + '</p>'
+  }).join('')
+}
+function goal(b, online = b.online) {
+  const step = (online && b.nightShift?.steps?.[0]) || b.steps[0],
     inv = b.inventory || {}
   let amount, target, label
-  if (step?.count && step.action !== 'share') {
+  if (step?.action === 'smelt' || step?.action === 'cook') {
+    const station = b.stations?.[step.action === 'cook' ? 'kitchen' : 'smith']
+    const matching = station?.input?.item === step.item
+    if (online && station?.output && !station.input) {
+      const { item, count } = station.output
+      return '<div class="goal"><b>' + sprite(item) + esc(human(item)) +
+        '</b><small>' + count + ' ready to collect</small></div>'
+    }
+    if (online && matching && station?.input && step.count > 0) {
+      const ready = Math.min(step.count, station.output?.count || 0)
+      const percent = Math.max(0, Math.min(100, station.progressPercent || 0))
+      const completed = Math.min(100, Math.floor((100 * ready + percent) / step.count))
+      return '<div class="goal"><b>' + sprite(step.item.toLowerCase()) + esc(human(step.item)) +
+        '</b><small>' + ready + ' / ' + step.count + ' ready</small></div>' +
+        '<progress class="batch" max="100" value="' + completed + '">' + completed + '%</progress>'
+    }
+    return '<div class="goal"><b>' + esc(task(step)) + '</b><small>Queued</small></div>'
+  }
+  if (['iron', 'wood', 'stone', 'coal'].includes(step?.action)) {
     label =
       step.action === 'iron'
         ? 'Raw iron'
@@ -420,12 +457,17 @@ function cards() {
     const details =
       '<p><b>' +
       esc(b.goal) +
-      '</b></p><ol>' +
+      '</b></p>' +
+      (online && b.nightShift
+        ? '<p>Night shift · ' + esc(b.nightShift.steps.map(task).join(' → ') || b.nightShift.lastResult || 'On watch') +
+          '</p><b>After sunrise</b>'
+        : '') +
+      '<ol>' +
       b.steps.map((s) => '<li>' + esc(task(s)) + '</li>').join('') +
       '</ol>' +
       (b.blocked ? '<p class="blocked">' + esc(b.blocked) + '</p>' : '') +
       (b.lastResult ? '<p>' + esc(b.lastResult) + '</p>' : '') +
-      (online ? '<p>' + esc(b.progress) + '</p>' : '') +
+      (online ? '<p>' + esc(b.progress) + '</p>' + stationDetails(b) : '') +
       (b.death ? '<p>Last death · ' + esc(b.death) + '</p>' : '')
     const watch = $('watch' + i)
     watch.disabled = !online || !state.actors?.some((a) => a.label === n)
@@ -438,9 +480,10 @@ function cards() {
       (online ? 'on' : '') +
       '"></i>' +
       (online
-        ? b.thinking
-          ? 'Thinking'
-          : b.blocked
+        ? b.activity === 'defense' ? 'Defending'
+          : b.thinking ? 'Thinking'
+          : b.nightShift ? 'Night shift'
+          : b.activity === 'blocked' || (!b.activity && b.blocked)
             ? 'Blocked'
             : 'Online'
         : 'Offline')
@@ -455,7 +498,7 @@ function cards() {
         '">' +
         esc(summary) +
         '</p>' +
-        goal(b),
+        goal(b, online),
     )
     updateHTML($('pack' + i), pack(b, i))
     updateHTML($('d' + i), details)

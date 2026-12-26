@@ -46,15 +46,6 @@ final class Homestead {
         if(loc!=null)q.addProperty("pantry",pos(loc));
         q.addProperty("farmPlots",plots.size());
         q.addProperty("ripeWheat",plots.stream().filter(Homestead::loaded).filter(l->ripe(l.getBlock())).count());
-        Chest chest=pantry(loc);
-        if(chest!=null && p.getWorld()==loc.getWorld() && p.getLocation().distanceSquared(loc)<25){
-            JsonObject supply=new JsonObject();
-            for(ItemStack i:chest.getBlockInventory().getStorageContents())if(i!=null && !i.isEmpty()){
-                String k=i.getType().name();
-                supply.addProperty(k,i.getAmount()+(supply.has(k)?supply.get(k).getAsInt():0));
-            }
-            q.add("sharedSupplies",supply);
-        }
     }
     private boolean complete(String n,String message){
         targets.remove(n);collectUntil.remove(n);

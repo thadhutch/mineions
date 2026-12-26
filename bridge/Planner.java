@@ -14,6 +14,7 @@ final class Planner {
     private final Deque<JsonObject> steps=new ArrayDeque<>();
     final FieldNotes notes;
     private final PhysicalActions physical;
+    final NightShift night;
     // Old steps below a temporary insertion are safe to resume if it fails.
     private int resumeCount,reviewTicks;
     private final JsonArray outcomes=new JsonArray();
@@ -28,6 +29,7 @@ final class Planner {
         this.plugin=plugin;this.name=name;
         notes=new FieldNotes(plugin,name);
         physical=new PhysicalActions(plugin,name);
+        night=new NightShift(plugin,name,this);
         String saved=plugin.getConfig().getString("planner."+name);
         if(saved!=null)try{
             JsonObject q=JsonParser.parseString(saved).getAsJsonObject();
@@ -47,8 +49,12 @@ final class Planner {
             }
         }catch(RuntimeException bad){plugin.getLogger().warning("Ignoring invalid plan for "+name);}
     }
-    int revision(){return revision;}
-    boolean executing(){return active() && blocked.isEmpty() && reviewTicks==0;}
+    int revision(){return revision+night.revision();}
+    String currentAction(){return action();}
+    JsonObject currentStep(){return night.paused()?night.step():steps.peek();}
+    boolean reviewing(){return reviewTicks>0;}
+    String blocker(){return blocked;}
+    boolean executing(){return !night.paused() && active() && blocked.isEmpty() && reviewTicks==0;}
     boolean manual(){return PhysicalActions.known(action()) || reviewTicks>0;}
     boolean targeting(UUID id){
         return action().equals("attack") && steps.peek().get("entity").getAsString().equals(id.toString());
@@ -85,9 +91,20 @@ final class Planner {
     void prompt(Player p,JsonObject request){
         request.add("planner",observation());
         physical.prompt(request);
+        night.prompt(request);
         notes.prompt(p,request,goal+" "+action()+" "+blocked+" "+request.get("message").getAsString());
     }
+    void nightResult(JsonObject step,boolean success,String reason){
+        record(step.deepCopy(),success,reason);
+        plugin.getConfig().set("planner."+name,observation().toString());
+        plugin.saveConfig();
+    }
     private void record(boolean success,String reason){
+        JsonObject step=active()?steps.peek().deepCopy():new JsonObject();
+        step.addProperty("action",action());
+        record(step,success,reason);
+    }
+    private void record(JsonObject step,boolean success,String reason){
         Player p=plugin.bot(name);
         if(p==null)return;
         var e=new JsonObject();
@@ -96,15 +113,13 @@ final class Planner {
         e.addProperty("position",plugin.coords(p.getLocation()));
         e.addProperty("success",success);
         e.addProperty("reason",reason.substring(0,Math.min(160,reason.length())));
-        JsonObject step=active()?steps.peek().deepCopy():new JsonObject();
-        step.addProperty("action",action());
         e.add("step",step);
         outcomes.add(e);
         if(outcomes.size()>12)outcomes.remove(0);
-        if(!success)notes.mark(p,"blocked",action()+" "+reason);
+        if(!success)notes.mark(p,"blocked",step.get("action").getAsString()+" "+reason);
     }
     String status(){
-        return goal+" | "+(active()?steps.toString():"local mining")+
+        return (night.paused()?night.status()+" | ":"")+goal+" | "+(active()?steps.toString():"local mining")+
             (blocked.isEmpty()?"":" | blocked: "+blocked)+(result.isEmpty()?"":" | "+result);
     }
     private void save(){
@@ -118,9 +133,11 @@ final class Planner {
         plugin.reconsider(name);
     }
     void clear(){
+        night.reset();
         goal=DEFAULT;blocked=result=running="";steps.clear();resumeCount=reviewTicks=0;failures=retry=0;save();
     }
     void interrupt(){
+        night.reset();
         notes.paths.reset();running="";idle=reviewTicks=0;revision++;
         if(hasPhysical()){
             discardBatch();
@@ -178,6 +195,7 @@ final class Planner {
             if(!Set.of("replace","insert").contains(mode)||title.isBlank()||title.length()>120)return false;
             var next=validate(q.getAsJsonArray("steps"),8);
             if(next.isEmpty())return false;
+            if(auto && night.paused())return night.accept(mode,next);
             for(var step:next)if(step.has("site") && !notes.allowed(plugin.bot(name),step.get("site").getAsString()))return false;
             boolean insert=mode.equals("insert");
             // Models sometimes include the interrupted step again after their
@@ -207,6 +225,7 @@ final class Planner {
         }catch(RuntimeException invalid){return false;}
         blocked=running=result="";failures=retry=0;
         plugin.getConfig().set("holding."+name,false);
+        if(!auto)night.reset();
         plugin.resumePlan(name);
         save();
         plugin.getLogger().info(name+" planned "+status());
@@ -262,6 +281,9 @@ final class Planner {
         if(visited.size()<limit && visited.add(plugin.coords(p.getLocation())))idle=0;
         return ++idle>=60;
     }
+    private boolean ready(Player p,Work w){
+        return NightShift.local(action())?w.readyLocal(p):w.ready(p);
+    }
     void tick(Player p,Work w){
         if(reviewTicks>0){
             if(--reviewTicks==0)plugin.reconsider(name);
@@ -270,7 +292,7 @@ final class Planner {
         if(PhysicalActions.known(action()) && retry==0){
             boolean shelter=PhysicalActions.emergency(action());
             if(p.getGameMode()!=GameMode.SURVIVAL || p.getWorld().getEnvironment()!=World.Environment.NORMAL || p.getFireTicks()>0 ||
-                    p.isInWater() || p.getFreezeTicks()>0 || !shelter && !w.ready(p)){
+                    p.isInWater() || p.getFreezeTicks()>0 || !shelter && !ready(p,w)){
                 w.release();fail("Unsafe for this physical action right now");return;
             }
             String outcome;
@@ -296,7 +318,7 @@ final class Planner {
             }
             return;
         }
-        if(!w.ready(p)){
+        if(!ready(p,w)){
             idle=0;
             // Don't continue queued movement or digging while hurt.
             w.work(p);

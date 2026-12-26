@@ -419,6 +419,16 @@ h1 {
   font: 11px var(--mono);
   white-space: nowrap;
 }
+.batch {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 8px;
+  accent-color: #557968;
+}
+.two .batch {
+  accent-color: #bb673a;
+}
 .track {
   display: flex;
   gap: 3px;

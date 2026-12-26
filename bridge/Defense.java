@@ -1,0 +1,197 @@
+package world.mineions;
+
+import com.google.gson.*;
+import java.util.*;
+import org.bukkit.*;
+import org.bukkit.block.*;
+import org.bukkit.entity.*;
+import org.bukkit.util.Vector;
+
+/** Interrupt work during ranged fire. Prefer nearby terrain, then at most one
+ * inventory-backed two-block screen. A screen is an ordinary, reopenable seal. */
+final class Defense {
+    private static final List<BlockFace> SIDES=List.of(BlockFace.NORTH,BlockFace.EAST,BlockFace.SOUTH,BlockFace.WEST);
+    private final Mineions plugin;
+    private final String name;
+    private final TerrainActions terrain;
+    private Enemy shooter;
+    private Block refuge,wall;
+    private Work moving;
+    private long searchAfter,buildAfter,holdUntil,moveUntil;
+    private String status="";
+
+    Defense(Mineions plugin,String name){
+        this.plugin=plugin;this.name=name;
+        terrain=new TerrainActions(plugin,name);
+    }
+    static boolean ranged(Enemy enemy){
+        if(enemy instanceof Witch || enemy instanceof Pillager)return true;
+        var equipment=enemy.getEquipment();
+        if(equipment==null)return false;
+        return switch(equipment.getItemInMainHand().getType()){
+            case BOW,CROSSBOW,TRIDENT -> true;
+            default -> false;
+        };
+    }
+    String status(){return status;}
+    private void stop(){
+        if(moving!=null)moving.release();
+        moving=null;refuge=null;wall=null;terrain.reset();
+    }
+    void reset(){
+        stop();
+        shooter=null;status="";holdUntil=searchAfter=0;
+    }
+
+    private static boolean screened(Location eye,Location feet){
+        for(double y:new double[]{1.62,.85}){
+            Vector ray=feet.clone().add(0,y,0).subtract(eye).toVector();
+            if(ray.lengthSquared()<1 || eye.getWorld().rayTraceBlocks(eye,ray,ray.length(),
+                    FluidCollisionMode.NEVER,true)==null)return false;
+        }
+        return true;
+    }
+    private static boolean loaded(Block b){
+        World w=b.getWorld();
+        if(b.getY()<=w.getMinHeight()+1 || b.getY()>=w.getMaxHeight()-3 ||
+           !w.getWorldBorder().isInside(b.getLocation()))return false;
+        for(int x:new int[]{-1,1})for(int z:new int[]{-1,1})
+            if(!w.isChunkLoaded((b.getX()+x)>>4,(b.getZ()+z)>>4))return false;
+        return true;
+    }
+    private static Location center(Block b){return b.getLocation().add(.5,0,.5);}
+
+    // A short lateral step behind a corner beats running four blocks in clear view.
+    // Search only connected, safe footing, without permission to dig or bridge.
+    private static Block refuge(Block feet,Location enemy){
+        var frontier=new ArrayDeque<Block>();
+        var seen=new HashSet<Block>();
+        frontier.add(feet);seen.add(feet);
+        double minimum=Math.max(3,center(feet).distance(enemy)-1);
+        for(int depth=0;depth<4;depth++){
+            for(int i=frontier.size();i>0;i--){
+                Block at=frontier.removeFirst();
+                for(BlockFace face:SIDES){
+                    Block b=at.getRelative(face);
+                    if(!seen.add(b) || !loaded(b) || !Work.safe(b) || center(b).distance(enemy)<minimum)continue;
+                    if(screened(enemy,center(b)))return b;
+                    frontier.addLast(b);
+                }
+            }
+        }
+        return null;
+    }
+
+    // Find a supported column actually intersecting the shot, avoiding the camp,
+    // narrow walkways, other builds and workstations. TerrainActions rechecks every edit.
+    private Block screen(Player p,Location eye){
+        Location here=p.getLocation();
+        Vector ray=eye.toVector().subtract(here.toVector());
+        double range=Math.hypot(ray.getX(),ray.getZ());
+        if(range<3)return null;
+        Block last=null;
+        for(double d=1;d<Math.min(3.3,range-1);d+=.25){
+            double f=d/range;
+            Location along=here.clone().add(ray.getX()*f,0,ray.getZ()*f);
+            Block b=along.getBlock();
+            if(b.equals(last) || b.equals(here.getBlock()) || !loaded(b))continue;
+            if(Math.abs(along.getX()-b.getX()-.5)>.38 || Math.abs(along.getZ()-b.getZ()-.5)>.38 ||
+                here.getY()+1.62*(1-f)+ray.getY()*f>=b.getY()+1.98)continue;
+            last=b;
+            Block top=b.getRelative(BlockFace.UP);
+            if(!b.getType().isAir() || !top.getType().isAir() || !Work.safe(b) ||
+                plugin.placed(b) || plugin.placed(top) || plugin.camp(b) || plugin.camp(top) ||
+                plugin.reserved(b) || plugin.reserved(top) || Trail.passage(b))continue;
+            return b;
+        }
+        return null;
+    }
+    private boolean build(Player p,Work w,long now){
+        Block b=wall;
+        var seal=new JsonObject();
+        seal.addProperty("action","seal_entrance");
+        JsonArray xyz=new JsonArray();
+        xyz.add(b.getX());xyz.add(b.getY());xyz.add(b.getZ());
+        seal.add("position",xyz);
+        String result=terrain.tick(p,w,seal);
+        if(result!=null && !result.startsWith("OK ")){
+            buildAfter=now+3000;
+            stop();return false;
+        }
+        status="Building cover from "+shooter.getType();
+        if(b.getRelative(BlockFace.UP).getType().isOccluding() || result!=null){
+            plugin.getLogger().info(name+" built cover at "+plugin.coords(b.getLocation()));
+            buildAfter=now+20000;
+            stop();
+        }
+        return true;
+    }
+
+    boolean defend(Player p,Enemy enemy,Work w,String tactic){
+        long now=System.currentTimeMillis();
+        if(!ranged(enemy) || p.isInWater() || p.getFireTicks()>0 || p.getFreezeTicks()>0 ||
+           p.getWorld()!=enemy.getWorld() || !enemy.isValid() || p.getLocation().distanceSquared(enemy.getLocation())<9){
+            reset();return false;
+        }
+        if(shooter!=enemy){
+            reset();
+            shooter=enemy;
+        }
+        holdUntil=now+(p.getHealth()<14?10000:3500);
+        Location eye=enemy.getEyeLocation();
+        if(screened(eye,p.getLocation())){
+            stop();
+            status="Sheltering from "+enemy.getType();
+            return true;
+        }
+        if(wall!=null){
+            Equipment.lower(p);
+            if(!p.hasActiveItem() && build(p,w,now))return true;
+        }
+        Block feet=p.getLocation().getBlock();
+        if(refuge!=null && (now>=moveUntil || refuge.equals(feet) || !loaded(refuge) ||
+            !Work.safe(refuge) || !screened(eye,center(refuge))))stop();
+        if(refuge==null && now>=searchAfter && p.isOnGround()){
+            searchAfter=now+1250;
+            refuge=refuge(feet,eye);
+            moveUntil=now+3500;
+        }
+        if(refuge!=null){
+            Equipment.fight(p,enemy,false);
+            moving=w;
+            if(w.walkToSite(p,refuge)){
+                status="Moving behind cover from "+enemy.getType();
+                return true;
+            }
+            stop();
+        }
+        boolean targeted=enemy instanceof Mob mob && p.equals(mob.getTarget());
+        if(now>=buildAfter && p.isOnGround() &&
+           (targeted || p.getHealth()<14 || tactic.equals("cover") || tactic.equals("retreat"))){
+            wall=screen(p,eye);
+            if(wall!=null){
+                // A raised shield must not permanently lock the bot out of placing cover.
+                Equipment.lower(p);
+                if(!p.hasActiveItem() && build(p,w,now))return true;
+            }else buildAfter=now+1000;
+        }
+        status="";
+        return false; // keep the existing combat reflexes available
+    }
+
+    // Do not walk straight back to the furnace on the first tick out of sight.
+    // Called after eating so a wounded companion can replenish while under cover.
+    boolean recovering(Player p){
+        if(shooter==null)return false;
+        long now=System.currentTimeMillis();
+        if(!shooter.isValid() || p.getWorld()!=shooter.getWorld() || p.getFireTicks()>0 || p.isInWater() ||
+           p.getFreezeTicks()>0 || p.getLocation().distanceSquared(shooter.getLocation())>20*20 ||
+           now>=holdUntil+10000 || now>=holdUntil && (p.getHealth()>=14 ||
+                !screened(shooter.getEyeLocation(),p.getLocation()))){
+            reset();return false;
+        }
+        stop();
+        status="Taking cover from "+shooter.getType();
+        return true;
+    }
+}

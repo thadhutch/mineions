@@ -807,10 +807,10 @@ final class Work {
     boolean smelting(){return gear.status().startsWith("smelting ");}
     boolean terrainAvailable(Block b){return mined<MAX_ROCK && !claimed.contains(b);}
     void terrainMined(){mined++;}
-    boolean ready(Player p){
+    boolean ready(Player p){return readyLocal(p) && !NightShift.outside(p);}
+    boolean readyLocal(Player p){
         return p.getHealth()>=14 && p.getFoodLevel()>12 && p.getFireTicks()<=0 &&
             !p.isInWater()&&p.getFreezeTicks()==0&&p.getWorld().getEnvironment()==World.Environment.NORMAL &&
-            !(p.getWorld().getTime()>=12000 && p.getLocation().getBlock().getLightFromSky()>8) &&
             System.currentTimeMillis()>=pause;
     }
     void changeRoute(){abandon();turn();visited.clear();lastTrail=0;}
@@ -868,7 +868,7 @@ final class Work {
         if(System.currentTimeMillis()<pause)return;
         if(delay>0){delay--;return;}
         Block feet=p.getLocation().getBlock();
-        boolean outside=p.getWorld().getTime()>=12000 && feet.getLightFromSky()>8;
+        boolean outside=NightShift.outside(p);
         boolean emergency=p.getFireTicks()>0 || p.isInWater() || p.getFreezeTicks()>0;
         boolean hungry=p.getFoodLevel()<=12 && feet.getY()<home.getY()-4 && p.getWorld().getTime()<12000;
         if(emergency || hungry){

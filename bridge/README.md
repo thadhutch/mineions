@@ -46,8 +46,19 @@ A shift allows up to 320 rock blocks and 32 logs per companion within a
 reachable trees and food can run out. Check `/mineions status` for the
 resource or safety condition each companion is working on.
 
-They pause work outdoors at night, at low health, when very hungry, or
-while the owner is offline. They avoid known construction and nearby liquids. The optional
+At night, an exposed companion pauses travel and mining. Opus can insert up to
+eight nearby tasks, including crafting, cooking, smelting and inspections. Daylight
+restores the daytime queue. Unfinished night steps expire at dawn or restart.
+Items already put in furnaces stay there. Low health, severe hunger and an
+offline owner also pause ordinary work.
+
+Against ranged enemies, companions look for nearby cover. If needed, they can
+spend two blocks from inventory on a protective wall, then eat while sheltered.
+The dashboard and `/mineions status` show the current activity. Opus can see
+both companions’ verified furnace inputs, outputs and fuel separately from
+carried supplies. The dashboard lists those details under each companion.
+
+They avoid known construction and nearby liquids. The optional
 `camp: [x, y, z]` in the Mineions config excludes a 7 by 9 by 7 box
 centered at those coordinates from harvesting and workbench placement.
 Placed blocks tracked since installation are also excluded. Earlier player-placed
@@ -213,6 +224,12 @@ terrain and inventories inside the same isolated lab.
 
 Run `python3 lab/combat_check.py` to check a moving zombie kill on Normal.
 Add `--opus` to let the signed-in model choose the tactic in the lab.
+
+For survival regressions, use a fresh disposable hill lab. Run
+`python3 lab/station_check.py`, then `python3 lab/night_check.py` and
+`python3 lab/defense_check.py`. Wait at least 21 seconds after building cover
+before running `python3 lab/defense_check.py --tactic` to test a shield and a
+scripted cover decision outside the building cooldown.
 
 Run `python3 lab/crew_check.py` on a fresh hill lab with no saved project
 to check item delivery, construction, the pantry, farming and a patrol.

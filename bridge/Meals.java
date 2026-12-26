@@ -26,7 +26,9 @@ final class Meals {
         kitchen=new Gear(plugin,name,true);
         route=new Work(plugin,name);
     }
-    String status(){return phase;}
+    private boolean active;
+    String status(){return active?phase:"";}
+    String obstacle(){return !active && retry>0?phase:"";}
     static boolean fed(Player p){
         for(ItemStack i:p.getInventory().getStorageContents())
             if(i!=null && Mineions.FOOD.contains(i.getType().name()))return true;
@@ -34,7 +36,7 @@ final class Meals {
     }
     void stop(){
         if(prey!=null)claims.remove(prey.getUniqueId(),name);
-        prey=null;pickup=age=0;phase="";route.release();
+        active=false;prey=null;pickup=age=0;phase="";route.release();
     }
     private boolean blocked(String why){
         stop();retry=60;phase=why;return false;
@@ -95,6 +97,10 @@ final class Meals {
         return true;
     }
     boolean tick(Player p,Work work,boolean requested){
+        active=advance(p,work,requested);
+        return active;
+    }
+    private boolean advance(Player p,Work work,boolean requested){
         if(retry>0){retry--;return false;}
         if(p.getWorld().getEnvironment()!=World.Environment.NORMAL || p.getFireTicks()>0 ||
             p.isInWater() || p.getFreezeTicks()>0 || p.getInventory().firstEmpty()<0)return false;

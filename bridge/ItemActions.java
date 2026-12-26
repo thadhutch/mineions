@@ -155,6 +155,7 @@ final class ItemActions {
             return gear.place(p,FURNACE)?null:"No safe furnace site";
         }
         if(!Gear.accessible(p,f.getBlock())){
+            if(NightShift.outside(p) || plugin.nightPaused(name))return "Furnace beyond safe nighttime reach. Return in daylight";
             if(p.getLocation().distanceSquared(f.getLocation())>1600 ||
                 p.getLocation().distanceSquared(f.getLocation().toCenterLocation())<=4 ||
                 !w.approach(p,f.getBlock(),1.5))return "No safe approach to furnace at "+plugin.coords(f.getLocation());
