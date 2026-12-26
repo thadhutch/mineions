@@ -33,7 +33,7 @@
               <button id="surface" aria-pressed="true">Surface</button
               ><button id="caves" aria-pressed="false">Caves</button>
             </div>
-            <div id="slice" class="cluster" hidden>
+            <div id="caveControls" class="cluster" hidden>
               <button
                 class="only3"
                 id="side"
@@ -42,25 +42,9 @@
               >
                 Side view
               </button>
-              <button
-                class="only3"
-                id="section"
-                aria-pressed="false"
-                title="See a vertical cross-section. Drag to pan up and down."
-              >
-                Slice
-              </button>
-              <button
-                id="axis"
-                hidden
-                title="Turn the section 90 degrees"
-                aria-label="Turn cross-section 90 degrees"
-              >
-                ↻ Z
-              </button>
-              <button id="lower" aria-label="Decrease coordinate">−</button>
+              <button id="lower" aria-label="Decrease Y">−</button>
               <label
-                ><span id="axisName">Y</span>
+                >Y
                 <input
                   id="depth"
                   type="number"
@@ -70,7 +54,7 @@
                   aria-label="Y level"
                 />
               </label>
-              <button id="higher" aria-label="Increase coordinate">+</button>
+              <button id="higher" aria-label="Increase Y">+</button>
             </div>
             <div id="ruler" aria-hidden="true" hidden></div>
             <div class="cluster options">

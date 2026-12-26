@@ -40,8 +40,6 @@ log and SQLite history live in the ignored runtime directory.
   for a low-angle 3D overview. Drag to rotate, Shift-drag to pan vertically,
   or follow a companion to keep their level in view. Y labels show heights at
   the center of the camera view. Type Y or use **− / +** for fine adjustment.
-  **Slice** isolates one vertical plane. Drag to pan, use **↻** to turn 90°,
-  and **− / +** to step through X or Z. Toggle **Slice** off to return to 3D.
   The cutaway and tree shapes are approximations. Ores look like stone.
   **Layers** toggles wildlife, hostiles, trees, trails, bases and death markers.
 - Models track real Overworld entities with interpolated motion and simplified

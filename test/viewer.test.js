@@ -76,39 +76,6 @@ test('companions, villagers and mobs have distinct animated geometry', () => {
   }
 })
 
-test('vertical sections preserve stacked openings, narrow shafts, and live edits on either axis', () => {
-  const v = volume()
-  for (const y of [-4, -3, 10, 11]) v.bytes[index(32, y, 32)] = 0
-  v.bytes[index(32, 3, 31)] = 1
-  v.bytes[index(33, 7, 32)] = 1
-  const edits = [
-    [0, -4, 0, 'TORCH'],
-    [0, 12, 0, 'AIR'],
-    [0, 13, 0, 'AIR'],
-  ]
-  for (const axis of ['x', 'z']) {
-    const cut = buildVolume(v, 5, edits, false, { axis, at: 0 })
-    assert.deepEqual(cut.torches, [[32, -4, 32]])
-    const faces = []
-    for (let i = 0; i < cut.pos.length; i += 12) {
-      const [x, y, z] = cut.pos.slice(i, i + 3)
-      assert.equal(axis === 'x' ? x : z, 33)
-      if ((axis === 'x' ? z - 1 : x) === 32) faces.push(y)
-    }
-    assert.deepEqual(
-      faces,
-      Array.from({ length: 34 }, (_, i) => i - 10).filter(
-        (y) => ![-4, -3, 10, 11, 12, 13].includes(y),
-      ),
-    )
-    assert.equal(cut.count, 2)
-  }
-  const adjacent = buildVolume(v, 5, edits, false, { axis: 'z', at: -1 })
-  assert.equal(adjacent.count, 1)
-  assert.deepEqual(adjacent.torches, [])
-  assert.equal(adjacent.pos[1], 3)
-})
-
 test('zoom expands the cave band without rendering an outdoor roof or losing lower torches', () => {
   const v = volume()
   const i = 32 * size + 32
@@ -117,7 +84,7 @@ test('zoom expands the cave band without rendering an outdoor roof or losing low
     [0, y, 0, 'TORCH'],
     [0, y + 1, 0, 'AIR'],
   ])
-  const zoom = (d) => buildVolume(v, 0, edits, false, null, caveRadius(d))
+  const zoom = (d) => buildVolume(v, 0, edits, false, caveRadius(d))
   assert.deepEqual(zoom(23).levels[i], [9])
   assert.deepEqual(zoom(42).levels[i], [9, -25])
   assert.equal(zoom(96).minY, -48)
@@ -130,5 +97,5 @@ test('zoom expands the cave band without rendering an outdoor roof or losing low
     [10, -24, -60],
   )
   assert.equal(wide.surfaces[i], 23)
-  assert.equal(buildVolume(v, 319, [], false, null, 72).maxY, 319)
+  assert.equal(buildVolume(v, 319, [], false, 72).maxY, 319)
 })

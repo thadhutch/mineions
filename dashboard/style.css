@@ -201,7 +201,7 @@ header {
 .choices input {
   accent-color: #749b69;
 }
-#slice {
+#caveControls {
   left: 15px;
   top: 64px;
   font: 12px var(--mono);
@@ -763,14 +763,14 @@ select {
 #follow option {
   background: #132c27;
 }
-#slice {
+#caveControls {
   gap: 3px;
   padding: 4px;
 }
-#slice button {
+#caveControls button {
   padding: 7px 9px;
 }
-#slice label {
+#caveControls label {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -842,7 +842,7 @@ select {
     right: 9px;
     top: 10px;
   }
-  #slice {
+  #caveControls {
     top: 54px;
     left: 9px;
   }

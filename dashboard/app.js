@@ -549,7 +549,7 @@ function setLayer(y) {
   slice = y
   $('surface').setAttribute('aria-pressed', y === null)
   $('caves').setAttribute('aria-pressed', y !== null)
-  $('slice').hidden = y === null
+  $('caveControls').hidden = y === null
   if (y !== null) $('depth').value = y
   loadMap()
 }
@@ -805,7 +805,6 @@ for (const key of ['trails', 'bases', 'deaths']) $(key).onchange = paint
 function changeDepth(delta) {
   const input = $('depth')
   const v = Math.round(Number(input.value)) + delta
-  if (three && viewer.sectionAt(v)) return
   setLayer(Math.min(319, Math.max(-64, v)))
 }
 $('depth').onchange = () => changeDepth(0)
