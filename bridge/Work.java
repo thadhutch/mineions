@@ -15,7 +15,7 @@ final class Work {
     private static final Set<Material> COAL=EnumSet.of(Material.COAL_ORE,Material.DEEPSLATE_COAL_ORE);
     private static final Set<Material> FILL=EnumSet.of(Material.ANDESITE,Material.GRANITE,Material.DIORITE,Material.TUFF,Material.CALCITE,Material.PACKED_ICE,Material.DRIPSTONE_BLOCK);
     private static final int MAX_ROCK=320, MAX_LOGS=32;
-    private final Gear gear;
+    final Gear gear;
     private String need="logs";
     private Block approachTarget, stepGoal, lastWaypoint;
     private int heading, routeAge, branchLength;
@@ -712,6 +712,8 @@ final class Work {
     String progressMark(){return mined+":"+logs;}
     boolean armored(){return need.equals("done");}
     boolean smelting(){return gear.status().startsWith("smelting ");}
+    boolean terrainAvailable(Block b){return mined<MAX_ROCK && !claimed.contains(b);}
+    void terrainMined(){mined++;}
     boolean ready(Player p){
         return p.getHealth()>=14 && p.getFoodLevel()>12 && p.getFireTicks()<=0 &&
             !p.isInWater()&&p.getFreezeTicks()==0&&p.getWorld().getEnvironment()==World.Environment.NORMAL &&

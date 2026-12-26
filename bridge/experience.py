@@ -13,7 +13,12 @@ def _step(step):
     """A compact comparison key. Crafting sticks and torches are distinct tasks."""
     if not isinstance(step, dict) or not isinstance(step.get('action'), str):
         return None
-    parts = [str(step[k]) for k in ('action', 'recipe', 'item', 'count', 'wood', 'roof', 'site') if k in step]
+    parts = [str(step[k]) for k in ('action', 'recipe', 'item', 'count', 'wood', 'roof', 'site', 'material', 'direction', 'vertical', 'length', 'height', 'enabled', 'radius', 'type', 'entity') if k in step]
+    if 'position' in step:
+        xyz=step['position']
+        if not isinstance(xyz,list) or len(xyz)!=3 or not all(type(n) is int for n in xyz):
+            return None
+        parts.extend(map(str,xyz))
     if all(re.fullmatch(r'[a-zA-Z0-9_./:-]{1,128}', p) for p in parts):
         return ' '.join(parts)
 

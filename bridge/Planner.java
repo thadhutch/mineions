@@ -13,6 +13,9 @@ final class Planner {
     private final String name;
     private final Deque<JsonObject> steps=new ArrayDeque<>();
     final FieldNotes notes;
+    private final PhysicalActions physical;
+    // Old steps below a temporary insertion are safe to resume if it fails.
+    private int resumeCount,reviewTicks;
     private final JsonArray outcomes=new JsonArray();
     private long sequence;
     private int visitTicks;
@@ -24,6 +27,7 @@ final class Planner {
     Planner(Mineions plugin,String name){
         this.plugin=plugin;this.name=name;
         notes=new FieldNotes(plugin,name);
+        physical=new PhysicalActions(plugin,name);
         String saved=plugin.getConfig().getString("planner."+name);
         if(saved!=null)try{
             JsonObject q=JsonParser.parseString(saved).getAsJsonObject();
@@ -36,10 +40,28 @@ final class Planner {
                 if(outcomes.size()>12)outcomes.remove(0);
             }
             steps.addAll(restored);
+            if(q.has("resumeCount"))resumeCount=q.get("resumeCount").getAsInt();
+            if(hasPhysical()){
+                discardBatch();
+                blocked="Physical plan interrupted by restart. Check terrain and inventory before replanning.";
+            }
         }catch(RuntimeException bad){plugin.getLogger().warning("Ignoring invalid plan for "+name);}
     }
     int revision(){return revision;}
-    boolean executing(){return active() && blocked.isEmpty();}
+    boolean executing(){return active() && blocked.isEmpty() && reviewTicks==0;}
+    boolean manual(){return PhysicalActions.known(action()) || reviewTicks>0;}
+    boolean targeting(UUID id){
+        return action().equals("attack") && steps.peek().get("entity").getAsString().equals(id.toString());
+    }
+    private boolean hasPhysical(){
+        return steps.stream().anyMatch(step->PhysicalActions.known(step.get("action").getAsString()));
+    }
+    private void discardBatch(){
+        while(!steps.isEmpty() && steps.size()>Math.max(0,resumeCount))steps.removeFirst();
+        if(hasPhysical())steps.clear();
+        resumeCount=reviewTicks=0;
+        physical.reset();
+    }
     void provisioned(){if(wantsFood())done("Food in pack");}
     boolean mining(){return Set.of("mine","iron","coal").contains(action());}
     boolean wantsFood(){return action().equals("food")&&retry==0;}
@@ -55,11 +77,14 @@ final class Planner {
         q.add("steps",new Gson().toJsonTree(steps));
         q.addProperty("blocked",blocked);
         q.addProperty("lastResult",result);
-        q.addProperty("canPlan",!active()||!blocked.isEmpty());
+        q.addProperty("canPlan",!executing());
+        if(reviewTicks>0)q.addProperty("awaitingInspectionReview",true);
+        if(resumeCount>0)q.addProperty("resumeCount",resumeCount);
         return q;
     }
     void prompt(Player p,JsonObject request){
         request.add("planner",observation());
+        physical.prompt(request);
         notes.prompt(p,request,goal+" "+action()+" "+blocked+" "+request.get("message").getAsString());
     }
     private void record(boolean success,String reason){
@@ -84,6 +109,8 @@ final class Planner {
     }
     private void save(){
         if(plugin.builder!=null)plugin.builder.release(name);
+        physical.reset();
+        if(steps.size()<=resumeCount)resumeCount=0;
         notes.paths.reset();
         revision++;idle=visitTicks=0;progress="";visited.clear();
         plugin.getConfig().set("planner."+name,observation().toString());
@@ -91,15 +118,28 @@ final class Planner {
         plugin.reconsider(name);
     }
     void clear(){
-        goal=DEFAULT;blocked=result=running="";steps.clear();failures=retry=0;save();
+        goal=DEFAULT;blocked=result=running="";steps.clear();resumeCount=reviewTicks=0;failures=retry=0;save();
     }
-    void interrupt(){notes.paths.reset();running="";idle=0;revision++;}
+    void interrupt(){
+        notes.paths.reset();running="";idle=reviewTicks=0;revision++;
+        if(hasPhysical()){
+            discardBatch();
+            blocked="Physical work interrupted. Check current position and supplies.";
+            save();
+        }
+    }
     private static List<JsonObject> validate(JsonArray input,int limit){
         if(input.size()>limit)throw new IllegalArgumentException();
         List<JsonObject> list=new ArrayList<>();
         for(JsonElement e:input){
             JsonObject step=e.getAsJsonObject();
+            if(!step.getAsJsonPrimitive("action").isString())throw new IllegalArgumentException();
             String a=step.get("action").getAsString();
+            if(PhysicalActions.known(a)){
+                PhysicalActions.validate(a,step);
+                list.add(step);
+                continue;
+            }
             if(!RESOURCES.contains(a)&&!Crew.ERRANDS.contains(a)&&
                 !Set.of("pavilion","visit","craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
             Set<String> keys=new HashSet<>(Set.of("action"));
@@ -132,7 +172,7 @@ final class Planner {
         return list;
     }
     boolean accept(JsonObject q,boolean auto){
-        if(auto && (active()&&blocked.isEmpty()||!plugin.current(name).equals("mine")))return false;
+        if(auto && (executing()||!plugin.current(name).equals("mine")))return false;
         try{
             String mode=q.get("mode").getAsString(), title=q.get("goal").getAsString().strip();
             if(!Set.of("replace","insert").contains(mode)||title.isBlank()||title.length()>120)return false;
@@ -158,7 +198,11 @@ final class Planner {
             }
             if(auto && !blocked.isEmpty() && active() && steps.peek().equals(next.getFirst()))return false;
             if(!active() || !auto&&!insert)goal=title;
+            // Never restart a partly completed relative movement after an insertion.
+            if(insert && hasPhysical() && reviewTicks==0 && blocked.isEmpty())return false;
             if(!insert)steps.clear();
+            resumeCount=insert && !hasPhysical()?steps.size():0;
+            reviewTicks=0;
             for(var step:next.reversed())steps.addFirst(step);
         }catch(RuntimeException invalid){return false;}
         blocked=running=result="";failures=retry=0;
@@ -170,7 +214,9 @@ final class Planner {
     }
     private void done(String outcome){
         record(true,outcome);
+        boolean inspection=action().startsWith("inspect_") || action().startsWith("find_") || action().equals("scan_area");
         steps.removeFirst();running=blocked="";failures=retry=0;
+        if((inspection || outcome.startsWith("Emergency shelter") || outcome.startsWith("Sealed entrance")) && (steps.isEmpty() || steps.size()==resumeCount))reviewTicks=160;
         result=outcome;
         if(!active()){result="Finished steps for "+goal+" ("+outcome+")";goal=DEFAULT;}
         save();
@@ -182,7 +228,8 @@ final class Planner {
         String location=bot==null?"offline":plugin.coords(bot.getLocation());
         blocked=action()+" at "+location+": "+reason;
         // A failed detour must not trap the original task if Opus is offline.
-        if(action().equals("visit"))notes.avoid(steps.removeFirst().get("site").getAsString());
+        if(PhysicalActions.known(action()))discardBatch();
+        else if(action().equals("visit"))notes.avoid(steps.removeFirst().get("site").getAsString());
         plugin.getLogger().info(name+" blocked "+blocked);
         save();
     }
@@ -216,6 +263,28 @@ final class Planner {
         return ++idle>=60;
     }
     void tick(Player p,Work w){
+        if(reviewTicks>0){
+            if(--reviewTicks==0)plugin.reconsider(name);
+            return;
+        }
+        if(PhysicalActions.known(action()) && retry==0){
+            boolean shelter=PhysicalActions.emergency(action());
+            if(p.getGameMode()!=GameMode.SURVIVAL || p.getWorld().getEnvironment()!=World.Environment.NORMAL || p.getFireTicks()>0 ||
+                    p.isInWater() || p.getFreezeTicks()>0 || !shelter && !w.ready(p)){
+                w.release();fail("Unsafe for this physical action right now");return;
+            }
+            String outcome;
+            try{outcome=physical.tick(p,w,steps.peek());}
+            catch(RuntimeException e){
+                plugin.getLogger().log(java.util.logging.Level.WARNING,"Failed "+action(),e);
+                outcome="Execution interrupted. Inspect the result before retrying.";
+            }
+            if(outcome!=null){
+                w.release();
+                if(outcome.startsWith("OK "))done(outcome.substring(3));else fail(outcome);
+            }
+            return;
+        }
         if(action().equals("pavilion")){
             if(!w.ready(p)){w.release();return;}
             if(retry>0 && --retry>0)return;

@@ -107,14 +107,14 @@ final class Homestead {
         }
         return craft(n,p,sticks?"stick":output.name().toLowerCase(Locale.ROOT));
     }
-    private Chest pantry(Location loc){
+    Chest pantry(Location loc){
         if(!loaded(loc) || !(loc.getBlock().getState() instanceof Chest c) || c.isLocked() || c.isBlocked() ||
             !(c.getBlockData() instanceof org.bukkit.block.data.type.Chest data) ||
             data.getType()!=org.bukkit.block.data.type.Chest.Type.SINGLE ||
             !c.getPersistentDataContainer().has(key,PersistentDataType.BYTE))return null;
         return c;
     }
-    private static int transfer(Inventory source,Inventory dest,Material m,int amount){
+    static int transfer(Inventory source,Inventory dest,Material m,int amount){
         int moved=0;
         var contents=source.getStorageContents();
         for(int i=0;i<contents.length && amount>0;i++){
@@ -129,7 +129,7 @@ final class Homestead {
         }
         return moved;
     }
-    private static boolean visible(Player p,Location loc){
+    static boolean visible(Player p,Location loc){
         Location eye=p.getEyeLocation();
         var hit=p.getWorld().rayTraceBlocks(eye,loc.toCenterLocation().subtract(eye).toVector(),4.5,FluidCollisionMode.ALWAYS,true);
         return hit!=null && loc.getBlock().equals(hit.getHitBlock());

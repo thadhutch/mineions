@@ -90,7 +90,7 @@ final class Gear {
         var hit=p.getWorld().rayTraceBlocks(eye,center(b).subtract(eye).toVector(),4.5,FluidCollisionMode.ALWAYS,true);
         return hit!=null && b.equals(hit.getHitBlock());
     }
-    private static boolean accessible(Player p,Block b) {
+    static boolean accessible(Player p,Block b) {
         return b!=null && b.getWorld()==p.getWorld() && visible(p,b);
     }
     static Block bench(Player p) {
@@ -102,7 +102,7 @@ final class Gear {
         return null;
     }
     private String key() { return (kitchen?"kitchen.":"smith.")+name; }
-    private Furnace furnace(Player p) {
+    Furnace furnace(Player p) {
         Location loc=plugin.getConfig().getLocation(key());
         if(loc==null || loc.getWorld()!=p.getWorld())return null;
         if(!loc.getWorld().isChunkLoaded(loc.getBlockX()>>4,loc.getBlockZ()>>4))return null;
@@ -117,7 +117,7 @@ final class Gear {
         }
         return false;
     }
-    private boolean place(Player p,Material type) {
+    boolean place(Player p,Material type) {
         PlayerInventory inv=p.getInventory();
         ItemStack item=new ItemStack(type);
         if(!inv.containsAtLeast(item,1))return request("wait","missing "+type);
