@@ -17,6 +17,14 @@ class BrainTests(unittest.TestCase):
         root.start()
         self.addCleanup(root.stop)
 
+    def test_pavilion_contract(self):
+        example = json.loads((Path(__file__).resolve().parents[1]/'examples/pavilion.json').read_text())
+        step, = brain.executable_plan(example)['steps']
+        for change in [dict(wood='lava'), dict(roof='P'*25), dict(roof=123),
+                       dict(roof='SPPPS/PPSPP/PSSSP/PPSPP/SPPPX'), dict(x=0)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                brain.executable_plan(dict(example,steps=[dict(step,**change)]))
+
     def mock_turn(self, run, name, decision, live=True, **obs):
         run.return_value.returncode = 0
         run.return_value.stdout = json.dumps({

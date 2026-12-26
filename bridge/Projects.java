@@ -82,7 +82,7 @@ final class Projects {
         return y>=-1 && y<=3 && x>=0 && x<4 && z>=0 && (z<4 || x==1 && z<=5);
     }
     private boolean vacant(Block b){
-        if(!loaded(b)||plugin.camp(b)||!b.getType().isAir()||b.getLightFromSky()<12)return false;
+        if(!loaded(b)||plugin.reserved(b)||plugin.camp(b)||!b.getType().isAir()||b.getLightFromSky()<12)return false;
         Block floor=b.getRelative(0,-1,0);
         switch(floor.getType()){
             case GRASS_BLOCK,DIRT,STONE,ANDESITE,GRANITE,DIORITE,COARSE_DIRT,PODZOL -> {}

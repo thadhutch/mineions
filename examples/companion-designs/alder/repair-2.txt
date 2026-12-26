@@ -1,0 +1,1 @@
+[{"find":"put(-6,3,1,'lantern',{hanging:true});","replace":""},{"find":"put(-8,15,-2,'lightning_rod');","replace":"put(-8,14,-2,'dark_oak_log',{axis:'y'});put(-8,15,-2,'lightning_rod');"}]

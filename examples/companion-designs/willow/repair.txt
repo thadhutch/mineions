@@ -1,0 +1,1 @@
+[{"find":"if(i==2){put(x,y,z,'deepslate_tile_slab',{type:'bottom'});continue;}","replace":"if(i==2){put(x,y,z,'deepslate_tiles');continue;}"}]

@@ -131,6 +131,7 @@ final class Gear {
                 (!spot.getType().isAir() && spot.getType()!=SNOW)||!p.hasLineOfSight(center(spot))||
                 !spot.getWorld().getNearbyEntities(center(spot),.75,.75,.75,e->e instanceof LivingEntity).isEmpty()||
                 nearContainer(spot))continue;
+            if(type!=TORCH && Trail.passage(spot))continue;
             BlockState old=spot.getState();
             spot.setType(type,false);
             var event=new BlockPlaceEvent(spot,old,spot.getRelative(0,-1,0),item.clone(),p,true,EquipmentSlot.HAND);
@@ -138,6 +139,7 @@ final class Gear {
             if(event.isCancelled() || !event.canBuild()){old.update(true,false);continue;}
             inv.removeItem(item);
             if(type==TORCH)plugin.light(spot);
+            else plugin.trackStation(name,spot);
             if(type==FURNACE){
                 Furnace f=(Furnace)spot.getState();
                 f.getPersistentDataContainer().set(owner,PersistentDataType.STRING,name);
@@ -154,7 +156,7 @@ final class Gear {
         if(type==CRAFTING_TABLE){
             for(int y:new int[]{2,1,0})for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
                 Block spot=feet.getRelative(x,y,z);
-                if(!spot.getType().isAir() || plugin.reserved(spot) || nearContainer(spot) ||
+                if(!spot.getType().isAir() || Trail.passage(spot) || plugin.reserved(spot) || nearContainer(spot) ||
                     !p.hasLineOfSight(center(spot)) || y<2 && Work.safe(spot.getRelative(0,-y,0)))continue;
                 for(var face:List.of(org.bukkit.block.BlockFace.DOWN,org.bukkit.block.BlockFace.UP,
                     org.bukkit.block.BlockFace.NORTH,org.bukkit.block.BlockFace.SOUTH,
@@ -163,6 +165,7 @@ final class Gear {
                     if(!support.getType().isOccluding() || support.getType().hasGravity() ||
                         plugin.placed(support)||plugin.camp(support)||plugin.reserved(support))continue;
                     if(plugin.placeOwned(p,spot,type,support)){
+                        plugin.trackStation(name,spot);
                         phase="placed wall bench";
                         return true;
                     }
@@ -334,6 +337,25 @@ final class Gear {
             return request("coal","need fuel to cook");
         }
         phase="cooking "+in.getType();return true;
+    }
+    // Prepare at the entrance. Missing trees or fuel must not prevent prospecting.
+    boolean provision(Player p){
+        if(p.getLocation().getBlock().getLightFromSky()<12)return false;
+        List<Material> wood=boards(p);
+        if(wood.size()<12)for(ItemStack i:p.getInventory().getStorageContents()){
+            if(i==null || !Tag.LOGS.isTagged(i.getType()) || i.hasItemMeta())continue;
+            Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
+            if(plank!=null && Tag.PLANKS.isTagged(plank))return craft(p,plank,i.getType());
+        }
+        int picks=count(p,STONE_PICKAXE)+count(p,IRON_PICKAXE)+count(p,DIAMOND_PICKAXE)+count(p,NETHERITE_PICKAXE);
+        boolean spare=picks<2 && count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE)>=3;
+        boolean light=count(p,TORCH)<16 && count(p,COAL)+count(p,CHARCOAL)>0;
+        if((light || spare) && count(p,STICK)<2 && wood.size()>=2)
+            return craft(p,STICK,wood.get(0),null,null,wood.get(1));
+        if(light && count(p,STICK)>0)return craft(p,TORCH,count(p,COAL)>0?COAL:CHARCOAL,null,null,STICK);
+        if(spare && count(p,STICK)>=2 && (bench(p)!=null || count(p,CRAFTING_TABLE)>0 || wood.size()>=4))
+            return tools(p,wood,true);
+        return false;
     }
     boolean tick(Player p){
         task="wait";goal=null;move=false;

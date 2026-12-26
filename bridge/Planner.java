@@ -41,7 +41,11 @@ final class Planner {
     int revision(){return revision;}
     boolean executing(){return active() && blocked.isEmpty();}
     void provisioned(){if(wantsFood())done("Food in pack");}
+    boolean mining(){return Set.of("mine","iron","coal").contains(action());}
     boolean wantsFood(){return action().equals("food")&&retry==0;}
+    boolean building(Pavilion design){
+        return action().equals("pavilion") && blocked.isEmpty() && Pavilion.read(steps.peek()).equals(design);
+    }
     boolean active(){return !steps.isEmpty();}
     private String action(){return active()?steps.peek().get("action").getAsString():"mine";}
     JsonObject observation(){
@@ -79,6 +83,7 @@ final class Planner {
             (blocked.isEmpty()?"":" | blocked: "+blocked)+(result.isEmpty()?"":" | "+result);
     }
     private void save(){
+        if(plugin.builder!=null)plugin.builder.release(name);
         notes.paths.reset();
         revision++;idle=visitTicks=0;progress="";visited.clear();
         plugin.getConfig().set("planner."+name,observation().toString());
@@ -96,8 +101,12 @@ final class Planner {
             JsonObject step=e.getAsJsonObject();
             String a=step.get("action").getAsString();
             if(!RESOURCES.contains(a)&&!Crew.ERRANDS.contains(a)&&
-                !Set.of("visit","craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
+                !Set.of("pavilion","visit","craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
             Set<String> keys=new HashSet<>(Set.of("action"));
+            if(a.equals("pavilion")){
+                keys.addAll(Set.of("wood","roof"));
+                Pavilion.read(step);
+            }
             if(a.equals("visit")){
                 keys.add("site");
                 var id=step.getAsJsonPrimitive("site");
@@ -207,11 +216,27 @@ final class Planner {
         return ++idle>=60;
     }
     void tick(Player p,Work w){
+        if(action().equals("pavilion")){
+            if(!w.ready(p)){w.release();return;}
+            if(retry>0 && --retry>0)return;
+            if(!blocked.isEmpty()){blocked="";save();}
+            String outcome=plugin.builder.tick(name,p,w,Pavilion.read(steps.peek()));
+            if(outcome!=null){
+                w.release();
+                if(outcome.startsWith("Verified "))done(outcome);else fail(outcome);
+            }
+            return;
+        }
         if(!w.ready(p)){
             idle=0;
             // Don't continue queued movement or digging while hurt.
             w.work(p);
             return;
+        }
+        if(w.recovering() && (mining() || action().equals("surface") || action().equals("wood"))){
+            idle=0;
+            if(w.recover(p))return;
+            if(p.getLocation().getBlock().getLightFromSky()>=12){retry=failures=0;blocked="";save();}
         }
         if(action().equals("visit") && retry==0){
             String outcome=++visitTicks>NavigationGraph.MAX_STEPS*5 || stalled(p,w)?"Walking route stalled":
@@ -224,7 +249,7 @@ final class Planner {
         }
         if(retry>0){
             retry--;
-            if(!active() || action().equals("mine") || failures>=2){
+            if(!active() || action().equals("mine") || failures>=2 && !action().equals("surface") && !action().equals("wood")){
                 w.work(p);
                 if(!active() && !progress.isEmpty() && !progress.equals(w.progressMark())){
                     blocked="";failures=retry=0;save();return;
@@ -239,6 +264,7 @@ final class Planner {
         }
         String a=action();
         if(stalled(p,w)){
+            if(mining())w.blockedMining(p);
             w.changeRoute();
             fail("no progress for 15 active seconds. "+w.status());
             return;
@@ -273,6 +299,8 @@ final class Planner {
         }else if(a.equals("surface")?p.getLocation().getBlock().getLightFromSky()>=12:Gear.bench(p)!=null){
             w.release();done("Reached "+a);return;
         }
-        if(!w.step(p,a)){w.release();fail("No safe way to reach "+a+" with current supplies");}
+        if(!w.step(p,a)){
+            if(mining() || a.equals("surface") || a.equals("wood"))w.blockedMining(p);
+            w.release();fail("No safe way to reach "+a+" with current supplies");}
     }
 }

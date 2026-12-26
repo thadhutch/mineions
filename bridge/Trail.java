@@ -19,6 +19,22 @@ final class Trail {
         return Math.max(Math.abs(dest.getY()-b.getY()),
             Math.abs(dest.getX()-b.getX())+Math.abs(dest.getZ()-b.getZ()));
     }
+    // Reserve both body cells and the extra jump clearance above a stair.
+    // In open terrain a workstation is fine, but never close a narrow passage.
+    static boolean passage(Block spot){
+        for(int offset=0;offset<=2;offset++){
+            Block stand=spot.getRelative(0,-offset,0);
+            if(!Work.safe(stand))continue;
+            int exits=0;
+            for(int[] d:DIR){
+                Block side=stand.getRelative(d[0],0,d[1]);
+                if(Work.safe(side.getRelative(0,1,0)) || Work.safe(side.getRelative(0,-1,0)))return true;
+                if(Work.safe(side))exits++;
+            }
+            if(offset<2 && exits<=2)return true;
+        }
+        return false;
+    }
     static int supplies(Player p){
         int n=0;
         for(ItemStack item:p.getInventory().getStorageContents())

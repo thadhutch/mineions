@@ -1,0 +1,8 @@
+name: Workshop
+main: lab.Workshop
+version: '1.0'
+api-version: '1.21'
+depend: [fakeplayer]
+commands:
+  workshop:
+    description: Local survival construction lab

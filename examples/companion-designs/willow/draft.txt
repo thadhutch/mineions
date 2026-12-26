@@ -1,0 +1,120 @@
+{"name":"Hearthseed Hollow","idea":"Willow's grower's cottage: a timber-framed hall and a front-gabled entry wing under spruce roofs. A teal copper greenhouse leans on the west side, and a slate-capped lookout tower holds a lantern so the way home is always visible. Kitchen gardens, a porch and lamplit paths surround it.","angle":-0.5}
+```js
+const DK='dark_oak_log';
+function wall(x1,z1,x2,z2,h){
+ fill(x1,0,z1,x2,0,z2,'stone_bricks');
+ for(let y=1;y<=h;y++)for(let x=x1;x<=x2;x++)for(let z=z1;z<=z2;z++){
+  if(x>x1&&x<x2&&z>z1&&z<z2)continue;
+  const ex=x==x1||x==x2,ez=z==z1||z==z2;
+  const post=(ex&&ez)||(ez&&(x-x1)%3==0)||(ex&&(z-z1)%3==0);
+  put(x,y,z,post?DK:y==1?'cobblestone':'white_terracotta',post?{axis:'y'}:{});
+ }
+ for(let x=x1;x<=x2;x++){put(x,h,z1,DK,{axis:'x'});put(x,h,z2,DK,{axis:'x'});}
+ for(let z=z1+1;z<z2;z++){put(x1,h,z,DK,{axis:'z'});put(x2,h,z,DK,{axis:'z'});}
+}
+function roofX(x1,x2,z1,z2,yb,m){
+ const a=z1-1,b=z2+1;
+ for(let i=0;a+i<=b-i;i++){const y=yb+i;
+  for(let x=x1-1;x<=x2+1;x++){
+   if(a+i==b-i)put(x,y,a+i,m+'_slab',{type:'bottom'});
+   else{put(x,y,a+i,m+'_stairs',{facing:'south',half:'bottom'});put(x,y,b-i,m+'_stairs',{facing:'north',half:'bottom'});}
+  }
+  if(i>0)for(let z=z1+i;z<=z2-i;z++){put(x1,y,z,'spruce_planks');put(x2,y,z,'spruce_planks');}
+ }
+}
+function roofZ(x1,x2,zs,ze,yb,m,gz){
+ const a=x1-1,b=x2+1;
+ for(let i=0;a+i<=b-i;i++){const y=yb+i;
+  for(let z=zs;z<=ze;z++){
+   const pp=(x,f)=>{if(get(x,y,z)=='air')put(x,y,z,f?m+'_stairs':m+'_slab',f?{facing:f,half:'bottom'}:{type:'bottom'});};
+   if(a+i==b-i)pp(a+i);else{pp(a+i,'east');pp(b-i,'west');}
+  }
+  if(i>0)for(let x=x1+i;x<=x2-i;x++)put(x,y,gz,'spruce_planks');
+ }
+}
+function door(x,z,f){put(x,1,z,'spruce_door',{half:'lower',facing:f});put(x,2,z,'spruce_door',{half:'upper',facing:f});}
+function win(x,z,y1,y2){for(let y=y1;y<=y2;y++)put(x,y,z,'glass_pane');}
+// main hall + entry wing
+wall(-6,-4,3,4,4);wall(0,1,6,8,4);
+fill(-5,1,-3,2,4,3,'air');fill(1,1,2,5,4,7,'air');
+fill(-5,0,-3,2,0,3,'spruce_planks');fill(1,0,2,5,0,7,'spruce_planks');
+roofX(-6,3,-4,4,4,'spruce');
+roofZ(0,6,2,10,4,'spruce',8);
+put(3,6,8,'glass_pane');put(3,6,0,'air');put(3,6,0,'glass_pane');
+// windows & shutters
+win(-4,4,2,3);win(-3,4,2,3);
+for(let y=2;y<=3;y++){put(-5,y,5,'spruce_trapdoor',{open:true,facing:'south'});put(-2,y,5,'spruce_trapdoor',{open:true,facing:'south'});}
+put(-4,0,5,'poppy');put(-3,0,5,'oxeye_daisy');
+win(-2,-4,2,3);win(-1,-4,2,3);win(3,-3,2,3);win(6,4,2,3);win(6,5,2,3);win(0,6,2,3);
+for(const x of [1,5]){put(x,2,8,'air');put(x,3,8,'air');win(x,7,2,3);put(x,1,8,'spruce_trapdoor',{open:true,facing:'south'});put(x,2,9,'air');}
+door(3,8,'south');
+// porch
+fill(0,0,9,6,0,10,'spruce_planks');
+for(const x of [0,6])fill(x,1,10,x,3,10,'spruce_fence');
+fill(0,4,10,6,4,10,DK,{axis:'x'});
+put(1,3,10,'spruce_stairs',{facing:'west',half:'top'});put(5,3,10,'spruce_stairs',{facing:'east',half:'top'});
+put(3,3,10,'lantern',{hanging:true});
+for(let x=2;x<=4;x++)put(x,0,11,'spruce_stairs',{facing:'north',half:'bottom'});
+put(1,1,9,'barrel');put(5,1,9,'potted_poppy');
+// interior
+for(const x of [-3,0]){fill(x,4,-3,x,4,3,DK,{axis:'z'});put(x,3,-1,'lantern',{hanging:true});put(x,3,2,'lantern',{hanging:true});}
+for(const x of [-5,-4]){put(x,1,-3,'red_bed',{part:'head',facing:'north'});put(x,1,-2,'red_bed',{part:'foot',facing:'north'});}
+put(-2,1,-3,'chest',{facing:'south'});put(-1,1,-3,'chest',{facing:'south'});
+put(0,1,-3,'barrel');put(0,2,-3,'barrel');put(1,1,-3,'crafting_table');
+put(2,1,-3,'furnace',{facing:'west'});put(2,1,-2,'furnace',{facing:'west'});
+put(-5,1,3,'bookshelf');put(-5,2,3,'bookshelf');put(-5,1,1,'bookshelf');
+fill(-3,1,-1,0,1,1,'red_carpet');
+put(5,1,3,'barrel');put(5,1,4,'barrel');put(5,2,3,'potted_poppy');put(1,1,7,'chest',{facing:'east'});
+put(5,1,7,'lantern');
+// chimney
+fill(4,0,-2,5,10,-1,'cobblestone');fill(4,11,-2,5,11,-1,'stone_bricks');
+// lookout tower
+wall(-10,-5,-7,-2,9);fill(-10,1,-5,-7,3,-2,'stone_bricks');fill(-10,1,-5,-7,1,-2,'mossy_cobblestone');
+fill(-9,1,-4,-8,9,-3,'air');fill(-9,0,-4,-8,0,-3,'spruce_planks');fill(-9,5,-4,-8,5,-3,'spruce_planks');
+for(let y=1;y<=8;y++)put(-9,y,-4,'ladder',{facing:'east'});
+door(-6,-3,'east');put(-7,1,-3,'air');put(-7,2,-3,'air');
+win(-9,-2,6,7);win(-8,-2,6,7);win(-10,-3,7,7);win(-8,-5,7,7);win(-7,-4,7,7);
+put(-8,6,-3,'lantern');
+for(let i=0;i<3;i++){const y=10+i,xa=-11+i,xb=-6-i,za=-6+i,zb=-1-i;
+ for(let x=xa;x<=xb;x++)for(let z=za;z<=zb;z++){
+  if(i==2){put(x,y,z,'deepslate_tile_slab',{type:'bottom'});continue;}
+  let f=z==za?'south':z==zb?'north':x==xa?'east':x==xb?'west':null;
+  put(x,y,z,f?'deepslate_tile_stairs':'spruce_planks',f?{facing:f,half:'bottom'}:{});
+ }}
+put(-9,13,-4,'lightning_rod');put(-8,13,-3,'lantern');
+// greenhouse
+fill(-12,0,0,-7,0,5,'mossy_cobblestone');
+const ry=x=>4+Math.floor((x+13)/3);
+for(let x=-12;x<=-7;x++)for(const z of [0,5])for(let y=1;y<ry(x);y++)put(x,y,z,(x==-12&&y<4)?'spruce_log':'glass_pane',{axis:'y'});
+for(let z=1;z<=4;z++)for(let y=1;y<=3;y++)put(-12,y,z,'glass_pane');
+for(let x=-13;x<=-7;x++)for(let z=-1;z<=6;z++)put(x,ry(x),z,'oxidized_cut_copper_stairs',{facing:'east',half:'bottom'});
+fill(-11,0,1,-8,0,3,'farmland');fill(-11,0,4,-7,0,4,'spruce_planks');fill(-7,0,1,-7,0,4,'spruce_planks');
+put(-9,0,2,'water');
+for(let x=-11;x<=-8;x++)for(let z=1;z<=3;z++)if(get(x,0,z)=='farmland')put(x,1,z,'wheat');
+put(-11,1,4,'potted_poppy');put(-10,1,4,'barrel');
+door(-9,5,'south');door(-6,2,'west');
+put(-7,3,1,'lantern',{hanging:false});
+// grounds: paths
+for(let z=12;z<=14;z++)for(let x=2;x<=4;x++)put(x,-1,z,'dirt_path');
+for(let x=-9;x<=8;x++)put(x,-1,12,'dirt_path');
+for(let z=6;z<=11;z++)put(-9,-1,z,'dirt_path');
+for(let z=5;z<=11;z++)put(7,-1,z,'dirt_path');
+for(const [x,z] of [[1,13],[5,13],[-8,8]]){fill(x,0,z,x,1,z,'spruce_fence');put(x,2,z,'lantern');}
+// kitchen garden
+for(let x=8;x<=13;x++)for(let z=1;z<=9;z++){
+ if(x==8||x==13||z==1||z==9)put(x,0,z,'spruce_fence');
+ else{put(x,-1,z,z==5?'water':'farmland');if(z!=5)put(x,0,z,'wheat');}
+}
+put(8,0,5,'spruce_fence_gate',{facing:'west'});
+// bench, flowers, woodpile
+put(-4,0,8,'spruce_stairs',{facing:'south',half:'bottom'});put(-3,0,8,'spruce_stairs',{facing:'south',half:'bottom'});
+const fl=['poppy','oxeye_daisy','allium','short_grass'];
+[[-1,6],[-2,9],[-5,10],[-12,7],[-6,13],[9,11],[12,12],[-1,13],[6,6],[-13,2],[10,-3],[-3,-7]].forEach((p,i)=>put(p[0],0,p[1],fl[i%4]));
+fill(-12,0,-5,-11,1,-3,'spruce_log',{axis:'z'});
+// trees
+function tree(x,z,h,lf){
+ for(let r=2,y=h-4;y<=h;y++,r=Math.max(0,r-(y%2)))for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)if(Math.abs(dx)+Math.abs(dz)<=r+1)put(x+dx,y,z+dz,lf);
+ put(x,h+1,z,lf);fill(x,0,z,x,h-1,z,lf=='oak_leaves'?'oak_log':'spruce_log',{axis:'y'});
+}
+tree(-12,11,7,'spruce_leaves');tree(11,-7,6,'oak_leaves');tree(-3,-9,8,'spruce_leaves');tree(12,12,5,'oak_leaves');
+```

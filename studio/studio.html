@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Woodland cottages • Mineions</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,inherit)}
+nav,.tools,.line,.actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--border,#a5a59a88);border-radius:9px;cursor:pointer;padding:7px 11px}
+option{background:var(--background,white);color:var(--foreground,black)}
+nav button{flex:1;font-weight:550;padding:10px 4px}
+button[aria-pressed=true]{background:#215a49;color:white;border-color:#215a49}
+figure{margin:10px 0;position:relative;background:radial-gradient(ellipse at 50% 40%,#fffae9,#e5e9d9 78%,#d7e2d3);border-radius:16px;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(330px,74vw,550px);touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}#light{position:absolute;top:10px;right:12px;font-size:12px;background:#ffffefd9;color:#28463d;border:0}
+figure.night{background:radial-gradient(ellipse at 50% 40%,#414e6e,#202d48 78%,#19283c)}
+.night #hint,.night #tag{color:#d8e2ea}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px}
+.zoom button{color:#28463d;background:#fffef3e3;border:0;font-size:17px;width:34px;padding:4px}
+#tag{position:absolute;left:15px;top:14px;font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1.6px;color:#385a4c;pointer-events:none}
+#hint{position:absolute;left:15px;bottom:14px;color:#476052;font-size:12px;pointer-events:none}
+.line{justify-content:space-between;margin:10px 0}.tools{gap:5px}.tools button{padding:6px 10px}
+p{margin:9px 0}details{border-top:1px solid var(--border,#aaa6);padding:10px 0}
+summary{cursor:pointer;font-weight:550}.actions{margin-top:10px}
+#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px 14px;margin:10px 0;font-size:13px}
+#counts div{display:flex;justify-content:space-between;border-bottom:1px solid var(--border,#aaa5);padding:3px}
+small{opacity:.75}input{accent-color:#215a49;max-width:125px}label{display:inline-flex;align-items:center;gap:5px}
+@media(max-width:480px){body{font-size:13px}nav button{font-size:12px}.tools button{padding:5px 8px}#hint{font-size:11px}}
+</style>
+<nav id="choices"></nav>
+<figure><canvas aria-label="Rotatable block model of a woodland cottage"></canvas><span id="tag"></span>
+<button id="light">Dusk</button><span id="hint">Drag to orbit</span><div class="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="reset" aria-label="Reset camera">↺</button></div></figure>
+<div class="line"><div class="tools" id="views"></div><label>Palette <select id="palette"></select></label></div>
+<p id="note"></p><div id="crew"></div>
+<div class="line"><strong id="stats"></strong><label>Layer <input type="range" min="0" max="17" value="17" id="level"><output id="num">All</output></label></div>
+<details><summary>Materials, design checks and blueprint</summary><div class="actions"><label>Hall width <select id="width"></select></label><label>Hall depth <select id="depth"><option>9</option><option>11</option></select></label><label>Wing depth <select id="extension"><option>3</option><option>4</option><option>5</option></select></label><button id="save">Export JSON</button></div><p><small>Design estimate. Includes fittings and garden, excludes terrain, trees, scaffolding and tool wear. The current survival plugin supports pavilions only.</small></p><p id="review"></p><div id="counts"></div></details>
+<script>
+/* ENGINE */
+const el=id=>document.getElementById(id),canvas=document.querySelector('canvas'),view=renderer(canvas)
+let angle=-.54,pitch=.47,zoom=1.12,index=0,plan,audit,cut=17,mode='Exterior',drawing=false,night=false
+function draw(fast=false){view.draw(angle,pitch,zoom,fast,night)}
+el('light').onclick=()=>{
+ night=!night
+ canvas.parentNode.classList.toggle('night',night)
+ el('light').textContent=night?'Daylight':'Dusk'
+ draw()
+}
+function orbit(a,p,z){angle=a;pitch=p;zoom=z;draw()}
+function show(){
+ let blocks=plan.blocks
+ const crew=mode==='Crew'
+ el('crew').replaceChildren()
+ if(crew){
+   blocks=blocks.map(b=>({...b}))
+   for(const role of ['Alder','Willow']){
+     const ids=audit.tasks.flatMap(task=>task[role])
+     for(const i of ids)blocks[i].crew=role.toLowerCase()
+     const badge=document.createElement('strong')
+     badge.style.cssText='display:inline-block;margin:2px 16px 3px 0;padding-left:8px;border-left:10px solid '+(role==='Alder'?'#3d799d':'#e4954c')
+     badge.textContent=role+' · '+ids.length+' cells'
+     el('crew').append(badge)
+   }
+ }
+ el('note').textContent=crew?'Alder leads foundations and framing. Willow handles fittings and planting. They split the walls, loft and roof by side.':plan.brief.note
+ view.load([...plan.site.filter(b=>(mode==='Exterior'||mode==='Slice')||!b.id.startsWith('spruce')), ...blocks.filter(b=>b.y<=cut)])
+ el('num').value=cut===17?'All':String(cut)
+ el('level').value=cut
+ for(const b of el('views').children)b.setAttribute('aria-pressed',mode===b.textContent)
+ draw()
+}
+function changeMode(next){
+ mode=next
+ cut=mode==='Ground floor'?3:mode==='Loft'?7:17
+ angle=mode==='Plan'?0:index===1?.54:-.54;pitch=['Exterior','Crew'].includes(mode)?.44:mode==='Plan'?1.569:1.12;zoom=['Exterior','Crew'].includes(mode)?1.04:mode==='Plan'?.93:1.08
+ show()
+}
+function build(){
+ const b={...briefs[index],palette:el('palette').value,width:+el('width').value,depth:+el('depth').value,extension:+el('extension').value}
+ plan=design(b)
+ audit=review(plan)
+ el('review').textContent=audit.issues.length?'Check '+audit.issues.join(', '):'Layout checks passed for foundations, lantern supports, the irrigated plot, workshop access, stair clearance and both beds.'
+ el('tag').textContent='0'+(index+1)+'  /  '+b.name.toUpperCase()
+ el('note').textContent=b.note
+ el('stats').textContent=b.width+' × '+(b.depth+b.extension)+' footprint  ·  '+plan.blocks.length.toLocaleString()+' cells'
+ el('counts').replaceChildren()
+ for(const [id,n] of Object.entries(plan.materials).sort((a,b)=>b[1]-a[1])){
+   const div=document.createElement('div'),v=document.createElement('strong')
+   v.textContent=n;div.append(id.replaceAll('_',' '),v);el('counts').append(div)
+ }
+ show()
+}
+function choose(i){
+ index=i
+ const b=briefs[i]
+ el('palette').value=b.palette
+ el('depth').value=b.depth
+ el('extension').value=b.extension
+ el('width').replaceChildren(...[13,15,17,19].filter(w=>b.form!=='court'||w>=17).map(w=>new Option(w,w)))
+ el('width').value=b.width
+ for(const [k,button] of [...el('choices').children].entries())button.setAttribute('aria-pressed',i===k)
+ build();changeMode('Exterior')
+}
+function button(parent,label,action){
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;el(parent).append(b)
+}
+briefs.forEach((b,i)=>button('choices',b.name,()=>choose(i)))
+for(const name of ['Exterior','Ground floor','Loft','Plan','Crew'])button('views',name,()=>changeMode(name))
+for(const p of Object.keys(palettes))el('palette').add(new Option(p,p))
+for(const id of ['palette','width','depth','extension'])el(id).onchange=build
+el('level').oninput=e=>{cut=+e.target.value;if(mode!=='Crew')mode='Slice';show()}
+el('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({...plan,site:undefined,audit},null,2)],{type:'application/json'}))
+ a.download=plan.brief.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+el('reset').onclick=()=>changeMode('Exterior')
+el('in').onclick=()=>orbit(angle,pitch,Math.min(3,zoom*1.2))
+el('out').onclick=()=>orbit(angle,pitch,Math.max(.6,zoom/1.2))
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{
+ if(!canvas.hasPointerCapture(e.pointerId))return
+ angle+=e.movementX*.009;pitch=Math.max(.04,Math.min(1.569,pitch+e.movementY*.008))
+ if(!drawing){drawing=true;requestAnimationFrame(()=>{draw(canvas.hasPointerCapture(e.pointerId));drawing=false})}
+}
+canvas.onlostpointercapture=()=>draw()
+choose(0);new ResizeObserver(()=>draw()).observe(canvas)
+</script></html>

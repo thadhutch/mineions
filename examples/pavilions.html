@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font:14px system-ui;color:var(--foreground,inherit)}
+nav,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+button{font:inherit;color:inherit;border:1px solid var(--border,#aaa8);background:transparent;border-radius:9px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{background:#235a4e;color:white;border-color:#235a4e}
+canvas{display:block;width:100%;height:365px;cursor:grab;touch-action:none;border-radius:14px;margin:12px 0;background:linear-gradient(#d9ebec,#f5f4df)}
+canvas:active{cursor:grabbing}
+small{opacity:.72} footer{justify-content:space-between} #bill{line-height:1.6;margin:10px 0}
+</style>
+<nav><button id="spruce">Kingfisher · Spruce</button><button id="birch">Sunburst · Birch</button></nav>
+<canvas aria-label="Rotatable scale model of a garden pavilion"></canvas>
+<footer><button id="roof">Hide roof</button><button id="turn">Rotate 90°</button><small>Drag to orbit</small></footer>
+<div id="bill"></div>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),el=id=>document.getElementById(id)
+const designs={spruce:'SPPPS/PPSPP/PSSSP/PPSPP/SPPPS',birch:'SSPSS/SPPPS/PPSPP/SPPPS/SSPSS'}
+let wood='spruce',covered=true,angle=.65,pitch=.49
+const textures={}
+function texture(kind){
+ if(textures[kind])return textures[kind]
+ const tile=document.createElement('canvas');tile.width=tile.height=16
+ const g=tile.getContext('2d')
+ let seed=118
+ function noise(){seed=(seed*16807)%2147483647;return seed/2147483647}
+ const base={grass:[137,175,87],soil:[133,98,67],stone:[150,150,145],spruce:[166,118,69],birch:[225,199,141],trunk:[89,60,40],bark:[224,221,207],end:[187,146,90]}[kind]
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+  let d=(noise()-.5)*27
+  if(kind==='stone'){
+   const row=Math.floor(y/4),col=(x+row*3)%8
+   d+=y%4===0||col===0?-48:y%4===1?21:Math.sin(row*32+Math.floor((x+row*3)/8))*19
+  }else if(kind==='spruce'||kind==='birch'){
+   d+=y%4===3||x===(Math.floor(y/4)*7+3)%16?-45:y%4===0?14:0
+  }else if(kind==='trunk')d+=Math.sin(x*9)*17
+  else if(kind==='bark'&&(x+3*y)%13<4&&y%3===0)d-=145
+  else if(kind==='end')d-=Math.floor(Math.max(Math.abs(x-7.5),Math.abs(y-7.5)))%3===1?26:0
+  else if(kind==='soil'&&y<2)d+=23
+  g.fillStyle='rgb('+base.map(c=>c+d).join(',')+')';g.fillRect(x,y,1,1)
+ }
+ return textures[kind]=tile
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(3,window.devicePixelRatio||1)
+ canvas.width=w*r;canvas.height=h*r;ctx.scale(r,r);ctx.imageSmoothingEnabled=false
+ const c=Math.cos(angle),s=Math.sin(angle),v=Math.sin(pitch),u=Math.cos(pitch)
+ const k=Math.min(w/10.8,(h-24)/(8.5*v+4.6*u))
+ function project(x,y,z){return [w/2+k*(x*c-z*s),h/2+k*((x*s+z*c)*v-(y-1.23)*u)]}
+ function face(a,b,d,t,shade){
+  const [x,y]=project(...a),[i,j]=project(...b),[m,n]=project(...d)
+  ctx.save();ctx.transform(i-x,j-y,m-x,n-y,x,y)
+  ctx.drawImage(texture(t),-.003,-.003,1.006,1.006)
+  ctx.fillStyle='rgba(24,27,32,'+shade+')';ctx.fillRect(0,0,1,1)
+  ctx.restore()
+ }
+ const blocks=[]
+ for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)blocks.push([x,-1,z,'grass'])
+ for(const x of [-1,1]){
+  blocks.push([x,0,-2,'stone'])
+  for(const z of [-1,1])blocks.push([x,0,z,'stone'],[x,1,z,'log'],[x,2,z,'log'])
+ }
+ const pattern=designs[wood].split('/').join('')
+ if(covered)Array.from(pattern,(ch,i)=>blocks.push([i%5-2,3,Math.floor(i/5)-2,ch==='S'?'stone':wood]))
+ blocks.sort(([x,y,z],[a,b,d])=>(y-b)*v+((x-a)*s+(z-d)*c)*u)
+ for(const [X,y,Z,t] of blocks){
+  const x=X-.5,z=Z-.5,A=x+(s>0?1:0),B=z+(c>0?1:0),Y=y+1
+  const side=t==='grass'?'soil':t==='log'?(wood==='birch'?'bark':'trunk'):t
+  face([A,Y,z],[A,Y,z+1],[A,y,z],side,.32)
+  face([x,Y,B],[x+1,Y,B],[x,y,B],side,.13)
+  face([x,Y,z],[x+1,Y,z],[x,Y,z+1],t==='log'?'end':t,t==='grass'&&covered&&Math.max(Math.abs(X),Math.abs(Z))<3?.26:0)
+ }
+ for(const key in designs)el(key).setAttribute('aria-pressed',wood===key)
+ el('roof').textContent=covered?'Hide roof':'Show roof'
+ const stone=pattern.split('S').length-1
+ el('bill').textContent='39 blocks  ·  '+(6+stone)+' cobblestone  ·  8 '+wood+' logs  ·  '+(25-stone)+' '+wood+' planks'
+}
+for(const key in designs)el(key).onclick=()=>{wood=key;draw()}
+el('roof').onclick=()=>{covered=!covered;draw()}
+el('turn').onclick=()=>{angle+=Math.PI/2;draw()}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.012;pitch=Math.max(.07,Math.min(1.48,pitch+e.movementY*.008));draw()}}
+new ResizeObserver(draw).observe(canvas);draw()
+</script></html>

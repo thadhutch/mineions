@@ -1,0 +1,101 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alder & Willow • Design lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,inherit)}
+nav,.row,.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;color:inherit;background:transparent;border:1px solid var(--border,#aaa8);border-radius:9px;padding:7px 11px}
+button[aria-pressed=true]{background:#215a49;border-color:#215a49;color:#fff}
+nav button{flex:1;text-align:left;line-height:1.3;font-size:16px;font-weight:600}
+nav small{display:block;letter-spacing:1.6px;font-size:10px;text-transform:uppercase;margin:2px 0 4px;opacity:.8}
+figure{margin:10px 0;position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,#fff9e7,#e3ead9 78%,#d6e1d2)}
+figure.night{background:radial-gradient(ellipse at 50% 40%,#414e6e,#202d48 78%,#19283c)}
+canvas{display:block;width:100%;height:clamp(330px,75vw,565px);touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}.zoom{position:absolute;bottom:12px;right:12px;display:flex;gap:5px}
+figure button{background:#fffef1ed;color:#224b41;border:none;font-size:16px;min-width:35px;padding:6px}
+#light{position:absolute;right:12px;top:12px;font-size:13px;padding:6px 12px}
+#badge,#hint{position:absolute;left:14px;color:#305347;pointer-events:none;font-size:12px}
+#badge{top:15px;font:600 11px ui-monospace,monospace;letter-spacing:1.3px}#hint{bottom:16px}.night span{color:#dbeadb!important}
+.row{justify-content:space-between;margin:10px 0}label{display:inline-flex;gap:4px;align-items:center}input{width:105px;accent-color:#215a49}
+p{margin:9px 0}details{border-top:1px solid var(--border,#aaa6);padding:9px 0}
+summary{cursor:pointer}#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 16px;margin:12px 0;font-size:13px}#counts div{display:flex;justify-content:space-between}
+@media(max-width:500px){body{font-size:13px}nav button{font-size:14px}button{padding:6px 8px}}
+</style>
+<nav id="names"></nav>
+<figure><canvas aria-label="Orbit the selected agent's original home"></canvas><span id="badge"></span><button id="light">Dusk</button><span id="hint">Drag to orbit</span><div class="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="home" aria-label="Restore camera">↺</button></div></figure>
+<div class="row"><div class="tools" id="modes"></div><label>Layer <input type="range" min="-1" max="19" value="19" id="level"><output id="num">All</output></label></div>
+<p id="idea"></p>
+<div class="row"><div class="tools"><button id="draft">First draft</button><button id="review">Revised</button></div><strong id="count"></strong></div>
+<details><summary>Designer’s review and block counts</summary><p id="revision"></p><button id="save">Export model</button><div id="counts"></div></details>
+<script>
+/* RENDERER */
+const artists=/* DATA */
+const el=id=>document.getElementById(id),canvas=document.querySelector('canvas'),view=renderer(canvas)
+let index=0,label='review',mode='Exterior',angle,pitch,zoom,night=false,cut=19,dragging=false
+const model=()=>artists[index][label]
+function draw(fast=false){view.draw(angle,pitch,zoom,fast,night)}
+function show(){
+ const {cells}=model()
+ view.load(cells.filter(b=>b.y<=cut))
+ el('num').value=cut===19?'All':String(cut)
+ el('level').value=cut
+ for(const b of el('modes').children)b.setAttribute('aria-pressed',mode===b.textContent)
+ draw()
+}
+function camera(next){
+ mode=next
+ angle=mode==='Plan'?0:model().meta.angle+(mode==='Rear'?Math.PI:0)
+ pitch=mode==='Plan'?1.569:mode==='Inside'?1.19:.42
+ zoom=mode==='Plan'?.86:mode==='Inside'?1.1:.9
+ cut=mode==='Inside'?3:19
+ show()
+}
+function choose(i,stage){
+ index=i;label=stage
+ const a=artists[i],m=model()
+ for(const [k,b] of [...el('names').children].entries())b.setAttribute('aria-pressed',i===k)
+ for(const id of ['draft','review'])el(id).setAttribute('aria-pressed',label===id)
+ el('idea').textContent=m.meta.idea
+ el('revision').textContent=a.review.meta.revision||''
+ el('count').textContent=m.cells.filter(b=>!b.natural).length.toLocaleString()+' designed cells'
+ el('badge').textContent=a.name.toUpperCase()+'   /   '+(label==='draft'?'DRAFT':'REVISED')
+ el('counts').replaceChildren()
+ for(const [name,n] of Object.entries(m.items).sort((a,b)=>b[1]-a[1])){
+   const row=document.createElement('div'),value=document.createElement('strong')
+   value.textContent=n;row.append(name.replaceAll('_',' '),value);el('counts').append(row)
+ }
+ camera('Exterior')
+}
+for(const [i,a] of artists.entries()){
+ const b=document.createElement('button'),author=document.createElement('small')
+ author.textContent=a.name;b.append(author,a.review.meta.name);b.onclick=()=>choose(i,'review');el('names').append(b)
+ for(const key of ['draft','review']){
+   const m=a[key]
+   m.cells=m.rows.flatMap(([id,state,natural,coords])=>{
+     const out=[]
+     for(let j=0;j<coords.length;j+=3)out.push({id,state,natural,x:coords[j],y:coords[j+1],z:coords[j+2]})
+     return out
+   })
+ }
+}
+for(const name of ['Exterior','Rear','Inside','Plan']){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>camera(name);el('modes').append(b)
+}
+el('level').oninput=e=>{cut=+e.target.value;mode='Slice';show()}
+for(const key of ['draft','review'])el(key).onclick=()=>choose(index,key)
+el('light').onclick=()=>{night=!night;canvas.parentNode.classList.toggle('night',night);el('light').textContent=night?'Daylight':'Dusk';draw()}
+el('save').onclick=()=>{
+ const a=document.createElement('a'),{meta,cells}=model()
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({author:artists[index].name,meta,cells})],{type:'application/json'}))
+ a.download=artists[index].name+'-'+label+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+el('home').onclick=()=>camera('Exterior')
+el('in').onclick=()=>{zoom=Math.min(3,zoom*1.2);draw()}
+el('out').onclick=()=>{zoom=Math.max(.6,zoom/1.2);draw()}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{
+ if(!canvas.hasPointerCapture(e.pointerId))return
+ angle+=e.movementX*.009;pitch=Math.max(.04,Math.min(1.569,pitch+e.movementY*.008))
+ if(!dragging){dragging=true;requestAnimationFrame(()=>{draw(canvas.hasPointerCapture(e.pointerId));dragging=false})}
+}
+canvas.onlostpointercapture=()=>draw()
+choose(0,'review');new ResizeObserver(()=>draw()).observe(canvas)
+</script></html>

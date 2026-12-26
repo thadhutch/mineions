@@ -1,0 +1,68 @@
+{
+  "alder": {
+    "calls": [
+      {
+        "turn": "draft",
+        "agent": "alder",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      {
+        "turn": "review",
+        "agent": "alder",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      {
+        "turn": "repair",
+        "agent": "alder",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      {
+        "turn": "repair-2",
+        "agent": "alder",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      }
+    ],
+    "finalCells": 1533
+  },
+  "willow": {
+    "calls": [
+      {
+        "turn": "draft",
+        "agent": "willow",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      {
+        "turn": "review",
+        "agent": "willow",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      },
+      {
+        "turn": "repair",
+        "agent": "willow",
+        "models": [
+          "claude-haiku-5-5",
+          "claude-opus-5-5"
+        ]
+      }
+    ],
+    "finalCells": 1412
+  }
+}

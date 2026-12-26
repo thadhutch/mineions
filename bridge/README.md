@@ -70,11 +70,35 @@ The search examines up to 2,400 nodes within 40 blocks on each horizontal
 axis. Mobs, missing supplies and broken passages can still interrupt travel.
 
 The plugin records a shared mine landing and an individual return point
-when starting a timber trip. A miner aims for at least 12 spare planks
-before going back. If no route to the old position remains, the miner
+when starting a timber trip. A miner aims for 12 spare planks before going back and can return with eight after harvesting timber. If no route to the old position remains, the miner
 can resume prospecting elsewhere. A companion looking for iron checks
 for a usable route to a deeper teammate or a known landing before cutting
 another branch.
+
+### Mining and recovery
+
+The worker records its last outdoor approach, underground landing and branch
+direction in the plugin config. At Y16 and below the normal pattern is a
+24-block gallery and a three-block crosscut before turning back. Hazards,
+protected builds and the work boundary can shorten a gallery. Miners favor
+exposed ore next to the last iron block and can cut calcite, packed ice and
+dripstone blocks. They still require line of sight and a suitable tool.
+
+At the surface miners look for food, spare wood and materials for two picks
+and 16 torches. These targets are best effort so a missing resource does
+not strand a healthy miner at the entrance. Explicit iron steps use the
+same preparations and tool replacement as ordinary mining.
+
+After repeated underground failures the worker looks for a route out,
+including repairable stairs. It can reclaim a nearby table or idle empty
+furnace recorded as its own, then cut ascending stairs with up to 96 cuts
+within the shift limit. Older stations without a recorded owner stay
+protected. Workstations avoid narrow passages and jump clearance.
+Recovery can still stop at hazards, protected construction, missing tools
+or the excavation limit. Ladders are not a supported travel action.
+
+Run `python3 lab/mining_check.py` on a fresh, isolated hill lab with the
+two NPCs online. It changes terrain and inventory only in that lab.
 
 ## Conversation and teamwork
 

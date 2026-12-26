@@ -1,0 +1,9 @@
+{
+  "action": "plan",
+  "mode": "replace",
+  "goal": "Raise the Kingfisher rest pavilion together",
+  "steps": [
+    {"action": "pavilion", "wood": "spruce", "roof": "SPPPS/PPSPP/PSSSP/PPSPP/SPPPS"}
+  ],
+  "say": ""
+}

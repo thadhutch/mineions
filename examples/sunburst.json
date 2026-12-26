@@ -1,0 +1,9 @@
+{
+  "action": "plan",
+  "mode": "replace",
+  "goal": "Build the Sunburst birch pavilion",
+  "steps": [
+    {"action": "pavilion", "wood": "birch", "roof": "SSPSS/SPPPS/PPSPP/SPPPS/SSPSS"}
+  ],
+  "say": ""
+}

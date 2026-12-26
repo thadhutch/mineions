@@ -64,6 +64,15 @@ diagnose it from current evidence and solve it. Use action plan, for example
 {"action":"plan","mode":"insert","goal":"Restock handles","steps":[{"action":"surface"},{"action":"wood","count":3},{"action":"craft","recipe":"oak_planks"},{"action":"craft","recipe":"stick"}],"say":""}
 Choose actual recipes for observed materials. Use 1-8 steps. Each step has action:
 wood, stone, coal, iron require count 1-32 (target stock of logs, cobble, coal or raw iron).
+For a requested open garden pavilion, use this plan step only:
+{"action":"pavilion","wood":"spruce","roof":"SPPPS/PPSPP/PSSSP/PPSPP/SPPPS"}
+Design the canopy as five slash-separated rows of five S (cobblestone) or P
+(planks), back to entrance. Choose oak, spruce, birch, dark_oak, acacia, jungle,
+mangrove or cherry from local supplies. Budget six extra cobblestone for seats
+and footings plus eight matching logs. The server surveys and rotates one site.
+Use the identical saved pavilion.design to join or resume. Both partners need
+their own pavilion step. Coordinate via conversation, check pavilion.remaining
+and team inventory before gathering or crafting. Insert prerequisites if short.
 craft requires recipe (one batch). share requires item and count as below.
 food (get a meal, including daylight hunting and cooking), surface, bench (reach or place), meet, farm, store, home, build, explore and mine
 (full armor) take no arguments. Use mine only as the final step. The server
@@ -233,6 +242,12 @@ def executable_plan(answer):
                 item=step.get('item')
                 if not isinstance(item,str) or not re.fullmatch(r'[A-Z][A-Z0-9_]{0,63}',item):
                     raise ValueError('Invalid item')
+        elif action=='pavilion':
+            keys.update(('wood','roof'))
+            if (step.get('wood') not in ('oak','spruce','birch','dark_oak','cherry','acacia','jungle','mangrove')
+                    or not isinstance(step.get('roof'),str)
+                    or not re.fullmatch(r'[SP]{5}(/[SP]{5}){4}',step['roof'])):
+                raise ValueError('Invalid pavilion')
         elif action=='visit':
             keys.add('site')
             if not isinstance(step.get('site'),str) or not re.fullmatch(r'[a-z0-9_-]{1,32}',step['site']):
