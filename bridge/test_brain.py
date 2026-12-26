@@ -7,6 +7,7 @@ from bridge import brain
 
 class BrainTests(unittest.TestCase):
     def test_wrapped_decision(self):
+        self.assertEqual(brain.parse_decision('{"action":"report"}')['say'], '')
         decision = '{"action":"fight","say":"Cover me."}'
         self.assertEqual(brain.parse_decision('My decision: '+decision+' Done.'), json.loads(decision))
         for invalid in ['', 'no decision', decision+decision, '{"action":"console","say":""}']:
@@ -47,6 +48,27 @@ class BrainTests(unittest.TestCase):
             self.assertEqual(request['inventory'], {'BREAD':2})
             args = run.call_args.args[0]
             self.assertEqual(args[args.index('--tools')+1], '')
+
+    @patch('pathlib.Path.open',unittest.mock.mock_open())
+    @patch.dict(os.environ, {}, clear=True)
+    @patch('bridge.brain.subprocess.run')
+    def test_craft_protocol(self, run):
+        run.return_value.returncode=0
+        def decision(fields, **obs):
+            run.return_value.stdout=json.dumps({
+                'modelUsage':{'claude-opus-5-5':{}},
+                'result':json.dumps(dict(action='craft',say='',**fields))
+            })
+            return brain.decide(dict(name='Willow',**obs))
+        self.assertEqual(decision({'recipe':'minecraft:STONE_SWORD'})['recipe'],'stone_sword')
+        grid=[0,-1,-1,1,-1,-1,-1,-1,-1]
+        self.assertEqual(decision({'grid':grid})['grid'],grid)
+        for fields in [{'grid':[1]}, {'grid':[True]*9}, {'grid':[36]*9},
+                       {'recipe':'/give foo'}, {}]:
+            with self.assertRaises(ValueError):
+                decision(fields)
+        with self.assertRaises(ValueError):
+            decision({'recipe':'stick'},enemy='CREEPER')
 
     @patch.dict(os.environ, {'ANTHROPIC_API_KEY':'unwanted'})
     def test_no_api_fallback(self):

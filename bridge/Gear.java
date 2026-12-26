@@ -90,7 +90,7 @@ final class Gear {
     private static boolean accessible(Player p,Block b) {
         return b!=null && b.getWorld()==p.getWorld() && visible(p,b);
     }
-    private Block bench(Player p) {
+    static Block bench(Player p) {
         Block at=p.getLocation().getBlock();
         for(int y=-1;y<=2;y++)for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++) {
             Block b=at.getRelative(x,y,z);
@@ -122,6 +122,8 @@ final class Gear {
         for(int r=1;r<=3;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++)for(int y:new int[]{0,-1,1}){
             if(Math.max(Math.abs(x),Math.abs(z))!=r)continue;
             Block spot=feet.getRelative(x,y,z);
+            if(type==TORCH && (!spot.getRelative(0,-1,0).getType().isOccluding() ||
+                spot.getLightLevel()>8 || !spot.getType().isAir()))continue;
             if(plugin.camp(spot)||plugin.placed(spot)||!Work.safe(spot)||
                 (!spot.getType().isAir() && spot.getType()!=SNOW)||!p.hasLineOfSight(center(spot))||
                 !spot.getWorld().getNearbyEntities(center(spot),.75,.75,.75,e->e instanceof LivingEntity).isEmpty()||
@@ -132,6 +134,7 @@ final class Gear {
             Bukkit.getPluginManager().callEvent(event);
             if(event.isCancelled() || !event.canBuild()){old.update(true,false);continue;}
             inv.removeItem(item);
+            if(type==TORCH)plugin.light(spot);
             if(type==FURNACE){
                 Furnace f=(Furnace)spot.getState();
                 f.getPersistentDataContainer().set(owner,PersistentDataType.STRING,name);
@@ -145,6 +148,31 @@ final class Gear {
         }
         move=true;
         return request("wait","finding room for "+type);
+    }
+    private long checkLight;
+    boolean illuminate(Player p){
+        Block feet=p.getLocation().getBlock();
+        if(feet.getLightLevel()>7 || feet.getLightFromSky()>7 || p.getTicksLived()<checkLight)return false;
+        checkLight=p.getTicksLived()+20;
+        if(count(p,TORCH)>0)return place(p,TORCH);
+        Material fuel=count(p,COAL)>0?COAL:CHARCOAL;
+        if(count(p,fuel)==0)return false;
+        if(count(p,STICK)==0){
+            var planks=boards(p);
+            if(planks.size()<2)return false;
+            return craft(p,STICK,planks.get(0),null,null,planks.get(1));
+        }
+        return craft(p,TORCH,fuel,null,null,STICK);
+    }
+    boolean prepareBench(Player p,ItemStack[] spare){
+        int boards=0;
+        boolean table=false;
+        for(ItemStack it:spare)if(it!=null&&!it.isEmpty()&&!it.hasItemMeta()){
+            if(Tag.PLANKS.isTagged(it.getType()))boards+=it.getAmount();
+            if(it.getType()==CRAFTING_TABLE)table=true;
+        }
+        if(!table && (boards<4 || !makeBench(p,boards(p))))return false;
+        return place(p,CRAFTING_TABLE);
     }
     private boolean makeBench(Player p,List<Material> wood){
         if(count(p,CRAFTING_TABLE)>0)return place(p,CRAFTING_TABLE);

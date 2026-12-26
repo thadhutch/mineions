@@ -20,7 +20,8 @@ final class Work {
     private Block approachTarget, stepGoal, lastWaypoint;
     private int heading, routeAge, branchLength;
     private final Map<Block,Long> avoid=new HashMap<>();
-    private long prospectAt, escapeAt;
+    private long prospectAt, escapeAt, returnAt;
+    private Block lastMine;
     private int scanAt;
     private boolean returning, fleeing;
     private long evadeAt;
@@ -96,7 +97,7 @@ final class Work {
         if(plugin.placed(b)||plugin.camp(b)||!inside(b)) return true;
         for(int y=-1;y<=2;y++)for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
             Block a=b.getRelative(x,y,z);
-            if(artificial(a)||a.isLiquid()||DANGER.contains(a.getType())||
+            if((artificial(a)&&!(a.getType()==Material.TORCH && plugin.ownLight(a)))||a.isLiquid()||DANGER.contains(a.getType())||
                 (y>0 && a.getType().hasGravity())) return true;
         }
         return !b.getWorld().getNearbyEntities(b.getLocation().add(.5,1.6,.5),.49,.65,.49,
@@ -368,7 +369,9 @@ final class Work {
             Mineions.equip(p,i);
             if(!target.isPreferredTool(inv.getItemInMainHand())){abandon();return;}
         }else{
-            for(int i=0;i<9;i++) if(inv.getItem(i)==null){inv.setHeldItemSlot(i);break;}
+            int axe=Equipment.best(p,"AXE");
+            if(axe>=0)Mineions.equip(p,axe);
+            else for(int i=0;i<9;i++) if(inv.getItem(i)==null){inv.setHeldItemSlot(i);break;}
         }
         p.setRotation(eye.setDirection(ray).getYaw(),eye.getPitch());
         p.swingMainHand();
@@ -379,6 +382,7 @@ final class Work {
         if(!target.equals(base))claimed.remove(target);
         if(!wood){
             mined++;
+            lastMine=p.getLocation().getBlock();
             Block low=target.getRelative(0,-1,0);
             if(target.getY()<p.getLocation().getBlockY() && safe(target)){
                 Block step=target;
@@ -402,7 +406,7 @@ final class Work {
     private void origin(Player p){
         Block feet=p.getLocation().getBlock();
         if(home==null || home.getWorld()!=feet.getWorld()){
-            release();home=feet;previous=null;visited.clear();skipped.clear();approachTarget=null;
+            release();home=feet;lastMine=null;previous=null;visited.clear();skipped.clear();approachTarget=null;
         }
     }
     boolean approach(Player p,Block goal,double radius){
@@ -464,6 +468,7 @@ final class Work {
         if(target!=null){phase="breaking "+expected;dig(p);return;}
         if(!p.isOnGround())return;
         if(collect(p))return;
+        if(mined>0 && gear.illuminate(p)){phase="lighting tunnel";return;}
         if(gear.tick(p)){phase="crafting";return;}
         need=gear.need(p);
         if(need.equals("done")){phase="armored";return;}
@@ -498,6 +503,21 @@ final class Work {
         if(need.equals("stone") || need.equals("iron") && (now>=prospectAt || mined>=scanAt)){
             prospectAt=now+15000;scanAt=mined+6;
             if(seek(p,need))return;
+        }
+        // After a wood trip, return to the mine rather than wandering on grass.
+        if(feet.getLightFromSky()>8 && now>=returnAt &&
+           (need.equals("iron") || need.equals("coal"))){
+            returnAt=now+8000;
+            if(lastMine!=null && lastMine.getWorld()==feet.getWorld() &&
+               lastMine.getY()<feet.getY()-3 &&
+               path(feet,b->center(b).distanceSquared(center(lastMine))<=2)){
+                phase="returning to mine";return;
+            }
+            if(path(feet,b->!feet.equals(b) && b.getY()<=feet.getY() &&
+                STONE.contains(b.getRelative(0,-1,0).getType()) &&
+                !protectedSite(b.getRelative(0,-1,0)))){
+                phase="seeking stone slope";return;
+            }
         }
         if(!prospect(p)){
             if(descend(feet))return;

@@ -7,7 +7,7 @@ tools: Read
 For a live JSON message with "channel":"mineions", use only its inline
 observations. Return only {"action":"report","say":"short reply"} using
 follow, stay, guard, gather, mine or report for chat. For autonomous=true,
-choose stone, coal, rest, reroute or report. Work toward full iron armor. You may include a target key from reachableFaces. With an enemy choose fight, screen or retreat. Never use tools.
+choose stone, coal, rest, reroute or report. Work toward full iron armor. You may include a target key from reachableFaces. For chat or autonomous work you can also return craft or recipe with a recipe ID in "recipe", or craft with a nine-slot "grid". Prioritize a stone sword after your stone pick. With an enemy choose fight, screen or retreat. Never use tools.
 The instructions below apply only to the offline first-night exercise.
 
 You are Willow. Read only the named observation JSON under examples/ or

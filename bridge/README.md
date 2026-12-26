@@ -58,6 +58,27 @@ range. Combat, falls and moving hazards still pose risks.
 They can die, drop items, and attract mobs. Death messages save exact
 coordinates locally. Automatic respawns are limited to two per companion in five minutes. Use summon if needed.
 
+## Crafting and equipment
+
+Try `Alder, craft a stone sword` or `Willow, what do you need for a shield?`.
+Each noncombat observation includes inventory slots, available recipes, table
+access, common survival ingredients and relevant layouts. Opus can look up
+other recipes by ID. Paper supplies shaped and shapeless recipes at startup.
+Special recipes with dynamic inputs use an explicit grid. A recipe lookup
+does not start a gathering job for missing ingredients.
+
+The server checks the live inventory and crafting grid before each batch.
+Larger arrangements need a visible table. For a named recipe the companion
+can place one from inventory or make one from spare boards. The server
+calculates the output and leftovers. Both must fit in storage. This covers
+hand and crafting-table recipes. Other stations have separate rules, including
+the existing iron furnace routine.
+
+Local controls equip armor and shields, select weapons in combat, switch back
+to picks for stone and use axes for logs. Miners can craft torches from
+sticks and coal or charcoal, then place them on suitable dark tunnel floors.
+They may lack fuel or safe floor space. They avoid damaging the camp.
+
 ## Rebuild
 
 Use `sh bridge/build.sh` with Docker, eclipse-temurin:25-jdk, and the
@@ -83,3 +104,9 @@ Run `python3 lab/gear_check.py start` and check progress with
 `python3 lab/gear_check.py status`. Once both finish, `python3 lab/gear_check.py verify`
 checks every equipped slot. The separate `floor` scenario puts stone below
 foot level only. Run `verify-floor` once they upgrade their picks.
+
+Use `python3 lab/craft_check.py` to exercise the request queue with test
+decisions. Add `--opus` to use the signed-in CLI for the sword decision,
+which consumes plan usage. Run `python3 lab/equipment_check.py` for a
+controlled zombie encounter and a dark mining tunnel. Both scripts replace
+terrain and inventories inside the same isolated lab.
