@@ -205,3 +205,21 @@ eating take priority. A companion without food may need help to heal.
 Run `python3 lab/planner_check.py` in the isolated hillside lab to exercise
 a missing recipe ingredient, queue insertion, duplicate prevention, cutting
 a bench recess and cancellation. This replaces lab terrain and inventory.
+
+## Food runs
+
+While working, companions look for food at 17 hunger or below. Opus can also
+queue a `food` step to get a meal before a trip. Available meals, berries,
+shared food and nearby drops come first. In daylight they can climb out and
+hunt nearby adult cows, pigs, chickens and white sheep. They avoid named,
+leashed, saddled and breeding animals, young animals, other nearby creatures,
+home, camp and signs of a pen within six blocks. These checks are heuristic.
+Name free-ranging livestock you want to keep.
+
+They collect actual drops and use their own separate kitchen furnaces.
+A new furnace requires eight cobblestone or cobbled deepslate, access to a
+crafting table and fuel. The bot can still need help when injured without
+supplies, when no safe route exists or when no wild game is nearby. Check
+`/mineions status` for progress. Run `python3 lab/meal_check.py` on a fresh
+isolated hillside lab to test hunting, a protected pen, fuel and eating.
+Use `--auto` to test the hunger trigger during ordinary mining.

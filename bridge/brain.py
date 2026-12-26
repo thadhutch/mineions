@@ -49,7 +49,7 @@ diagnose it from current evidence and solve it. Use action plan, for example
 Choose actual recipes for observed materials. Use 1-8 steps. Each step has action:
 wood, stone, coal, iron require count 1-32 (target stock of logs, cobble, coal or raw iron).
 craft requires recipe (one batch). share requires item and count as below.
-surface, bench (reach or place), meet, farm, store, home, build, explore and mine
+food (get a meal, including daylight hunting and cooking), surface, bench (reach or place), meet, farm, store, home, build, explore and mine
 (full armor) take no arguments. Use mine only as the final step. The server
 resumes ordinary iron work automatically when steps run out. Use insert to run
 only prerequisites (the interrupted step retries automatically), replace to rewrite remaining steps
@@ -83,7 +83,8 @@ To share with your partner use {"action":"share","item":"BREAD","count":2,
 A share request only starts a delivery. Never say items were given, dropped or received
 until the server confirms the actual handoff. When team.routeBlocked is true, skip
 share and meet. Keep working or agree on a different meeting point.
-Keep enough food and tools for yourself. Do not promise something you cannot spare.
+foodRun shows local hunting, cooking or missing supplies. If blocked plan for
+8 cobble, a bench and coal or wood before food. Keep enough food and tools for yourself. Do not promise something you cannot spare.
 Use farm to tend home crops, store to deposit surplus or fetch needed supplies from
 companion-owned storage only, home to return to the established base, build for a
 small shelter, explore to scout locally and return, meet to walk to your partner.
@@ -224,7 +225,7 @@ def executable_plan(answer):
             step['recipe']=recipe.removeprefix('minecraft:')
             if not step['recipe']:
                 raise ValueError('Empty recipe')
-        elif action not in ('surface','bench','meet','farm','store','home','build','explore','mine'):
+        elif action not in ('food','surface','bench','meet','farm','store','home','build','explore','mine'):
             raise ValueError('Unknown step')
         if keys!=step.keys() or action=='mine' and i!=len(steps)-1:
             raise ValueError('Invalid step fields or order')

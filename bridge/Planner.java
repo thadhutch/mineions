@@ -30,6 +30,8 @@ final class Planner {
     }
     int revision(){return revision;}
     boolean executing(){return active() && blocked.isEmpty();}
+    void provisioned(){if(wantsFood())done("Food in pack");}
+    boolean wantsFood(){return action().equals("food")&&retry==0;}
     boolean active(){return !steps.isEmpty();}
     private String action(){return active()?steps.peek().get("action").getAsString():"mine";}
     JsonObject observation(){
@@ -62,7 +64,7 @@ final class Planner {
             JsonObject step=e.getAsJsonObject();
             String a=step.get("action").getAsString();
             if(!RESOURCES.contains(a)&&!Crew.ERRANDS.contains(a)&&
-                !Set.of("craft","surface","bench","mine").contains(a))throw new IllegalArgumentException();
+                !Set.of("craft","surface","bench","mine","food").contains(a))throw new IllegalArgumentException();
             Set<String> keys=new HashSet<>(Set.of("action"));
             if(a.equals("craft")){
                 keys.add("recipe");
@@ -187,6 +189,11 @@ final class Planner {
         if(stalled(p,w)){
             w.changeRoute();
             fail("no progress for 15 active seconds. "+w.status());
+            return;
+        }
+        if(a.equals("food")){
+            if(Meals.fed(p))done("Food in pack");
+            else fail("No safe food source or missing cooking supplies");
             return;
         }
         if(a.equals("mine")){

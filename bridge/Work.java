@@ -552,6 +552,11 @@ final class Work {
             System.currentTimeMillis()>=pause;
     }
     void changeRoute(){abandon();turn();visited.clear();lastTrail=0;}
+    boolean toDaylight(Player p){
+        origin(p);
+        if(!route.isEmpty()){move(p);return true;}
+        return System.currentTimeMillis()-lastTrail<800 || trail(p,null,0,true);
+    }
     boolean step(Player p,String action){
         origin(p);
         if(delay>0){delay--;return true;}

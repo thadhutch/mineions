@@ -32,10 +32,13 @@ final class Gear {
     private boolean move;
     private boolean announced;
 
-    Gear(Mineions plugin, String name) {
+    private final boolean kitchen;
+    Gear(Mineions plugin,String name){this(plugin,name,false);}
+    Gear(Mineions plugin,String name,boolean kitchen) {
+        this.kitchen=kitchen;
         this.plugin=plugin;
         this.name=name;
-        owner=new NamespacedKey(plugin,"smith");
+        owner=new NamespacedKey(plugin,kitchen?"kitchen":"smith");
     }
     String need(Player p) { return task; }
     String status() { return phase; }
@@ -98,7 +101,7 @@ final class Gear {
         }
         return null;
     }
-    private String key() { return "smith."+name; }
+    private String key() { return (kitchen?"kitchen.":"smith.")+name; }
     private Furnace furnace(Player p) {
         Location loc=plugin.getConfig().getLocation(key());
         if(loc==null || loc.getWorld()!=p.getWorld())return null;
@@ -272,6 +275,65 @@ final class Gear {
             return true;
         }
         return request("wait","smelting "+amount(in)+" raw iron");
+    }
+    boolean hasMeal(Player p){
+        Furnace f=furnace(p);
+        return f!=null && (amount(f.getInventory().getSmelting())>0 || amount(f.getInventory().getResult())>0);
+    }
+    boolean cook(Player p){
+        goal=null;move=false;
+        Furnace f=furnace(p);
+        if(f==null){
+            if(plugin.getConfig().getLocation(key())!=null){
+                Location old=plugin.getConfig().getLocation(key());
+                if(old.getWorld()!=p.getWorld()||!p.getWorld().isChunkLoaded(old.getBlockX()>>4,old.getBlockZ()>>4))
+                    return request("wait","kitchen out of range");
+            }
+            if(count(p,FURNACE)>0)return place(p,FURNACE);
+            if(count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE)<8)return request("stone","need 8 cobble to cook");
+            if(bench(p)==null){
+                if(boards(p).size()<4 && count(p,CRAFTING_TABLE)==0){
+                    for(ItemStack i:p.getInventory().getStorageContents())if(i!=null && !i.hasItemMeta() &&
+                        Tag.LOGS.isTagged(i.getType()) && i.getType().name().endsWith("_LOG")){
+                        Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
+                        if(plank!=null)return craft(p,plank,i.getType());
+                    }
+                }
+                return makeBench(p,boards(p));
+            }
+            Material[] m=rocks(p,8);
+            return craft(p,FURNACE,m[0],m[1],m[2],m[3],null,m[4],m[5],m[6],m[7]);
+        }
+        if(!accessible(p,f.getBlock())){goal=f.getBlock();return request("wait","returning to kitchen");}
+        FurnaceInventory inv=f.getInventory();
+        ItemStack in=inv.getSmelting(),out=inv.getResult();
+        if(!inv.getViewers().isEmpty() || amount(in)>0 && !Meals.RAW.contains(in.getType()) ||
+            amount(out)>0 && !Meals.COOKED.contains(out.getType()))return request("wait","kitchen in use");
+        if(amount(out)>0){
+            if(p.getInventory().firstEmpty()<0)return request("wait","inventory full");
+            p.getInventory().addItem(out.clone());inv.setResult(null);
+            phase="collected cooked food";return true;
+        }
+        if(amount(in)==0){
+            for(Material type:Meals.RAW){
+                ItemStack meat=new ItemStack(type);
+                if(!p.getInventory().containsAtLeast(meat,1))continue;
+                p.getInventory().removeItem(meat.clone());
+                inv.setSmelting(meat);phase="loaded "+type;return true;
+            }
+            return request("wait","need raw meat");
+        }
+        if(f.getBurnTime()<=0 && amount(inv.getFuel())==0){
+            for(ItemStack item:p.getInventory().getStorageContents()){
+                if(item==null || item.hasItemMeta() || !(item.getType()==COAL || item.getType()==CHARCOAL ||
+                    Tag.PLANKS.isTagged(item.getType()) || Tag.LOGS.isTagged(item.getType())) || !inv.isFuel(item))continue;
+                ItemStack fuel=new ItemStack(item.getType());
+                p.getInventory().removeItem(fuel.clone());
+                inv.setFuel(fuel);phase="fuelled kitchen";return true;
+            }
+            return request("coal","need fuel to cook");
+        }
+        phase="cooking "+in.getType();return true;
     }
     boolean tick(Player p){
         task="wait";goal=null;move=false;

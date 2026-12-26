@@ -1,6 +1,6 @@
 name: Mineions
 main: world.mineions.Mineions
-version: '0.7.0'
+version: '0.7.1'
 api-version: '1.21'
 depend: [fakeplayer]
 commands:
