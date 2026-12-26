@@ -110,3 +110,6 @@ decisions. Add `--opus` to use the signed-in CLI for the sword decision,
 which consumes plan usage. Run `python3 lab/equipment_check.py` for a
 controlled zombie encounter and a dark mining tunnel. Both scripts replace
 terrain and inventories inside the same isolated lab.
+
+Run `python3 lab/combat_check.py` to check a moving zombie kill on Normal.
+Add `--opus` to let the signed-in model choose the tactic in the lab.
