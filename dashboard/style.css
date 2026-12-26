@@ -763,7 +763,17 @@ select {
 #follow option {
   background: #132c27;
 }
+#ySlider {
+  width: 190px;
+  min-width: 0;
+  height: 26px;
+  margin: 0 5px;
+  accent-color: #ffbd72;
+  touch-action: none;
+}
 #caveControls {
+  max-width: calc(100% - 30px);
+  white-space: nowrap;
   gap: 3px;
   padding: 4px;
 }
@@ -845,6 +855,7 @@ select {
   #caveControls {
     top: 54px;
     left: 9px;
+    max-width: calc(100% - 18px);
   }
   .map canvas#world3d {
     height: 380px;

@@ -8,7 +8,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
 
 const names = ['Alder', 'Willow']
 const format = (a) => a.label || a.type.replaceAll('_', ' ').toLowerCase()
-export function createViewer() {
+export function createViewer(syncDepth) {
   const canvas = $('world3d'),
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
@@ -251,7 +251,7 @@ export function createViewer() {
   function controls() {
     $('side').setAttribute('aria-pressed', side)
     $('ruler').hidden = !side
-    if (centerY !== null) $('depth').value = centerY
+    if (centerY !== null) syncDepth(centerY)
   }
   function layer(y) {
     if (y === null && (side || pitch < 0.24)) {
@@ -667,7 +667,7 @@ export function createViewer() {
         tx -= dx * u * Math.cos(angle)
         tz += dx * u * Math.sin(angle)
         ty = clamp(ty + (dy * u) / Math.cos(pitch), -64, 319)
-        $('depth').value = Math.round(ty)
+        syncDepth(Math.round(ty))
         return
       }
       tx -=

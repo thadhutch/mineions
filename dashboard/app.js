@@ -512,7 +512,7 @@ function select(name, focus = true) {
     center = { x: p.x, z: p.z }
     if (slice !== null) {
       slice = p.y
-      $('depth').value = slice
+      syncDepth(slice)
     }
     loadMap()
   }
@@ -550,7 +550,7 @@ function setLayer(y) {
   $('surface').setAttribute('aria-pressed', y === null)
   $('caves').setAttribute('aria-pressed', y !== null)
   $('caveControls').hidden = y === null
-  if (y !== null) $('depth').value = y
+  if (y !== null) syncDepth(y)
   loadMap()
 }
 async function loadMap(force = false) {
@@ -802,6 +802,25 @@ $('options').onclick = () => {
   $('options').setAttribute('aria-expanded', !$('choices').hidden)
 }
 for (const key of ['trails', 'bases', 'deaths']) $(key).onchange = paint
+let depthFrame
+function syncDepth(y) {
+  $('depth').value = $('ySlider').value = y
+}
+// Coalesce mesh builds while dragging. The 2D map requires a server read,
+// so only request it once the user commits the new level.
+$('ySlider').oninput = (event) => {
+  $('depth').value = event.target.value
+  if (!three || depthFrame) return
+  depthFrame = requestAnimationFrame(() => {
+    depthFrame = null
+    if (three && viewer.level() !== null) changeDepth(0)
+  })
+}
+$('ySlider').onchange = () => {
+  cancelAnimationFrame(depthFrame)
+  depthFrame = null
+  if (!three || viewer.level() !== $('ySlider').valueAsNumber) changeDepth(0)
+}
 function changeDepth(delta) {
   const input = $('depth')
   const v = Math.round(Number(input.value)) + delta
@@ -917,7 +936,7 @@ async function switchMode(value) {
   try {
     if (value && !viewer) {
       const module = await import('/viewer.js')
-      viewer = module.createViewer()
+      viewer = module.createViewer(syncDepth)
     }
     if (three && !value) slice = viewer.level()
     three = value
