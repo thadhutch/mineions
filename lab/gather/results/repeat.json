@@ -1,0 +1,85 @@
+{
+  "lab": "homes-TIZPur",
+  "homes": [
+    {
+      "name": "Lanternwatch Croft",
+      "supplied": 1304,
+      "missing": {}
+    },
+    {
+      "name": "The Hearthwatch Inn",
+      "supplied": 1504,
+      "missing": {}
+    }
+  ],
+  "surplus": {
+    "fern": 1,
+    "red_tulip": 1,
+    "sugar_cane": 3,
+    "spruce_leaves": 1,
+    "allium": 2,
+    "oxeye_daisy": 1,
+    "poppy": 3,
+    "wheat_seeds": 1,
+    "short_grass": 1,
+    "calcite": 1,
+    "sand": 1,
+    "raw_copper": 1,
+    "oak_leaves": 1,
+    "clay_ball": 5,
+    "beef": 158
+  },
+  "workers": [
+    {
+      "blocks": 1648,
+      "bank": {
+        "WATER_BUCKET": 1,
+        "WHEAT_SEEDS": 51,
+        "ACACIA_LOG": 6,
+        "ALLIUM": 13,
+        "BIRCH_LOG": 1,
+        "DARK_OAK_LOG": 464,
+        "FERN": 2,
+        "OAK_LOG": 14,
+        "OXEYE_DAISY": 12,
+        "POPPY": 21,
+        "RED_TULIP": 2,
+        "SHORT_GRASS": 36,
+        "SPRUCE_LEAVES": 314,
+        "SPRUCE_LOG": 466,
+        "SUGAR_CANE": 246
+      },
+      "attacks": 0,
+      "name": "Alder",
+      "ticks": 26660,
+      "cows": 0
+    },
+    {
+      "blocks": 1073,
+      "bank": {
+        "BEEF": 158,
+        "CLAY_BALL": 32,
+        "COAL": 65,
+        "LEATHER": 81,
+        "RAW_COPPER": 4,
+        "RAW_IRON": 70,
+        "STRING": 8,
+        "WATER_BUCKET": 1,
+        "BROWN_WOOL": 4,
+        "CALCITE": 300,
+        "COBBLESTONE": 374,
+        "CYAN_WOOL": 10,
+        "MOSSY_COBBLESTONE": 14,
+        "OAK_LEAVES": 122,
+        "ORANGE_WOOL": 4,
+        "RED_WOOL": 28,
+        "SAND": 61,
+        "WHITE_WOOL": 4
+      },
+      "attacks": 164,
+      "name": "Willow",
+      "ticks": 22705,
+      "cows": 82
+    }
+  ]
+}

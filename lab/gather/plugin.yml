@@ -1,0 +1,8 @@
+name: Gather
+main: lab.Gather
+version: '1.0'
+api-version: '1.21'
+depend: [fakeplayer]
+commands:
+  gather:
+    description: Local survival gathering lab
