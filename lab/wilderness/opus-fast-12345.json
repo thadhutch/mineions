@@ -1,0 +1,109 @@
+{
+  "seed": 12345,
+  "site": "world 94 135 -32",
+  "ticks": 12680,
+  "run": "homes-YsFPg0",
+  "timing": {
+    "targetTPS": 200,
+    "normalTicks": 2945,
+    "elapsedSeconds": 199.615041813,
+    "fastTicks": 9729,
+    "rateChanges": 45,
+    "effectiveTPS": 63.5
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "five minutes without gear or iron progress",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 20,
+      "acceptedPlans": 13,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 12,
+      "acceptedPlans": 7,
+      "errors": 0,
+      "sharedLegs": 0
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder iron": 3500,
+    "Alder stone or better": 1680,
+    "Willow stone or better": 2600
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 33.2,
+    "minSampledY": 94,
+    "sampledReturnTick": 10000,
+    "tablesCrafted": 2,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "RAW_IRON": 1,
+      "STICK": 1,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 59,
+      "CRAFTING_TABLE": 2,
+      "DARK_OAK_PLANKS": 16,
+      "OAK_SAPLING": 1
+    },
+    "offhand": "SHIELD",
+    "ironOreBroken": 1,
+    "scouting": [
+      "rock world 99 123 -63",
+      "rock world 96 125 -67"
+    ]
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 35.2,
+    "minSampledY": 93,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 2,
+    "fullIron": false,
+    "inventory": {
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "STRING": 2,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 150,
+      "CRAFTING_TABLE": 1,
+      "OAK_PLANKS": 19,
+      "OAK_SAPLING": 1
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world 76 124 -34",
+      "rock world 66 119 -60"
+    ]
+  }
+}

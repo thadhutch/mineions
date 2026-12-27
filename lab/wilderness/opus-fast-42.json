@@ -1,0 +1,112 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 9520,
+  "run": "homes-Miosff",
+  "timing": {
+    "rateChanges": 21,
+    "fastTicks": 8694,
+    "elapsedSeconds": 86.59418364,
+    "normalTicks": 820,
+    "targetTPS": 200,
+    "effectiveTPS": 109.9
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "five minutes without gear or iron progress",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 5,
+      "acceptedPlans": 4,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 6,
+      "acceptedPlans": 1,
+      "errors": 0,
+      "sharedLegs": 0
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder stone or better": 3520,
+    "Willow stone or better": 3100
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 38.9,
+    "minSampledY": 60,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 2,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 4,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 18,
+      "CRAFTING_TABLE": 1,
+      "DARK_OAK_PLANKS": 23
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -20 63 20",
+      "rock world -16 64 2",
+      "rock world -20 63 31",
+      "rock world -18 64 3"
+    ]
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 39.3,
+    "minSampledY": 56,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 5,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 1,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 28,
+      "DARK_OAK_PLANKS": 23,
+      "OAK_PLANKS": 24
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -70 64 12",
+      "rock world -71 64 -7",
+      "rock world -70 64 -11",
+      "rock world -61 63 -26",
+      "rock world -42 58 -32",
+      "cave world -54 60 -17",
+      "rock world -41 58 -38"
+    ]
+  }
+}

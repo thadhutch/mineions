@@ -26,6 +26,12 @@ public class NavigationGraphCheck {
         check(loaded.routes(floor,now).path(a).isEmpty(),"no two-block climb");
         loaded.closed(a,point(1,0));
         check(loaded.routes(b,now).path(a).isEmpty(),"cut link");
+        var peer=new NavigationGraph(null,now);
+        check(loaded.routes(b,now).approach(a).equals(point(1,0)),"nearest partial route");
+        peer.walked(a,point(1,0),now);
+        check(loaded.routes(b,now,peer).path(a).size()==48,"join teammate path");
+        check(loaded.routes(b,now).path(a).isEmpty(),"separate persisted walks");
+        check(loaded.routes(floor,now,peer).path(a).isEmpty(),"no invented uphill step");
         loaded.walked(a,point(0,1),now);
         loaded.walked(point(0,1),point(1,1),now);
         loaded.walked(point(1,1),point(1,0),now);

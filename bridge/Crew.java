@@ -8,7 +8,7 @@ import org.bukkit.inventory.ItemStack;
 
 /** Shared facts, conversation turns and short errands. All mutations run on Paper's main thread. */
 final class Crew {
-    static final Set<String> ERRANDS=Set.of("meet","share","farm","store","home","build","explore");
+    static final Set<String> ERRANDS=Set.of("meet","share","farm","woodlot","store","home","build","explore");
     record Errand(String job,String resume,boolean directed,Material item,int count,long started) {}
     private final Mineions plugin;
     private final Map<String,Errand> errands=new HashMap<>();
@@ -29,6 +29,14 @@ final class Crew {
     private long nextChat,replyExpires;
     private int replies;
     private boolean quiet;
+    private final ChatPolicy chat=new ChatPolicy();
+    boolean report(){return chat.report(System.currentTimeMillis(),quiet);}
+    void tell(String fact){
+        var facts=plugin.getConfig().getStringList("ownerNotes");
+        facts.remove(fact);facts.add(fact);
+        while(facts.size()>5)facts.removeFirst();
+        plugin.getConfig().set("ownerNotes",facts);plugin.saveConfig();
+    }
     private static final Gson JSON=new Gson();
     Crew(Mineions plugin){
         this.plugin=plugin;
@@ -48,12 +56,12 @@ final class Crew {
         history.add(line.substring(0,Math.min(line.length(),250)));
         while(history.size()>14)history.removeFirst();
     }
-    void greet(){nextChat=System.currentTimeMillis()+9000;replies=0;replyTo="";}
-    void quiet(boolean value){quiet=value;greet();save();}
+    void greet(){nextChat=System.currentTimeMillis()+ChatPolicy.SOCIAL;replies=0;replyTo="";}
+    void quiet(boolean value){quiet=value;greet();if(!value)nextChat=System.currentTimeMillis()+9000;save();}
     boolean quiet(){return quiet;}
     boolean due(String name){
         long now=System.currentTimeMillis();
-        if(replies>0 && now>replyExpires){replies=0;replyTo="";nextChat=now+45000;}
+        if(replies>0 && now>replyExpires){replies=0;replyTo="";nextChat=now+ChatPolicy.SOCIAL;}
         return !quiet && now>=nextChat && name.equals(nextSpeaker);
     }
     void skip(String n){
@@ -62,16 +70,17 @@ final class Crew {
         replies=0;replyTo="";
     }
     void prompt(JsonObject q,String n,boolean social){
+        q.add("ownerNotes",JSON.toJsonTree(plugin.getConfig().getStringList("ownerNotes")));
         q.add("history",JSON.toJsonTree(history));
         q.addProperty("social",social);
         q.addProperty("quiet",quiet);
         if(social){
             q.addProperty("replyTo",replyTo);
             if(replies>0)replies--;
-            else replies=2;
+            else replies=1;
             replyTo="";
             nextSpeaker=plugin.partner(n);
-            nextChat=System.currentTimeMillis()+75000;
+            nextChat=System.currentTimeMillis()+ChatPolicy.SOCIAL;
             replyExpires=System.currentTimeMillis()+35000;
         }
         String partner=plugin.partner(n);
@@ -100,11 +109,7 @@ final class Crew {
     void spoken(String n,String line,boolean social){
         if(quiet||line.isBlank())return;
         long now=System.currentTimeMillis();
-        if(!social){
-            if(!line.toLowerCase(Locale.ROOT).contains(plugin.partner(n).toLowerCase(Locale.ROOT)))return;
-            if(!replyTo.isBlank() || now<replyExpires)return;
-            replies=1;
-        }
+        if(!social)return;
         if(replies<=0)return;
         nextSpeaker=plugin.partner(n);
         replyTo=n+": "+line;
@@ -150,7 +155,7 @@ final class Crew {
         lastErrand.put(n,System.currentTimeMillis());
         plugin.restore(n,old.resume);
         plugin.outcome(n,old.job,ok,message);
-        if(!message.isBlank())plugin.say(n,message);
+        if(!message.isBlank()&&(old.directed||report()))plugin.say(n,message);
     }
     boolean tick(String n,Player p,Work w){
         Errand task=errands.get(n);

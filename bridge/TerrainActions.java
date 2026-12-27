@@ -217,13 +217,25 @@ final class TerrainActions {
             if(!Work.clear(next)||!Work.clear(next.getRelative(UP)))return "Bridge obstructed";
             if(floor.getType().isAir())return more(put(p,floor,supply(p),false));
         }else{
-            if(!solid(floor))return "Cannot cut into a drop";
+            if(!solid(floor)){
+                if(dy==1 && Work.safe(floor))
+                    return "Level passage "+step.get("direction").getAsString()+" after "+completed+
+                        " steps. Walk to "+plugin.coords(floor.getLocation())+" and inspect again before climbing.";
+                return "Cannot cut into a drop moving "+step.get("direction").getAsString()+" after "+completed+" steps";
+            }
             List<Block> cuts=new ArrayList<>();
             if(dy==1)cuts.add(here.getRelative(UP,2));
             if(dy==-1)cuts.add(next.getRelative(UP,2));
             cuts.add(next.getRelative(UP));cuts.add(next);
             if(dy==1)cuts.add(next.getRelative(UP,2));
-            for(Block b:cuts)if(!Work.clear(b)&&!mineable(b))return "Protected or dangerous cut";
+            for(Block b:cuts)if(!Work.clear(b)&&!mineable(b)){
+                // The same stance can have four different failed lines.
+                // Reveal material and position only for an actual ray hit.
+                String line=step.get("direction").getAsString()+(dy>0?" up":dy<0?" down":"");
+                String face=visible(p,b)==null?"":" at "+plugin.coords(b.getLocation())+" ("+b.getType()+")";
+                return "Protected or dangerous cut"+face+" moving "+line+" after "+completed+
+                    " steps. Inspect another direction before retrying.";
+            }
             for(Block b:cuts)if(!Work.clear(b))return more(mine(p,w,b));
         }
         return advance(p,w,next);
@@ -272,11 +284,14 @@ final class TerrainActions {
         }
         return true;
     }
-    // Prefer level doors, then the one-step exit of a downhill alcove.
+    // Prefer a door leading to daylight or an upper landing. Keep the
+    // original level-first order as a fallback if all routes are unknown.
     // Never take down existing terrain or another companion's construction.
-    List<JsonObject> exitSteps(Player p){
-        Block feet=p.getLocation().getBlock();
+    List<JsonObject> exitSteps(Player p){return exitSteps(p.getLocation().getBlock(),true);}
+    boolean hasExit(Player p){return !exitSteps(p.getLocation().getBlock(),false).isEmpty();}
+    List<JsonObject> exitSteps(Block feet,boolean rank){
         if(!loaded(feet) || !Work.safe(feet))return List.of();
+        Map<Block,List<JsonObject>> choices=new LinkedHashMap<>();
         for(int rise=0;rise<=1;rise++)for(BlockFace side:SIDES){
             Block door=feet.getRelative(side).getRelative(UP,rise);
             if(!loaded(door)||!solid(door.getRelative(DOWN))||!Work.hazardFree(door))continue;
@@ -294,9 +309,21 @@ final class TerrainActions {
                 step.add("position",xyz(b));
                 plan.add(step);
             }
-            return plan;
+            if(!rank)return plan;
+            choices.put(door,plan);
         }
-        return List.of();
+        if(choices.isEmpty())return List.of();
+        if(choices.size()==1)return choices.values().iterator().next();
+        // Simulate standing in the reopened doorway. The room itself is
+        // excluded so one candidate cannot borrow a different door's route.
+        int best=-1;
+        List<JsonObject> result=List.of();
+        for(var choice:choices.entrySet()){
+            Block door=choice.getKey();
+            int score=Trail.exitScore(plugin,door,feet);
+            if(score>best){best=score;result=choice.getValue();}
+        }
+        return result;
     }
     private static JsonArray xyz(Block b){
         var pos=new JsonArray();pos.add(b.getX());pos.add(b.getY());pos.add(b.getZ());

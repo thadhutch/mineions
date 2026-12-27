@@ -11,6 +11,7 @@ import world.mineions.NavigationGraph.Point;
 final class Footpaths {
     private final Mineions plugin;
     private final Path file;
+    private final String name;
     private final NavigationGraph graph;
     private Block previous,leg;
     private long lastTick;
@@ -18,7 +19,7 @@ final class Footpaths {
     private static final int LEG=12;
 
     Footpaths(Mineions plugin,String name){
-        this.plugin=plugin;
+        this.plugin=plugin;this.name=name;
         file=plugin.getDataFolder().toPath().resolve("walks-"+name+".json");
         String data=null;
         try{
@@ -39,7 +40,26 @@ final class Footpaths {
         return new Point(b.getWorld().getUID().toString(),b.getX(),b.getY(),b.getZ());
     }
     static Point point(SpatialMemory.Site s){return new Point(s.world(),s.x(),s.y(),s.z());}
-    NavigationGraph.Routes routes(Block b){return graph.routes(point(b),System.currentTimeMillis());}
+    private NavigationGraph peer(){return plugin.landmarks(plugin.partner(name)).paths.graph;}
+    NavigationGraph.Routes routes(Block b){return graph.routes(point(b),System.currentTimeMillis(),peer());}
+    private void close(Point from,Point to){graph.closed(from,to);peer().closed(from,to);}
+    // Use known walks as a guide. Trail still validates each short leg and
+    // may bypass broken edges. Actual movement records newly discovered links.
+    Block approach(Block here,Block target){
+        if(here.getWorld()!=target.getWorld())return null;
+        var routes=routes(here);
+        var path=routes.path(routes.approach(point(target)));
+        Point last=point(here);
+        Block end=null;
+        for(int i=0;i<Math.min(LEG,path.size());i++){
+            Point step=path.get(i);
+            if(!here.getWorld().isChunkLoaded(step.x()>>4,step.z()>>4))break;
+            Block b=here.getWorld().getBlockAt(step.x(),step.y(),step.z());
+            if(!Ladders.stand(b)){close(last,step);break;}
+            last=step;end=b;
+        }
+        return end;
+    }
 
     void track(Player p){
         if(p.isDead() || !p.isOnGround() && !Ladders.rung(p.getLocation().getBlock()))return;
@@ -79,7 +99,7 @@ final class Footpaths {
                 if(!p.getWorld().isChunkLoaded(step.x()>>4,step.z()>>4))return false;
                 Block b=p.getWorld().getBlockAt(step.x(),step.y(),step.z());
                 if(!Ladders.stand(b)){
-                    graph.closed(last,step);
+                    close(last,step);
                     var alternate=routes(here).path(target);
                     if(!alternate.isEmpty())next=alternate.get(Math.min(LEG,alternate.size())-1);
                     else if(i==count-1 && count<route.size())next=route.get(count);

@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "id": "05afae87-efd6-4611-9a65-30a15b947b35/croft-inn",
+  "goal": "Establish a settlement and build Lanternwatch Croft and The Hearthwatch Inn",
+  "targets": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 70,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 50,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 374,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 466,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "assignments": {
+    "Willow": "equip iron",
+    "Alder": "equip iron"
+  },
+  "receipts": {
+    "Alder": {
+      "task": "woodlot",
+      "success": false,
+      "detail": "No reachable planting site or sapling. Carrying 12 logs."
+    },
+    "Willow": {
+      "task": "share",
+      "success": true,
+      "detail": "Handed Alder 16 cobblestone."
+    }
+  },
+  "history": [
+    "0 gear"
+  ],
+  "phase": "gear",
+  "tick": 60000,
+  "packs": {
+    "Alder": {
+      "STICK": 3,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 7,
+      "SPRUCE_PLANKS": 31,
+      "SPRUCE_SAPLING": 3
+    },
+    "Willow": {
+      "STICK": 1,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "SWEET_BERRIES": 2,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 68,
+      "SPRUCE_PLANKS": 16
+    }
+  },
+  "stock": {},
+  "committed": {
+    "COBBLESTONE": 0,
+    "SPRUCE_LOG": 0
+  },
+  "remaining": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 70,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 50,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 299,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 466,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "placed": {
+    "croft": 0,
+    "inn": 0
+  },
+  "total": {
+    "croft": 1519,
+    "inn": 1805
+  }
+}

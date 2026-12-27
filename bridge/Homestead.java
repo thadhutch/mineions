@@ -7,6 +7,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -22,13 +23,20 @@ import static org.bukkit.block.BlockFace.*;
 final class Homestead {
     private static final String STORE="homestead.chest", PLOTS="homestead.plots";
     private final Mineions plugin;
+    final StarterFarm starter;
+    final Woodlot woodlot;
     private final NamespacedKey key;
     private final Set<Location> plots=new LinkedHashSet<>();
     private final Map<String,Block> targets=new HashMap<>();
     private final Map<String,Long> collectUntil=new HashMap<>();
 
+    // Do not ping-pong between a stranded drop and the next plot.
+    private final Map<Block,Integer> inaccessible=new HashMap<>();
+    private final Map<UUID,Integer> pickupDeadline=new HashMap<>();
+
     Homestead(Mineions plugin){
         this.plugin=plugin;
+        starter=new StarterFarm(plugin);woodlot=new Woodlot(plugin);
         key=new NamespacedKey(plugin,"pantry");
         for(Object entry:plugin.getConfig().getList(PLOTS,List.of()))
             if(entry instanceof Location l && l.isWorldLoaded())plots.add(l);
@@ -37,23 +45,51 @@ final class Homestead {
     private static boolean loaded(Location l){
         return l!=null && l.isWorldLoaded() && l.getWorld().isChunkLoaded(l.getBlockX()>>4,l.getBlockZ()>>4);
     }
+    static boolean crop(Material m){return m==WHEAT||m==CARROTS||m==POTATOES;}
+    static Material seed(Material m){
+        return switch(m){case WHEAT->WHEAT_SEEDS;case CARROTS->CARROT;case POTATOES->POTATO;default->m;};
+    }
+    private int growing(Material type){
+        return (int)plots.stream().filter(Homestead::loaded).filter(l->l.getBlock().getType()==type).count();
+    }
     private static boolean ripe(Block b){
-        return b.getType()==WHEAT && b.getBlockData() instanceof Ageable a && a.getAge()==a.getMaximumAge();
+        return crop(b.getType()) && b.getBlockData() instanceof Ageable a && a.getAge()==a.getMaximumAge();
+    }
+    private int planted(Location home){
+        return (int)plots.stream().filter(Homestead::loaded).filter(l->l.getWorld()==home.getWorld()&&
+            l.distanceSquared(home)<28*28&&l.getBlock().getType()==WHEAT).count();
     }
     void observe(String name,Player p,JsonObject q){
         Location home=plugin.home(),loc=plugin.getConfig().getLocation(STORE);
         if(home!=null)q.addProperty("home",pos(home));
         if(loc!=null)q.addProperty("pantry",pos(loc));
         q.addProperty("farmPlots",plots.size());
-        q.addProperty("ripeWheat",plots.stream().filter(Homestead::loaded).filter(l->ripe(l.getBlock())).count());
+        var growth=starter.growth();
+        q.addProperty("wheatTarget",growth.wheatTarget());
+        q.addProperty("caneTarget",growth.caneTarget());
+        q.addProperty("wheatHarvests",growth.wheatHarvests());
+        q.addProperty("caneHarvests",growth.caneHarvests());
+        if(loaded(home)&&home.getWorld()==p.getWorld()&&home.distanceSquared(p.getLocation())<24*24){
+            q.addProperty("cattleTarget",growth.cattleTarget(planted(home)));
+            var row=starter.survey(home,p);
+            q.addProperty("caneRoots",row.roots());
+            q.addProperty("caneReady",row.cutting()!=null);
+            q.addProperty("caneSite",row.site()!=null);
+            q.addProperty("nearbyCattle",starter.herd(home,EntityType.COW).size());
+            q.addProperty("nearbySheep",starter.herd(home,EntityType.SHEEP).size());
+            q.addProperty("nearbyChickens",starter.herd(home,EntityType.CHICKEN).size());
+            q.addProperty("carrots",growing(CARROTS));q.addProperty("potatoes",growing(POTATOES));
+            q.addProperty("treesPlanted",plugin.getConfig().getList("homestead.trees",List.of()).size());
+        }
+        q.addProperty("ripeWheat",plots.stream().filter(Homestead::loaded).filter(l->l.getBlock().getType()==WHEAT&&ripe(l.getBlock())).count());
     }
     private boolean complete(String n,String message){
-        targets.remove(n);collectUntil.remove(n);
+        targets.remove(n);collectUntil.remove(n);starter.reset(n);
         plugin.complete(n,message);
         return true;
     }
     private boolean finish(String n,String message){
-        targets.remove(n);collectUntil.remove(n);
+        targets.remove(n);collectUntil.remove(n);starter.reset(n);
         plugin.finish(n,message);
         return true;
     }
@@ -65,7 +101,7 @@ final class Homestead {
     private boolean protectedSite(Block b){
         return plugin.camp(b)||plugin.placed(b)||plugin.reserved(b)||!b.getWorld().getWorldBorder().isInside(b.getLocation());
     }
-    private static int count(Inventory inv,Material type){
+    static int count(Inventory inv,Material type){
         int total=0;
         for(ItemStack i:inv.getStorageContents())if(i!=null && i.getType()==type && !i.hasItemMeta())total+=i.getAmount();
         return total;
@@ -141,7 +177,7 @@ final class Homestead {
                 chest.getPersistentDataContainer().set(key,PersistentDataType.BYTE,(byte)1);
                 if(!chest.update(false,false))return finish(n,"Could not mark our supply chest.");
                 plugin.getConfig().set(STORE,b.getLocation());plugin.saveConfig();
-                plugin.say(n,"Shared chest at "+pos(b.getLocation()));
+                plugin.routine(n,"Shared chest at "+pos(b.getLocation()));
                 return true;
             }
             return finish(n,"No clear site for a chest near home.");
@@ -155,7 +191,7 @@ final class Homestead {
         }
         Inventory bag=p.getInventory(),box=c.getBlockInventory();
         int put=0,took=0;
-        Set<Material> shared=EnumSet.of(WHEAT_SEEDS,COBBLESTONE,COBBLED_DEEPSLATE,COAL,STICK,TORCH,IRON_INGOT,RAW_IRON);
+        Set<Material> shared=EnumSet.of(WHEAT_SEEDS,WHEAT,SUGAR_CANE,LEATHER,COBBLESTONE,COBBLED_DEEPSLATE,COAL,STICK,TORCH,IRON_INGOT,RAW_IRON);
         for(Inventory inv:List.of(bag,box))for(ItemStack i:inv.getStorageContents()){
             if(i==null || i.isEmpty())continue;
             Material type=i.getType();
@@ -166,6 +202,9 @@ final class Homestead {
                 case COBBLESTONE,COBBLED_DEEPSLATE -> 24;
                 case RAW_IRON,IRON_INGOT -> 24;
                 case TORCH,COAL,STICK,WHEAT_SEEDS -> 8;
+                case WHEAT -> 2;
+                case SUGAR_CANE -> 2;
+                case LEATHER -> 0;
                 default -> Tag.PLANKS.isTagged(m)?8:Tag.LOGS.isTagged(m)?4:2;
             };
             int extra=count(bag,m)-keep;
@@ -182,7 +221,7 @@ final class Homestead {
         return b.getType()==DIRT || b.getType()==GRASS_BLOCK;
     }
     private boolean allowed(Block crop){
-        return !protectedSite(crop) && !protectedSite(crop.getRelative(DOWN));
+        return inaccessible.getOrDefault(crop,0)<=Bukkit.getCurrentTick() && !protectedSite(crop) && !protectedSite(crop.getRelative(DOWN));
     }
     private static boolean hydrated(Block crop){
         for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++)for(int y=-1;y<=0;y++)
@@ -190,13 +229,13 @@ final class Homestead {
         return false;
     }
     private Block find(Block origin,boolean grass){
-        for(int r=1;r<=14;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+        for(int r=1;r<=(grass?20:14);r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
             if(Math.max(Math.abs(x),Math.abs(z))!=r)continue;
-            for(int y=-4;y<=4;y++){
+            for(int y=grass?-9:-4;y<=(grass?9:4);y++){
                 Block b=origin.getRelative(x,y,z);
-                if(!loaded(b.getLocation()))continue;
+                if(!loaded(b.getLocation())||grass&&b.getLocation().distanceSquared(origin.getLocation())>22*22)continue;
                 if(grass){
-                    if(b.getType()==SHORT_GRASS && soil(b.getRelative(DOWN)) && allowed(b))return b;
+                    if((b.getType()==SHORT_GRASS||b.getType()==TALL_GRASS) && soil(b.getRelative(DOWN)) && allowed(b))return b;
                 }else if(b.getType()==WATER){
                     for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++)for(int dy=0;dy<=1;dy++){
                         Block crop=b.getRelative(dx,dy,dz);
@@ -248,56 +287,107 @@ final class Homestead {
     }
     private boolean farm(String n,Player p,Work w,Location home){
         var bag=p.getInventory();
+        int tick=Bukkit.getCurrentTick();
+        inaccessible.values().removeIf(until->until<=tick);
+        pickupDeadline.values().removeIf(deadline->tick-deadline>1200);
         var drop=p.getNearbyEntities(6,3,6).stream().filter(Item.class::isInstance).map(Item.class::cast)
-            .filter(i->i.getOwner()==null && (i.getItemStack().getType()==WHEAT_SEEDS || i.getItemStack().getType()==WHEAT))
+            .filter(i->tick<pickupDeadline.getOrDefault(i.getUniqueId(),Integer.MAX_VALUE))
+            .filter(i->i.getOwner()==null && (i.getItemStack().getType()==WHEAT_SEEDS || i.getItemStack().getType()==WHEAT || i.getItemStack().getType()==CARROT || i.getItemStack().getType()==POTATO || i.getItemStack().getType()==SUGAR_CANE))
             .min(Comparator.comparingDouble(i->i.getLocation().distanceSquared(p.getLocation())));
         if(drop.isPresent() && bag.firstEmpty()>=0){
+            UUID id=drop.get().getUniqueId();
+            pickupDeadline.putIfAbsent(id,tick+50);
             Block stand=collectFrom(drop.get(),p);
             if(stand!=null && p.getLocation().distanceSquared(stand.getLocation().toCenterLocation())>.65)
                 return move(n,p,w,stand,.8,"Collecting harvest");
+            pickupDeadline.put(id,tick);
         }
-        if(System.currentTimeMillis()<collectUntil.getOrDefault(n,0L))return true;
-        if(count(bag,WHEAT)>=3)return prepare(n,p,w,BREAD);
+        if(tick<collectUntil.getOrDefault(n,0L))return true;
         if(home!=null && p.getLocation().distanceSquared(home)>24*24)return move(n,p,w,home.getBlock(),4,"Returning to farm");
+        int wheat=count(bag,WHEAT);
+
+        if(home!=null){
+            for(var species:List.of(EntityType.COW,EntityType.SHEEP,EntityType.CHICKEN)){
+                Material food=species==EntityType.CHICKEN?WHEAT_SEEDS:WHEAT;
+                var pair=starter.pair(home,p,planted(home),species,food);
+                if(!pair.isEmpty()){
+                    for(var animal:pair)if(!starter.reachable(p,animal))
+                        return move(n,p,w,animal.getLocation().getBlock(),1.5,"Bringing "+food+" to "+species);
+                    if(!starter.feed(p,pair,food))return finish(n,"Could not feed the pair safely.");
+                    plugin.progress(n,"Fed a pair of "+species+" for breeding.");
+                    return true;
+                }
+            }
+            Block cane=starter.nextCane(n,home,p);
+            if(cane!=null){
+                if(p.getEyeLocation().distanceSquared(cane.getLocation().toCenterLocation())>12)
+                    return move(n,p,w,cane.getRelative(DOWN),2.5,"Tending sugar cane");
+                boolean cutting=cane.getType()==SUGAR_CANE;
+                if(starter.tend(n,p,cane)){
+                    if(cutting)collectUntil.put(n,(long)tick+13);
+                    plugin.progress(n,(cutting?"Trimmed":"Planted")+" cane at "+pos(cane.getLocation()));
+                    return true;
+                }
+            }
+        }
+
         if(plots.removeIf(l->loaded(l) && l.getBlock().getRelative(DOWN).getType()!=FARMLAND)){
             plugin.getConfig().set(PLOTS,new ArrayList<>(plots));plugin.saveConfig();
         }
         Block b=null;
         for(Location l:plots){
             if(!loaded(l) || l.getWorld()!=p.getWorld() || !allowed(l.getBlock()))continue;
-            if(ripe(l.getBlock())){b=l.getBlock();break;}
-            if(vacant(l.getBlock()))b=l.getBlock();
+            if(vacant(l.getBlock())){b=l.getBlock();break;}
+            if(b==null&&ripe(l.getBlock()))b=l.getBlock();
         }
-        if(b==null && plots.size()>=8)return complete(n,"Wheat is growing. I'll check again later.");
-        boolean grass=(b==null || !ripe(b)) && count(bag,WHEAT_SEEDS)==0;
+        if(b==null && wheat>=3)return prepare(n,p,w,BREAD);
+        Material plant=WHEAT;
+        int wheatPlots=plots.size()-growing(CARROTS)-growing(POTATOES);
+        for(Material veg:List.of(CARROTS,POTATOES)){
+            if(count(bag,seed(veg))>2&&growing(veg)<8&&(growing(WHEAT)>=8||count(bag,WHEAT_SEEDS)==0)){
+                plant=veg;break;
+            }
+        }
+        if(b==null && plant==WHEAT && !starter.growth().addWheat(wheatPlots,count(bag,WHEAT_SEEDS)))
+            return complete(n,"Tended "+plots.size()+" crop plots. I'll check again later.");
+        boolean grass=plant==WHEAT && (b==null || !ripe(b)) && count(bag,WHEAT_SEEDS)==0;
         if(b==null && hoe(p)<0)return prepare(n,p,w,WOODEN_HOE);
         if(b==null || grass){
             b=targets.get(n);
-            if(b==null || b.getWorld()!=p.getWorld() || (grass?b.getType()!=SHORT_GRASS:!b.getType().isAir()))
-                b=find(grass||home==null?p.getLocation().getBlock():home.getBlock(),grass);
+            if(b==null || b.getWorld()!=p.getWorld() || (grass?b.getType()!=SHORT_GRASS&&b.getType()!=TALL_GRASS:!b.getType().isAir()))
+                b=find(home==null?p.getLocation().getBlock():home.getBlock(),grass);
             if(b==null)return finish(n,grass?"No wild grass nearby for seeds.":"Need sunny soil near water.");
             targets.put(n,b);
         }
-        if(p.getLocation().distanceSquared(b.getLocation().toCenterLocation())>9)
-            return move(n,p,w,b,2.5,grass?"Looking for seeds":"Tending wheat");
+        if(!allowed(b)){targets.remove(n);return true;}
+        boolean visible=p.hasLineOfSight(b.getLocation().toCenterLocation());
+        if(!visible||p.getLocation().distanceSquared(b.getLocation().toCenterLocation())>9){
+            plugin.progress(n,(grass?"Looking for seeds":"Tending crops")+" at "+pos(b.getLocation()));
+            double range=visible?2.5:1.45;
+            if(p.getLocation().distanceSquared(b.getLocation().add(.5,0,.5))>range*range&&w.approach(p,b,range))return true;
+            inaccessible.put(b,tick+2400);
+            targets.remove(n);return true;
+        }
         targets.remove(n);
-        if(!allowed(b)||!p.hasLineOfSight(b.getLocation().toCenterLocation()))return finish(n,"Can't reach that plot safely.");
-        if(ripe(b) || (grass && b.getType()==SHORT_GRASS)){
+        if(ripe(b) || (grass && (b.getType()==SHORT_GRASS||b.getType()==TALL_GRASS))){
+            boolean mature=ripe(b)&&b.getType()==WHEAT;
             if(!p.breakBlock(b))return finish(n,"Cannot harvest here.");
+            if(mature)starter.harvested(WHEAT);
             p.swingMainHand();
-            collectUntil.put(n,System.currentTimeMillis()+650);
+            collectUntil.put(n,(long)tick+13);
             return true;
         }
         if(!vacant(b))return true;
         if(!plots.contains(b.getLocation()))return till(n,p,b);
-        if(!b.getType().isAir() || b.getRelative(DOWN).getType()!=FARMLAND || !plugin.placeOwned(p,b,WHEAT))
+        if(!b.getType().isAir() || b.getRelative(DOWN).getType()!=FARMLAND || !plugin.placeOwned(p,b,plant))
             return finish(n,"Cannot plant seeds here.");
-        plugin.progress(n,"Planted wheat at "+pos(b.getLocation()));
+        plugin.progress(n,"Planted "+plant+" at "+pos(b.getLocation()));
         return true;
     }
     boolean tick(String name,Player p,Work w,String job){
         Location home=plugin.home();
         if(home!=null && (!home.isWorldLoaded() || home.getWorld()!=p.getWorld()))return finish(name,"Home is in another world.");
+        if(job.equals("woodlot")){woodlot.tick(name,p,w);return true;}
         if(job.equals("farm"))return farm(name,p,w,home);
         if(!job.equals("home") && !job.equals("store"))return false;
         if(home==null)return finish(name,"We need a home marker or a completed shelter first.");

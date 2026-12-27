@@ -1,0 +1,437 @@
+[
+  {
+    "seed": 42,
+    "site": "world 32 65 -11",
+    "ticks": 60000,
+    "run": "homes-3KyCt3",
+    "rockLimit": 320,
+    "milestones": {
+      "Alder iron": 4340,
+      "Alder stone or better": 1780,
+      "Willow iron": 5820,
+      "Willow stone or better": 2280
+    },
+    "Alder": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": true,
+      "maxSampledDistance": 41.8,
+      "minSampledY": 20,
+      "sampledReturnTick": null,
+      "tablesCrafted": 7,
+      "tablesBroken": 3,
+      "fullIron": false,
+      "inventory": {
+        "IRON_SWORD": 1,
+        "RAW_IRON": 1,
+        "STICK": 2,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 3,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "CRAFTING_TABLE": 1,
+        "DARK_OAK_PLANKS": 12
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 4,
+      "scouting": [
+        "cave world 63 60 -24",
+        "cave world 60 62 -25"
+      ]
+    },
+    "Willow": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": true,
+      "maxSampledDistance": 25.1,
+      "minSampledY": 16,
+      "sampledReturnTick": 21000,
+      "tablesCrafted": 4,
+      "tablesBroken": 3,
+      "fullIron": false,
+      "inventory": {
+        "IRON_PICKAXE": 1,
+        "IRON_SWORD": 1,
+        "RAW_IRON": 3,
+        "STICK": 2,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 2,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "CRAFTING_TABLE": 1,
+        "DARK_OAK_PLANKS": 7,
+        "OAK_PLANKS": 3
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 9,
+      "scouting": []
+    }
+  },
+  {
+    "seed": 832541,
+    "site": "world -46 63 -46",
+    "ticks": 60000,
+    "run": "homes-lJl05f",
+    "rockLimit": 320,
+    "milestones": {
+      "Alder iron": 21660,
+      "Alder stone or better": 2540,
+      "Willow iron": 30460,
+      "Willow stone or better": 20580
+    },
+    "Alder": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": true,
+      "maxSampledDistance": 108.9,
+      "minSampledY": 20,
+      "sampledReturnTick": null,
+      "tablesCrafted": 3,
+      "tablesBroken": 7,
+      "fullIron": false,
+      "inventory": {
+        "STICK": 1,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 4,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 156,
+        "CRAFTING_TABLE": 1,
+        "OAK_PLANKS": 16,
+        "OAK_SAPLING": 2,
+        "TORCH": 1
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 1,
+      "scouting": [
+        "wood world -25 64 -56",
+        "wood world -13 64 -87",
+        "cave world -31 46 -100",
+        "wood world 4 63 -107",
+        "wood world -31 66 -133",
+        "rock world -64 67 -152",
+        "rock world -54 67 -132",
+        "cave world -21 51 -134"
+      ]
+    },
+    "Willow": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": true,
+      "maxSampledDistance": 110.2,
+      "minSampledY": 63,
+      "sampledReturnTick": null,
+      "tablesCrafted": 4,
+      "tablesBroken": 2,
+      "fullIron": false,
+      "inventory": {
+        "BEEF": 3,
+        "LEATHER": 1,
+        "RAW_IRON": 1,
+        "STICK": 2,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 4,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "FURNACE": 1,
+        "OAK_PLANKS": 11,
+        "OAK_SAPLING": 2
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 2,
+      "scouting": [
+        "wood world -78 70 -46",
+        "wood world -106 77 -46",
+        "wood world -124 76 -28",
+        "wood world -147 85 -18",
+        "wood world -157 106 -33",
+        "wood world -156 110 -54",
+        "wood world -120 112 -63",
+        "wood world -105 104 -71",
+        "wood world -97 103 -70",
+        "cave world -131 84 -48",
+        "cave world -133 86 -64"
+      ]
+    }
+  },
+  {
+    "seed": 12345,
+    "site": "world 123 142 -36",
+    "ticks": 60000,
+    "run": "homes-lVnRLM",
+    "rockLimit": 320,
+    "milestones": {
+      "Alder iron": 13040,
+      "Alder stone or better": 11760,
+      "Willow iron": 15640,
+      "Willow stone or better": 13340
+    },
+    "Alder": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": false,
+      "maxSampledDistance": 61.8,
+      "minSampledY": 84,
+      "sampledReturnTick": null,
+      "tablesCrafted": 6,
+      "tablesBroken": 1,
+      "fullIron": false,
+      "inventory": {
+        "COAL": 8,
+        "RAW_IRON": 2,
+        "STICK": 1,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 3,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "CRAFTING_TABLE": 1,
+        "DARK_OAK_PLANKS": 22,
+        "TORCH": 4
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 2,
+      "scouting": [
+        "rock world 120 135 -9",
+        "rock world 116 119 16",
+        "cave world 128 114 17"
+      ]
+    },
+    "Willow": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": true,
+      "maxSampledDistance": 52.2,
+      "minSampledY": 71,
+      "sampledReturnTick": null,
+      "tablesCrafted": 3,
+      "tablesBroken": 6,
+      "fullIron": false,
+      "inventory": {
+        "COAL": 4,
+        "RAW_IRON": 1,
+        "STICK": 1,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 3,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "CRAFTING_TABLE": 1,
+        "DARK_OAK_PLANKS": 22,
+        "TORCH": 1
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 2,
+      "scouting": [
+        "rock world 89 131 -33",
+        "rock world 75 122 -52"
+      ]
+    }
+  },
+  {
+    "seed": 42,
+    "site": "world 34 66 -10",
+    "ticks": 60000,
+    "run": "homes-6IPQiw",
+    "rockLimit": 1600,
+    "milestones": {
+      "Alder iron": 19420,
+      "Alder stone or better": 2200,
+      "Willow iron": 24260,
+      "Willow stone or better": 2000
+    },
+    "Alder": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": false,
+      "maxSampledDistance": 32.6,
+      "minSampledY": 22,
+      "sampledReturnTick": null,
+      "tablesCrafted": 4,
+      "tablesBroken": 3,
+      "fullIron": false,
+      "inventory": {
+        "COAL": 3,
+        "RAW_IRON": 1,
+        "STICK": 3,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 2,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 67,
+        "CRAFTING_TABLE": 2,
+        "DARK_OAK_PLANKS": 21,
+        "FURNACE": 1
+      },
+      "offhand": "AIR",
+      "ironOreBroken": 1,
+      "scouting": []
+    },
+    "Willow": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": false,
+      "maxSampledDistance": 62.1,
+      "minSampledY": 16,
+      "sampledReturnTick": null,
+      "tablesCrafted": 4,
+      "tablesBroken": 2,
+      "fullIron": false,
+      "inventory": {
+        "RAW_IRON": 2,
+        "STICK": 3,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 3,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 192,
+        "CRAFTING_TABLE": 1,
+        "DARK_OAK_PLANKS": 10,
+        "OAK_PLANKS": 24
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 3,
+      "scouting": [
+        "cave world 37 28 -28",
+        "rock world 47 63 -26",
+        "rock world 62 65 -24",
+        "rock world 48 64 -24",
+        "rock world 47 65 -24",
+        "rock world 51 63 3",
+        "rock world 77 68 -2",
+        "rock world 81 70 -22"
+      ]
+    }
+  },
+  {
+    "seed": 12345,
+    "site": "world 123 142 -36",
+    "ticks": 60000,
+    "run": "homes-CE3Ekz",
+    "rockLimit": 1600,
+    "milestones": {
+      "Alder iron": 11720,
+      "Alder stone or better": 9820,
+      "Willow iron": 11820,
+      "Willow stone or better": 10500
+    },
+    "Alder": {
+      "armor": [
+        "AIR",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": false,
+      "maxSampledDistance": 44.0,
+      "minSampledY": 122,
+      "sampledReturnTick": null,
+      "tablesCrafted": 3,
+      "tablesBroken": 1,
+      "fullIron": false,
+      "inventory": {
+        "IRON_SWORD": 1,
+        "MUTTON": 2,
+        "RAW_IRON": 3,
+        "STICK": 1,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 1,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 38,
+        "DARK_OAK_PLANKS": 10,
+        "FURNACE": 1,
+        "TORCH": 2,
+        "WHITE_WOOL": 1
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 6,
+      "scouting": []
+    },
+    "Willow": {
+      "armor": [
+        "IRON_BOOTS",
+        "AIR",
+        "AIR",
+        "AIR"
+      ],
+      "hitLimit": false,
+      "maxSampledDistance": 59.5,
+      "minSampledY": 86,
+      "sampledReturnTick": null,
+      "tablesCrafted": 8,
+      "tablesBroken": 2,
+      "fullIron": false,
+      "inventory": {
+        "BUCKET": 1,
+        "COAL": 3,
+        "COOKED_BEEF": 1,
+        "IRON_INGOT": 1,
+        "IRON_PICKAXE": 1,
+        "IRON_SWORD": 1,
+        "LEATHER": 1,
+        "RAW_IRON": 2,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 2,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "BIRCH_PLANKS": 19,
+        "COBBLESTONE": 192
+      },
+      "offhand": "SHIELD",
+      "ironOreBroken": 18,
+      "scouting": [
+        "cave world 130 131 -18",
+        "cave world 136 137 -18",
+        "cave world 166 141 -9",
+        "cave world 166 141 -7",
+        "cave world 168 143 -12"
+      ]
+    }
+  }
+]

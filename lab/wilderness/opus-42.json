@@ -1,0 +1,96 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 10740,
+  "run": "homes-TGKOGI",
+  "difficulty": "NORMAL",
+  "stopReason": "five minutes without gear or iron progress",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 14,
+      "acceptedPlans": 10,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 5,
+      "acceptedPlans": 5,
+      "errors": 0,
+      "sharedLegs": 0
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder stone or better": 4740,
+    "Willow stone or better": 2900
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 39.6,
+    "minSampledY": 16,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 0,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 3,
+      "STONE_AXE": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 132,
+      "DARK_OAK_PLANKS": 3
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -20 63 20",
+      "rock world -20 63 24",
+      "rock world -16 64 2",
+      "rock world -1 64 -16",
+      "rock world 6 65 -4"
+    ]
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 36.2,
+    "minSampledY": 16,
+    "sampledReturnTick": null,
+    "tablesCrafted": 1,
+    "tablesBroken": 0,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "COBBLESTONE": 141,
+      "CRAFTING_TABLE": 1,
+      "DARK_OAK_PLANKS": 1
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -52 63 16",
+      "rock world -52 64 15",
+      "rock world -69 65 11"
+    ]
+  }
+}

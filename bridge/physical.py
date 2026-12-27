@@ -51,6 +51,9 @@ For local problems compose these extra plan.steps using exactly the fields shown
 Use JSON objects, e.g. {"action":"place_block","material":"DIRT","position":[7,15,-66]}.
 position is absolute integer [x,y,z], feet for walk_to/bridge_to/inspect_route,
 lower opening for seal_entrance, exact cell otherwise. Local walking range 40.
+Compute target minus current position before digging. East increases X, west
+decreases X, south increases Z and north decreases Z, including at negative Z.
+Check the endpoint of a short tunnel before committing to more excavation.
 Use UPPERCASE Minecraft material/item/type. count 1..16, height 1..6, length
 and radius 1..8, enabled true/false, vertical up/down, direction north/east/south/west
 (also up/down for inspect_direction). find_entities type ALL, HOSTILE or mob name.

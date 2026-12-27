@@ -71,6 +71,20 @@ final class NavigationGraph {
     void saved(){dirty=false;}
     // One breadth-first search can price every landmark in the current prompt.
     record Routes(Point start,Map<Point,Point> previous,Map<Point,Integer> steps){
+        // A partial path is useful only if it closes the distance. Never
+        // fabricate a connection between the frontier and the destination.
+        Point approach(Point dest){
+            Point best=start;
+            for(Point p:steps.keySet()){
+                if(!p.world.equals(dest.world))continue;
+                int d=gap(p,dest),old=gap(best,dest);
+                if(d<old || d==old && steps.get(p)<steps.get(best))best=p;
+            }
+            return best;
+        }
+        static int gap(Point a,Point b){
+            return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.z-b.z);
+        }
         List<Point> path(Point dest){
             if(!steps.containsKey(dest))return List.of();
             var result=new LinkedList<Point>();
@@ -78,11 +92,17 @@ final class NavigationGraph {
             return result;
         }
     }
-    Routes routes(Point start,long now){
+    private void prune(long now){
         if(now>=nextPrune){
             for(Edge e:new ArrayList<>(edges.keySet()))if(edges.get(e)<=now-WEEK)remove(e);
             nextPrune=now+60000;
         }
+    }
+    Routes routes(Point start,long now){return routes(start,now,null);}
+    Routes routes(Point start,long now,NavigationGraph partner){
+        prune(now);
+        if(partner!=null)partner.prune(now);
+        var graphs=partner==null?List.of(this):List.of(this,partner);
         var prev=new HashMap<Point,Point>();
         var steps=new HashMap<Point,Integer>();
         var queue=new ArrayDeque<Point>();
@@ -91,7 +111,7 @@ final class NavigationGraph {
             Point a=queue.remove();
             int cost=steps.get(a)+1;
             if(cost>MAX_STEPS)continue;
-            for(Point b:exits.getOrDefault(a,Set.of())){
+            for(var graph:graphs)for(Point b:graph.exits.getOrDefault(a,Set.of())){
                 if(steps.putIfAbsent(b,cost)!=null)continue;
                 prev.put(b,a);queue.add(b);
             }

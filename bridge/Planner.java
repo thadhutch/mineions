@@ -19,6 +19,7 @@ final class Planner {
     private int resumeCount,reviewTicks;
     private final JsonArray outcomes=new JsonArray();
     private long sequence;
+    private final OreProgress oreProgress=new OreProgress();
     private int visitTicks;
     private String goal=DEFAULT, blocked="", running="", result="";
     private int idle, retry, revision, failures;
@@ -134,7 +135,7 @@ final class Planner {
         if(plugin.builder!=null)plugin.builder.release(name);
         physical.reset();
         if(steps.size()<=resumeCount)resumeCount=0;
-        notes.paths.reset();
+        notes.paths.reset();oreProgress.reset();
         revision++;idle=visitTicks=0;progress="";visited.clear();
         plugin.getConfig().set("planner."+name,observation().toString());
         plugin.saveConfig();
@@ -279,6 +280,15 @@ final class Planner {
         }
         return total;
     }
+    private boolean reviewOre(Player p,Work w,String ore){
+        if(ore.isEmpty())return false;
+        int held=stock(p,ore);
+        if(!oreProgress.stalled(ore,held,w.minedBlocks()))return false;
+        if(ore.equals("iron"))w.dryBranch(p);
+        w.changeRoute();
+        fail("48 cuts without more "+ore+" (holding "+held+"). Try another site or change prerequisites.");
+        return true;
+    }
     boolean stalledErrand(Player p,Work w){
         if(running.isEmpty()||!w.ready(p))return false;
         return stalled(p,w);
@@ -375,6 +385,9 @@ final class Planner {
             return;
         }
         if(a.equals("mine")){
+            // A final mine step can run for the whole shift. Let Opus
+            // reconsider it just like an explicit ore collection request.
+            if(reviewOre(p,w,w.oreTarget()))return;
             w.work(p);
             if(w.smelting()||w.kitComplete())idle=0;
             if(w.kitComplete()&&active())done("Diamond kit equipped");
@@ -393,9 +406,11 @@ final class Planner {
             return;
         }
         if(RESOURCES.contains(a)){
-            if(stock(p,a)>=step.get("count").getAsInt()){
-                w.release();done("Collected "+stock(p,a)+" "+a);return;
+            int held=stock(p,a);
+            if(held>=step.get("count").getAsInt()){
+                w.release();done("Collected "+held+" "+a);return;
             }
+            if((a.equals("coal") || a.equals("iron") || a.equals("diamond")) && reviewOre(p,w,a))return;
         }else if(a.equals("surface")?p.isOnGround() && Work.openGround(p.getLocation().getBlock()):Gear.bench(p)!=null){
             w.release();done("Reached "+a);return;
         }

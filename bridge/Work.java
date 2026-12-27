@@ -24,6 +24,19 @@ final class Work {
     private long prospectAt, escapeAt, returnAt;
     private Block lastMine, timberReturn;
     private long shaftScan;
+    private IronSurvey survey=new IronSurvey();
+    private int nextCaveScan;
+    boolean dry(Block b){return survey.dry(b.getX(),b.getY(),b.getZ());}
+    private boolean depleted(Block b){
+        return dry(b)||plugin.partnerDry(name,b);
+    }
+    void dryBranch(Player p){
+        Block b=p.getLocation().getBlock();
+        survey.record(b.getX(),b.getY(),b.getZ());
+        nextCaveScan=0;scanAt=0;nextSurvey=0;nextResurvey=mined;
+        plugin.getLogger().info(name+" marked dry iron branch at "+plugin.coords(b.getLocation()));
+    }
+    List<IronSurvey.Point> dryBranches(){return survey.recent();}
     private boolean joinMine(Player p,Block feet,long now){
         if(now<shaftScan || timberReturn!=null || feet.getY()<25)return false;
         shaftScan=now+30000;
@@ -37,7 +50,7 @@ final class Work {
             if(known!=null && known.getWorld()==p.getWorld() && known.getBlockY()<=feet.getY()-6)
                 goal=known.getBlock();
         }
-        if(goal==null || !inside(goal) || !trail(p,goal,3,false))return false;
+        if(goal==null || depleted(goal) || !inside(goal) || !trail(p,goal,3,false))return false;
         phase="following existing mine";return true;
     }
     private int repaired,returnFailures;
@@ -46,6 +59,17 @@ final class Work {
         for(ItemStack stack:p.getInventory().getStorageContents())
             if(stack!=null && Tag.PLANKS.isTagged(stack.getType()) && !stack.hasItemMeta())total+=stack.getAmount();
         return total;
+    }
+    // Count logs still waiting to be processed as well as crafted boards.
+    private boolean packTimber(Player p,Block feet){
+        if(quarry || packedTimber || mined>0 || logs==0 || logs>=12 || pick(p,false)<0 ||
+            feet.getY()<home.getY()-6)return false;
+        int boards=planks(p);
+        for(ItemStack s:p.getInventory().getStorageContents())
+            if(s!=null && Tag.LOGS.isTagged(s.getType()) && !s.hasItemMeta())boards+=4*s.getAmount();
+        if(boards<20 && seek(p,"logs")){phase="packing timber";return true;}
+        packedTimber=true;
+        return false;
     }
     private boolean routing;
     private long lastTrail;
@@ -63,6 +87,13 @@ final class Work {
         Block start=p.getLocation().getBlock();
         List<Block> found=Trail.find(plugin,start,dest,radius,avoid,
             repair?Math.min(6-repaired,Trail.supplies(p)):0);
+        if(found.isEmpty() && dest!=null){
+            Block leg=plugin.landmarks(name).paths.approach(start,dest);
+            if(leg!=null && !leg.equals(dest)){
+                found=Trail.find(plugin,start,leg,0,avoid,0);
+                if(!found.isEmpty())plugin.getLogger().info(name+" following shared route via "+plugin.coords(leg.getLocation()));
+            }
+        }
         if(found.isEmpty() && dest==null){
             Block leg=plugin.landmarks(name).exitLeg(start);
             if(leg!=null)found=Trail.find(plugin,start,leg,0,avoid,0);
@@ -110,7 +141,7 @@ final class Work {
             nextPrep=now+15000;
             if(seek(p,"logs")){phase="gathering spare wood";return true;}
         }
-        if(landingPoint!=null && landingPoint.getY()<feet.getY()-5 && now>=returnAt){
+        if(landingPoint!=null && !depleted(landingPoint) && landingPoint.getY()<feet.getY()-5 && now>=returnAt){
             returnAt=now+15000;
             if(trail(p,landingPoint,1.5,false)){phase="returning to mine";return true;}
             if(entrance!=null && inside(entrance) && feet.getLocation().distanceSquared(entrance.getLocation())>4 &&
@@ -119,6 +150,11 @@ final class Work {
         return false;
     }
     void blockedMining(Player p){
+        if(surveyCount>0 && route.size()>0 && !quarry){
+            // A stalling route can be reissued from either end of a corridor.
+            // Exclude its destination as well as its next step.
+            avoid.put(route.getLast(),System.currentTimeMillis()+30000);
+        }
         if(++blockedAttempts<2 || escaping || openGround(p.getLocation().getBlock()) ||
             System.currentTimeMillis()<nextRescue)return;
         release();
@@ -284,11 +320,16 @@ final class Work {
     private void waitAt(String why){
         phase=why;
         if(System.currentTimeMillis()>=notice){
-            plugin.say(name,why+". I'll keep watch here.");
+            plugin.routine(name,why+". I'll keep watch here.");
             notice=System.currentTimeMillis()+90000;
         }
     }
-    Work(Mineions plugin,String name){
+    private final boolean quarry;
+    private final int surveyRadius;
+    Work(Mineions plugin,String name){this(plugin,name,false);}
+    Work(Mineions plugin,String name,boolean quarry){
+        this.quarry=quarry;
+        surveyRadius=Math.clamp(plugin.getConfig().getInt("prospectingRadius",40),40,112);
         this.plugin=plugin;this.name=name;gear=new Gear(plugin,name);
         heading=name.equals("Alder")?0:2;
     }
@@ -317,7 +358,7 @@ final class Work {
     }
     String status(){return phase+(escaping?" exit cuts left="+escapeBudget:"")+" logs="+logs+" mined="+mined+" need="+need+" "+gear.status();}
     void release(){
-        visitTarget=null;
+        visitTarget=surveyGoal=null;
         if(base!=null) claimed.remove(base);
         if(target!=null)claimed.remove(target);
         ladder=null;reclaiming=false;recess=false;routing=false;target=base=stepGoal=null; progress=0; route.clear();routeAge=0;lastWaypoint=null;
@@ -325,7 +366,7 @@ final class Work {
     static boolean clear(Block b){
         Material m=b.getType();
         return m.isAir() || m==Material.TORCH || m==Material.WALL_TORCH ||
-            m==Material.SOUL_TORCH || m==Material.SOUL_WALL_TORCH || m==Material.SHORT_GRASS || m==Material.FERN ||
+            m==Material.SOUL_TORCH || m==Material.SOUL_WALL_TORCH || m==Material.SHORT_GRASS || m==Material.FERN || m==Material.LEAF_LITTER ||
             m==Material.SNOW && b.getBlockData() instanceof org.bukkit.block.data.type.Snow s && s.getLayers()==1;
     }
     static boolean safe(Block b){
@@ -361,9 +402,14 @@ final class Work {
         return !b.getWorld().getNearbyEntities(b.getLocation().add(.5,1.6,.5),.49,.65,.49,
             e->e instanceof LivingEntity).isEmpty();
     }
+    // Paper 26.4.1 excludes grass blocks and podzol from the dirt tag.
+    static boolean treeSoil(Material type){
+        return Tag.DIRT.isTagged(type) || type==Material.GRASS_BLOCK || type==Material.PODZOL ||
+            type==Material.MYCELIUM || type==Material.MOSS_BLOCK;
+    }
     private boolean tree(Block b){
         if(!Tag.LOGS.isTagged(b.getType()) || !b.getType().name().endsWith("_LOG") ||
-           !Tag.DIRT.isTagged(b.getRelative(0,-1,0).getType())) return false;
+           !treeSoil(b.getRelative(0,-1,0).getType())) return false;
         int h=1;
         while(h<10 && b.getRelative(0,h,0).getType()==b.getType()) h++;
         if(h<3 || h>6 || !Tag.LEAVES.isTagged(b.getRelative(0,h,0).getType())) return false;
@@ -389,7 +435,8 @@ final class Work {
     private boolean inside(Block b){
         if(home==null || home.getWorld()!=b.getWorld())return false;
         long dx=b.getX()-home.getX(), dz=b.getZ()-home.getZ();
-        return dx*dx+dz*dz<=40*40 && b.getY()>=Math.min(galleryLevel()-1,home.getY()-1);
+        int radius=quarry || surveyCount==0 ? 40 : surveyRadius;
+        return dx*dx+dz*dz<=radius*radius && b.getY()>=Math.min(galleryLevel()-1,home.getY()-1);
     }
     private boolean eligible(Material type, String resource){
         return switch(resource){
@@ -457,8 +504,96 @@ final class Work {
         if(selected!=null)delay=0;
     }
     private static Location center(Block b){return b.getLocation().add(.5,0,.5);}
+    private int surveyCount,soilCuts,nextSurvey,nextResurvey=48;
+    private Block surveyGoal;
+    private boolean caveGoal,packedTimber,surveyGoalReached;
+    boolean shortOnStone(){return need.equals("stone") && target==null;}
+    private void logArrival(Player p){
+        if(surveyGoal==null || !surveyGoal.equals(p.getLocation().getBlock()))return;
+        surveyGoalReached=true;
+        String note=caveGoal?"Potential cave, downhill rock opening":"Prospecting waypoint";
+        plugin.landmarks(name).mark(p,"waypoint",note);
+        plugin.landmarks(plugin.partner(name)).mark(p,"waypoint",note+" reported by "+name);
+        surveyGoal=null;
+    }
+    private final Set<Long> surveyed=new HashSet<>();
+    private static long sector(Block b){
+        return ((long)(b.getX()>>3)<<32) ^ ((b.getZ()>>3)&0xffffffffL);
+    }
+    // Rank reachable landings, never buried ore. Prefer downhill openings in
+    // exposed rock, then unexplored ridges. Split initial headings by miner.
+    private boolean cave(Player p){
+        if(quarry || !need.equals("iron") || mined<nextCaveScan)return false;
+        nextCaveScan=mined+12;
+        Block feet=p.getLocation().getBlock();
+        var parents=new LinkedHashMap<Block,Block>();
+        search(feet,b->false,parents);
+        int best=0;
+        Block goal=null;
+        for(Block b:parents.keySet()){
+            int distance=Math.abs(b.getX()-feet.getX())+Math.abs(b.getZ()-feet.getZ());
+            if(distance<6 || b.getLightFromSky()>=10 || surveyed.contains(sector(b)) || depleted(b))continue;
+            Material floor=b.getRelative(0,-1,0).getType();
+            if(!STONE.contains(floor)&&!FILL.contains(floor))continue;
+            int exits=0;
+            for(int[] d:DIR){
+                Block side=b.getRelative(d[0],0,d[1]);
+                if(parents.containsKey(side)||parents.containsKey(side.getRelative(0,1,0))||
+                   parents.containsKey(side.getRelative(0,-1,0)))exits++;
+            }
+            int score=IronSurvey.score(b.getY(),feet.getY()-b.getY(),distance,exits,b.getLightFromSky());
+            if(score>best){best=score;goal=b;}
+        }
+        if(goal==null)return false;
+        follow(feet,goal,parents);
+        surveyed.add(sector(goal));surveyGoal=goal;caveGoal=true;
+        phase="scouting cave";
+        plugin.getLogger().info(name+" "+phase+" "+plugin.coords(goal.getLocation()));
+        return true;
+    }
+    private boolean scout(Player p){
+        int now=p.getTicksLived();
+        if(quarry || now<nextSurvey || surveyCount>=16 || !need.equals("iron") && !need.equals("stone") && !need.equals("logs"))return false;
+        Block feet=p.getLocation().getBlock();
+        if(feet.getY()<home.getY()-12 || feet.getLightFromSky()<8)return false;
+        if(!need.equals("logs") && surveyCount>=8 && mined<nextResurvey)return false;
+        if(surveyCount>=8 && !need.equals("logs"))nextResurvey=mined+48;
+        nextSurvey=now+180;surveyCount++;
+        surveyed.add(sector(feet));
+        int best=0;
+        Block goal=null;
+        var parents=new LinkedHashMap<Block,Block>();
+        search(feet,b->false,parents);
+        for(Block b:parents.keySet()){
+            int dx=b.getX()-feet.getX(),dz=b.getZ()-feet.getZ(),drop=feet.getY()-b.getY();
+            int dist=Math.abs(dx)+Math.abs(dz);
+            if(dist<6 || surveyed.contains(sector(b)) || need.equals("iron") && depleted(b))continue;
+            Material floor=b.getRelative(0,-1,0).getType();
+            boolean rock=STONE.contains(floor)||FILL.contains(floor);
+            boolean cave=rock && drop>=2 && b.getLightFromSky()<10;
+            // Sweep back across the origin after the first outward leg.
+            int headingBias=(name.equals("Alder")?dx:-dx)*(surveyCount<=6?1:-1)/2;
+            int score=need.equals("logs") ? (treeSoil(floor)?50:0)+Math.min(dist,24)+headingBias :
+                (cave?150:0)+(rock?50:0)+Math.min(16,drop)*3+Math.min(dist,24)
+                +headingBias;
+            if(score>best){goal=b;best=score;caveGoal=cave&&!need.equals("logs");}
+        }
+        if(goal==null)return false;
+        follow(feet,goal,parents);
+        surveyed.add(sector(goal));
+        surveyGoal=goal;
+        phase="scouting "+(caveGoal?"cave":need.equals("logs")?"wood":"rock");
+        plugin.getLogger().info(name+" "+phase+" "+plugin.coords(goal.getLocation()));
+        return true;
+    }
+    private void follow(Block start,Block goal,Map<Block,Block> parents){
+        routing=false;route.clear();routeAge=0;lastWaypoint=null;
+        for(Block r=goal;!r.equals(start);r=parents.get(r))route.addFirst(r);
+    }
     private boolean path(Block start,Predicate<Block> goal){
-        var from=new HashMap<Block,Block>();
+        return search(start,goal,new HashMap<>());
+    }
+    private boolean search(Block start,Predicate<Block> goal,Map<Block,Block> from){
         var queue=new ArrayDeque<Block>();
         queue.add(start); from.put(start,null);
         long now=System.currentTimeMillis();
@@ -467,8 +602,7 @@ final class Work {
         while(!queue.isEmpty() && from.size()<1500){
             Block b=queue.remove();
             if(goal.test(b)){
-                routing=false;route.clear();routeAge=0;lastWaypoint=null;
-                for(Block r=b;!r.equals(start);r=from.get(r)) route.addFirst(r);
+                follow(start,b,from);
                 return true;
             }
             for(int[] d:DIR)for(int dy:new int[]{0,1,-1}){
@@ -481,6 +615,19 @@ final class Work {
             }
         }
         return false;
+    }
+    // Pack an idle field table before leaving. Only reclaim our own tracked
+    // station with a clear, safe pickup square and no nearby users or supports.
+    private boolean packBench(Player p){
+        if(quarry || p.getInventory().contains(Material.CRAFTING_TABLE) ||
+            p.getInventory().firstEmpty()<0 || pick(p,false)<0)return false;
+        Block b=Gear.bench(p);
+        if(b==null || !removable(b) || claimed.contains(b) || skipped.contains(b) ||
+            !b.getRelative(BlockFace.UP).getType().isAir() ||
+            b.equals(p.getLocation().getBlock().getRelative(BlockFace.DOWN)) || !landing(b) || !hazardFree(b) ||
+            !b.getWorld().getNearbyEntities(center(b),4,3,4,e->e instanceof Player && e!=p).isEmpty())return false;
+        for(int[] d:DIR)if(artificial(b.getRelative(d[0],0,d[1])))return false;
+        base=b;aim(b);reclaiming=true;phase="packing field table";return true;
     }
     private boolean returnToBench(Block feet){
         return path(feet,stand->{
@@ -552,18 +699,26 @@ final class Work {
             if(stand.equals(feet))return false;
             for(int[] d:DIR){
                 Block front=stand.getRelative(d[0],0,d[1]);
-                if(inside(front)&&landing(front)&&rock(front)&&validCell(front)&&validCell(front.getRelative(0,1,0)))return true;
+                if(!visited.contains(stand)&&!avoid.containsKey(stand)&&inside(front)&&landing(front)&&rock(front)&&validCell(front)&&validCell(front.getRelative(0,1,0)))return true;
             }
             return false;
         });
     }
+    // Project miners may expose buried stone through a short soil staircase.
+    private boolean overburden(Block b){
+        boolean starter=!quarry && (need.equals("stone") || need.equals("iron")) && soilCuts<16;
+        return (starter || quarry && mined<24 && need.equals("stone")) && soil(b) && !protectedSite(b);
+    }
     private boolean validCell(Block b){
         return !claimed.contains(b)&&!skipped.contains(b)&&!plugin.camp(b)&&
-            (clear(b)||rock(b));
+            (clear(b)||rock(b)||overburden(b));
     }
     private void aim(Block b){target=b;expected=b.getType();progress=0;claimed.add(b);}
     private void abandon(){
         if(base!=null)skipped.add(base);
+        if(surveyGoal!=null){
+            surveyed.add(sector(surveyGoal));surveyGoal=null;
+        }
         if(!route.isEmpty())avoid.put(route.peek(),System.currentTimeMillis()+15000);
         release();stuck=0;delay=4;
     }
@@ -613,7 +768,7 @@ final class Work {
         double dy=v.getY(); v.setY(0);
         if(v.length()<.34 && Math.abs(dy)<.55){
             route.remove();stuck=0;
-            if(route.isEmpty())routing=false;
+            if(route.isEmpty()){routing=false;logArrival(p);}
             else if(Ladders.rung(l.getBlock()))move(p);
             return;
         }
@@ -650,7 +805,15 @@ final class Work {
         return slot>=0 && Equipment.rank(p.getInventory().getItem(slot).getType(),"PICKAXE")>=Equipment.rank(Material.IRON_PICKAXE,"PICKAXE");
     }
     private boolean oreGoal(){return need.equals("iron") || need.equals("diamond");}
-    private int galleryLevel(){return need.equals("diamond")?-53:16;}
+    private int galleryLevel(){
+        if(quarry && home!=null)return home.getY()-10;
+        return need.equals("diamond")?-53:16;
+    }
+    boolean returnFromQuarry(Player p){
+        if(!quarry)return false;
+        if(!escaping){release();escaping=true;lastTrail=0;}
+        return recover(p);
+    }
     private boolean recess;
     private boolean openRecess(Player p){
         if(mined>=MAX_ROCK || pick(p,false)<0)return false;
@@ -659,7 +822,7 @@ final class Work {
             Block b=feet.getRelative(d[0],1,d[1]);
             if((STONE.contains(b.getType())||FILL.contains(b.getType())) && landing(b) &&
                 !claimed.contains(b)&&!skipped.contains(b)&&rock(b)&&sight(p,b)!=null){
-                base=b;aim(b);recess=true;phase="cutting bench recess";return true;
+                base=b;aim(b);recess=true;phase="cutting workstation recess";return true;
             }
         }
         return false;
@@ -668,7 +831,7 @@ final class Work {
         boolean wood=Tag.LOGS.isTagged(expected);
         Location eye=p.getEyeLocation();
         Vector ray=sight(p,target);
-        boolean earth=escaping && recess && soil(target);
+        boolean earth=escaping && recess && soil(target) || overburden(target) && floorSafe(target,p.getLocation().getBlock());
         if(target.getType()!=expected || ray==null || (reclaiming ? !removable(target) :
             protectedSite(target) || (!wood && (!earth&&!rock(target)||!floorSafe(target,p.getLocation().getBlock()))))){
 
@@ -695,7 +858,8 @@ final class Work {
         if(progress<1)return;
         if(!p.breakBlock(target)){plugin.getLogger().info("Could not break "+target);abandon();return;}
         plugin.getLogger().info(name+" harvested "+expected);
-        if(reclaiming){release();lastTrail=0;return;}
+        if(reclaiming){release();lastTrail=0;delay=3;return;}
+        if(earth && !escaping)soilCuts++;
         if(IRON.contains(expected)||DIAMOND.contains(expected))seam=target;
         blockedAttempts=0;
         if(!target.equals(base))claimed.remove(target);
@@ -713,7 +877,7 @@ final class Work {
                && floorSafe(low,p.getLocation().getBlock()) && sight(p,low)!=null){
                 aim(low);return;
             }
-            if(mined<MAX_ROCK && low.getY()==p.getLocation().getBlockY() && !claimed.contains(low) && rock(low) && (!IRON.contains(low.getType()) || pick(p,true)>=0) && low.getRelative(0,-1,0).getType().isOccluding()){
+            if(!IRON.contains(expected) && !DIAMOND.contains(expected) && mined<MAX_ROCK && low.getY()==p.getLocation().getBlockY() && !claimed.contains(low) && rock(low) && (!IRON.contains(low.getType()) || pick(p,true)>=0) && low.getRelative(0,-1,0).getType().isOccluding()){
                 aim(low);return;
             }
         }else logs++;
@@ -742,6 +906,8 @@ final class Work {
                 bend=cfg.getInt(mineKey()+".bend")==3?3:1;
             }
             seam=null;
+            survey=new IronSurvey();nextCaveScan=0;surveyed.clear();surveyCount=soilCuts=nextSurvey=0;
+            packedTimber=surveyGoalReached=false;nextResurvey=48;
             release();home=feet;lastMine=null;previous=null;visited.clear();skipped.clear();approachTarget=null;
         }
     }
@@ -785,6 +951,7 @@ final class Work {
         return false;
     }
     boolean gatherStone(Player p){return gather(p,"stone");}
+    boolean felling(){return target!=null&&expected!=null&&Tag.LOGS.isTagged(expected);}
     boolean gatherWood(Player p){return gather(p,"logs");}
     private boolean gather(Player p,String resource){
         origin(p);
@@ -806,6 +973,15 @@ final class Work {
         }
         return seek(p,resource);
     }
+    int minedBlocks(){return mined;}
+    String oreTarget(){
+        if(target!=null || !route.isEmpty() || escaping)return "";
+        return switch(need){
+            case "iron","diamond","coal" -> need;
+            default -> "";
+        };
+    }
+    boolean rockLimitReached(){return mined>=MAX_ROCK;}
     String progressMark(){return mined+":"+logs+":"+escapeBudget;}
     boolean kitComplete(){return need.equals("done");}
     boolean smelting(){return gear.status().startsWith("smelting ");}
@@ -852,11 +1028,14 @@ final class Work {
             if(action.equals("iron")){work(p);return true;}
             return false;
         }
+        if(packTimber(p,feet))return true;
         if(!action.equals("stone")){
             if(feet.getLightFromSky()<12 && gear.illuminate(p)){phase="lighting tunnel";return true;}
             if(prepare(p))return true;
         }
         need=action;coalFirst=false;
+        // Explicit ore steps need the same portable bench handling as mine.
+        if(oreGoal() && packBench(p))return true;
         var visible=faces(p);
         if(!visible.isEmpty()){base=visible.getFirst();aim(base);return true;}
         long now=System.currentTimeMillis();
@@ -865,7 +1044,7 @@ final class Work {
             prospectAt=now+10000;scanAt=mined+6;
             if(seek(p,action))return true;
         }
-        return action.equals("iron") && joinMine(p,feet,now) || prospect(p);
+        return action.equals("iron") && (cave(p) || joinMine(p,feet,now)) || scout(p) || prospect(p);
     }
     void work(Player p){
         origin(p);
@@ -904,6 +1083,8 @@ final class Work {
         if(target!=null){phase="breaking "+expected;dig(p);return;}
         if(!p.isOnGround())return;
         if(collect(p))return;
+        // Keep a portable reserve before leaving the trees for the first shaft.
+        if(packTimber(p,feet))return;
         if(mined>0 && gear.illuminate(p)){phase="lighting tunnel";return;}
         if(gear.tick(p)){phase="crafting";return;}
         need=gear.need(p);
@@ -912,12 +1093,19 @@ final class Work {
             phase="workstation";
             Block dest=gear.destination(p);
             if(dest!=null && dest.getWorld()==p.getWorld()){
-                if(!path(feet,b->center(b).distanceSquared(center(dest))<=5 &&
-                    canSeeStation(b,dest)))delay=8;
+                // The furnace may be on a different level. Route to the
+                // placement stance, then verify actual access in Gear.smelt.
+                if(!path(feet,b->!b.equals(feet) && center(b).distanceSquared(center(dest))<=16 &&
+                    canSeeStation(b,dest))){
+                    Block stance=gear.furnaceApproach(p,dest);
+                    if(stance!=null && !canSeeStation(stance,dest))stance=null;
+                    if(trail(p,stance==null?dest:stance,stance==null?2:0,false))phase="returning to furnace approach";
+                    else delay=8;
+                }
             } else if(gear.relocate()){
                 if(gear.status().endsWith("CRAFTING_TABLE") && returnToBench(feet)){
                     phase="returning to bench";
-                }else if(gear.status().endsWith("CRAFTING_TABLE") && openRecess(p)){
+                }else if((gear.status().endsWith("CRAFTING_TABLE") || gear.status().endsWith("FURNACE")) && openRecess(p)){
                     return;
                 }else if(!openGround(feet) && trail(p,null,0,true)){
                     if(timberReturn==null && planks(p)<4)timber(feet);
@@ -941,13 +1129,15 @@ final class Work {
             else {timber(null);returnFailures=0;waitAt("The old mining route is blocked. I'll try another opening");}
         }
         if((oreGoal()||need.equals("coal")) && prepare(p))return;
+        if((need.equals("stone") || need.equals("iron") || need.equals("coal")) && packBench(p))return;
         if(need.equals("logs")){
             if(!openGround(feet) && trail(p,null,0,true)){
                 if(timberReturn==null)timber(feet);
                 phase="climbing for timber";return;
             }
-            if(gear.status().equals("wood for bench")&&returnToBench(feet)){phase="returning to bench";return;}
+            if(gear.status().endsWith("bench") && Gear.bench(p)==null && returnToBench(feet)){phase="returning to bench";return;}
             if(!seek(p,"logs")){
+                if(scout(p))return;
                 if(!openGround(feet) && path(feet,b->b.getY()>=feet.getY()+4 && !b.equals(feet))){
                     phase="climbing for timber";return;
                 }
@@ -964,16 +1154,17 @@ final class Work {
         if(need.equals("coal")){
             if(seek(p,"coal")||logs<MAX_LOGS && seek(p,"logs"))return;
         }
-        if(need.equals("stone") || oreGoal() && (now>=prospectAt || mined>=scanAt)){
-            prospectAt=now+15000;scanAt=mined+6;
+        if(need.equals("stone") || oreGoal() && (now>=prospectAt || mined>=scanAt || surveyGoalReached)){
+            surveyGoalReached=false;prospectAt=now+15000;scanAt=mined+6;
             if(seek(p,need))return;
         }
-        if(oreGoal() && joinMine(p,feet,now))return;
+        if(cave(p) || oreGoal() && joinMine(p,feet,now))return;
+        if(scout(p))return;
         // After a wood trip, return to the mine rather than wandering on grass.
         if(feet.getLightFromSky()>8 && now>=returnAt &&
            (oreGoal() || need.equals("coal"))){
             returnAt=now+8000;
-            if(lastMine!=null && lastMine.getWorld()==feet.getWorld() &&
+            if(lastMine!=null && lastMine.getWorld()==feet.getWorld() && !depleted(lastMine) &&
                lastMine.getY()<feet.getY()-3 &&
                path(feet,b->center(b).distanceSquared(center(lastMine))<=2)){
                 phase="returning to mine";return;

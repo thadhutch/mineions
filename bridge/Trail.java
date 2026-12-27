@@ -61,11 +61,25 @@ final class Trail {
     }
     static List<Block> find(Mineions plugin,Block start,Block dest,double radius,
                             Map<Block,Long> avoid,int allowance,int budget){
+        return find(plugin,start,dest,radius,avoid,allowance,budget,new HashMap<>());
+    }
+    // A flat network may have no route all the way to daylight. Prefer a
+    // longer reachable passage over a sealed pocket when both searches fail.
+    static int exitScore(Mineions plugin,Block door,Block feet){
+        Map<Block,Long> avoid=new HashMap<>();
+        avoid.put(feet,Long.MAX_VALUE);
+        var reached=new HashMap<Block,Integer>();
+        var path=find(plugin,door,null,0,avoid,0,1200,reached);
+        if(path.isEmpty())return Math.min(1200,reached.size());
+        Block end=path.getLast();
+        return Work.openGround(end)?10000-path.size():2000+end.getY()-door.getY();
+    }
+    private static List<Block> find(Mineions plugin,Block start,Block dest,double radius,
+                            Map<Block,Long> avoid,int allowance,int budget,Map<Block,Integer> costs){
         if(dest!=null && dest.getWorld()!=start.getWorld())return List.of();
         long now=System.currentTimeMillis();
         avoid.values().removeIf(t->t<now);
         var open=new PriorityQueue<Node>(Comparator.comparingInt(Node::estimate).thenComparingInt(Node::steps));
-        var costs=new HashMap<Block,Integer>();
         var terrain=new HashMap<Block,Integer>();
         open.add(new Node(start,null,0,0,0));costs.put(start,0);
         Node highest=null;

@@ -1,0 +1,94 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 12680,
+  "run": "homes-sTYNts",
+  "difficulty": "NORMAL",
+  "stopReason": "five minutes without gear or iron progress",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 24,
+      "acceptedPlans": 11,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 11,
+      "acceptedPlans": 1,
+      "errors": 0,
+      "sharedLegs": 0
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder iron": 6680,
+    "Alder stone or better": 2980
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 42.5,
+    "minSampledY": 50,
+    "sampledReturnTick": null,
+    "tablesCrafted": 4,
+    "tablesBroken": 2,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 4,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 24,
+      "CRAFTING_TABLE": 1,
+      "OAK_PLANKS": 16
+    },
+    "offhand": "SHIELD",
+    "ironOreBroken": 1,
+    "scouting": [
+      "rock world -20 63 20",
+      "rock world -20 63 24",
+      "wood world -37 52 39"
+    ]
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 44.7,
+    "minSampledY": 64,
+    "sampledReturnTick": null,
+    "tablesCrafted": 1,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 2,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 5,
+      "CRAFTING_TABLE": 1,
+      "DARK_OAK_PLANKS": 27
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -52 63 16",
+      "rock world -70 64 11"
+    ]
+  }
+}

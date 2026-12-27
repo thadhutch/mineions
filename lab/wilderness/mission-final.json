@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "id": "e647910d-80a9-4572-bdc8-b21f07659ff2/croft-inn",
+  "goal": "Establish a settlement and build Lanternwatch Croft and The Hearthwatch Inn",
+  "targets": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 70,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 50,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 374,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 466,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "assignments": {
+    "Willow": "process stock and build both homes",
+    "Alder": "deliver scout supplies"
+  },
+  "receipts": {
+    "Willow": {
+      "detail": "Need sunny soil near water.",
+      "task": "farm",
+      "success": false
+    },
+    "Alder": {
+      "task": "woodlot",
+      "detail": "No reachable planting site or sapling. Carrying 12 logs.",
+      "success": false
+    }
+  },
+  "history": [
+    "0 gear",
+    "1 settle",
+    "1324 floors",
+    "5500 procure",
+    "33500 procure and build",
+    "71881 resume haul",
+    "71881 procure and build"
+  ],
+  "phase": "procure and build",
+  "tick": 135000,
+  "packs": {
+    "Alder": {
+      "BEEF": 3,
+      "COAL": 14,
+      "STICK": 2,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "SWEET_BERRIES": 11,
+      "WHEAT_SEEDS": 2,
+      "WOODEN_PICKAXE": 1,
+      "BIRCH_SAPLING": 4,
+      "CRAFTING_TABLE": 1,
+      "OAK_SAPLING": 3,
+      "SPRUCE_PLANKS": 13,
+      "SPRUCE_SAPLING": 1
+    },
+    "Willow": {
+      "IRON_INGOT": 1,
+      "STICK": 1,
+      "WHEAT_SEEDS": 8,
+      "WOODEN_HOE": 1,
+      "BIRCH_LOG": 5,
+      "COBBLESTONE": 98,
+      "OAK_LOG": 13,
+      "SPRUCE_FENCE": 62,
+      "SPRUCE_LOG": 369,
+      "SPRUCE_SAPLING": 6,
+      "STONE_BRICKS": 111
+    }
+  },
+  "stock": {
+    "COAL": 27,
+    "LEATHER": 1,
+    "RAW_COPPER": 3,
+    "WHEAT_SEEDS": 9,
+    "FERN": 1,
+    "SHORT_GRASS": 5,
+    "SPRUCE_LEAVES": 214
+  },
+  "committed": {
+    "COBBLESTONE": 283,
+    "CRAFTING_TABLE": 2,
+    "OAK_LOG": 3,
+    "SPRUCE_FENCE": 4,
+    "SPRUCE_LOG": 102,
+    "SPRUCE_PLANKS": 32,
+    "STONE_BRICKS": 117
+  },
+  "remaining": {
+    "CLAY_BALL": 27,
+    "COAL": 24,
+    "LEATHER": 80,
+    "RAW_IRON": 70,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 31,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 30,
+    "SPRUCE_LEAVES": 99,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "placed": {
+    "croft": 250,
+    "inn": 166
+  },
+  "total": {
+    "croft": 1519,
+    "inn": 1805
+  }
+}

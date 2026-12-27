@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 /** Coordinates of a safe viewing stance, with the observed block in evidence. */
 final class FieldNotes {
     private final Mineions plugin;
+    private final String name;
     private final Path path;
     private final SpatialMemory sites;
     final Footpaths paths;
@@ -26,7 +27,7 @@ final class FieldNotes {
     }
 
     FieldNotes(Mineions plugin,String name){
-        this.plugin=plugin;
+        this.plugin=plugin;this.name=name;
         paths=new Footpaths(plugin,name);
         path=plugin.getDataFolder().toPath().resolve("sites-"+name+".json");
         String saved=null;
@@ -49,6 +50,13 @@ final class FieldNotes {
     void mark(Player p,String kind,String evidence){
         Block b=p.getLocation().getBlock();
         sites.remember(world(p),b.getX(),b.getY(),b.getZ(),kind,evidence);
+    }
+    private static String evidence(Block b){
+        return b.getType().name()+" "+b.getX()+" "+b.getY()+" "+b.getZ();
+    }
+    void broken(Block b){
+        String k=kind(b.getType());
+        if(k!=null)sites.forgetEvidence(b.getWorld().getUID().toString(),k,evidence(b));
     }
     private static String kind(Material m){
         return switch(m){
@@ -91,11 +99,13 @@ final class FieldNotes {
                 if(++rays>24)return;
                 if(!visible(p,b))continue;
                 seen.add(k);
-                String evidence=b.getType().name()+" "+b.getX()+" "+b.getY()+" "+b.getZ();
+                String evidence=evidence(b);
                 var nearby=sites.nearby(key,x,y,z,k,1);
                 if(!nearby.isEmpty() && distanceSquared(feet,nearby.getFirst())>0 && distanceSquared(feet,nearby.getFirst())<16
                         && nearby.getFirst().evidence().equals(evidence))continue;
                 mark(p,k,evidence);
+                if(Set.of("iron","coal","wood","bench","furnace").contains(k))
+                    plugin.landmarks(plugin.partner(name)).mark(p,k,evidence);
             }
         }
     }
@@ -138,13 +148,21 @@ final class FieldNotes {
         request.addProperty("world",world(p));
         var rows=sites.observation(world(p),b.getX(),b.getY(),b.getZ(),goal,8);
         var routes=paths.routes(b);
+        request.addProperty("reachableWalkPositions",routes.steps().size());
         for(var row:rows){
             var site=row.getAsJsonObject();
             var s=sites.find(world(p),site.get("id").getAsString());
             if(!eligible(s)){site.remove("id");continue;}
             Integer steps=routes.steps().get(Footpaths.point(s));
             if(steps!=null)site.addProperty("walkSteps",steps);
-            else if(!local(p,s))site.remove("id");
+            else {
+                var target=Footpaths.point(s);
+                var near=routes.approach(target);
+                site.addProperty("route",local(p,s)?"local search":"disconnected");
+                site.addProperty("gap",NavigationGraph.Routes.gap(near,target));
+                if(!near.equals(routes.start()))site.addProperty("approach",near.x()+" "+near.y()+" "+near.z());
+                if(!local(p,s))site.remove("id");
+            }
         }
         request.add("landmarks",rows);
     }

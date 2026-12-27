@@ -1,0 +1,159 @@
+{
+  "seed": 12345,
+  "site": "world 94 135 -32",
+  "ticks": 30000,
+  "run": "homes-h3eVjo",
+  "timing": {
+    "rateChanges": 108,
+    "fastTicks": 20631,
+    "elapsedSeconds": 585.783596236,
+    "normalTicks": 9363,
+    "targetTPS": 200,
+    "effectiveTPS": 51.2
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "budget",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 38,
+      "acceptedPlans": 19,
+      "errors": 0,
+      "sharedLegs": 4
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 50,
+      "acceptedPlans": 25,
+      "errors": 0,
+      "sharedLegs": 1
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder stone or better": 2040,
+    "Willow iron": 3680,
+    "Willow stone or better": 2960
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 38.1,
+    "minSampledY": 99,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 3,
+    "fullIron": false,
+    "inventory": {
+      "COAL": 8,
+      "STICK": 2,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 151,
+      "DARK_OAK_PLANKS": 15,
+      "TORCH": 19
+    },
+    "offhand": "AIR",
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world 99 126 -63",
+      "rock world 99 127 -65",
+      "rock world 68 119 -60",
+      "rock world 74 121 -58",
+      "rock world 83 123 -29"
+    ],
+    "observations": {
+      "lastTick": 29800,
+      "lastPosition": "world 72 87 -50",
+      "lastActivity": "mine at world 73 88 -50: 48 cuts without more iron (holding 0). Try another site or change prerequisites.",
+      "sampledActivities": {
+        "job": 1,
+        "work": 82,
+        "blocked": 51,
+        "physical": 2,
+        "review": 11,
+        "night": 3
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 21,
+      "repeatFailures": {
+        "mine at world 80 123 -62: no progress for 15 active seconds. No safe route to iron nearby logs=8 mined=127 need=iron raw iron 0/33": 6,
+        "dig_staircase at world 80 123 -62: Protected or dangerous cut": 2,
+        "surface at world 80 123 -62: No walkable route to daylight; need a safe ladder wall or clear staircase": 2
+      },
+      "dryMiningReviews": 2
+    }
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 37.7,
+    "minSampledY": 95,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 2,
+      "STONE_AXE": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 192,
+      "DARK_OAK_PLANKS": 18,
+      "TORCH": 4
+    },
+    "offhand": "SHIELD",
+    "ironOreBroken": 1,
+    "scouting": [
+      "rock world 76 124 -34",
+      "rock world 66 119 -60",
+      "rock world 94 124 -68",
+      "rock world 99 127 -65",
+      "rock world 74 121 -58"
+    ],
+    "observations": {
+      "lastTick": 29800,
+      "lastPosition": "world 97 125 -47",
+      "lastActivity": "surface at world 97 106 -66: No walkable route to daylight; need a safe ladder wall or clear staircase",
+      "sampledActivities": {
+        "job": 1,
+        "work": 66,
+        "blocked": 57,
+        "errand": 2,
+        "physical": 6,
+        "review": 18
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 32,
+      "blockedEvents": 21,
+      "repeatFailures": {
+        "mine at world 87 95 -65: no progress for 15 active seconds. No safe route to iron nearby logs=11 mined=223 need=iron raw iron 0/32": 3,
+        "food at world 70 116 -59: No safe food source or missing cooking supplies": 2,
+        "dig_staircase at world 87 95 -65: Protected or dangerous cut": 2,
+        "surface at world 97 106 -66: No walkable route to daylight; need a safe ladder wall or clear staircase": 2
+      },
+      "dryMiningReviews": 2
+    }
+  }
+}

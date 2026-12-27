@@ -97,6 +97,11 @@ final class SpatialMemory {
         insert(s);
         dirty=true;
     }
+    // Several viewing stances may point to the same harvested block.
+    void forgetEvidence(String world,String kind,String evidence){
+        if(sites.values().removeIf(s->s.world().equals(world) && s.kind().equals(kind)
+                && s.evidence().equals(evidence)))dirty=true;
+    }
     void forget(String world,int x,int y,int z,String kind){
         if(sites.remove(new Key(world,x,y,z,kind))!=null)dirty=true;
     }

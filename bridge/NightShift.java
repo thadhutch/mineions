@@ -42,6 +42,9 @@ final class NightShift {
         shelter=new TerrainActions(plugin,name);
     }
     static boolean local(String action){return LOCAL.contains(action);}
+    static boolean deferWork(String action,boolean exposed,boolean ownShelter){
+        return !local(action) && (exposed || ownShelter);
+    }
     static boolean exposed(long time,int sky){return time>=NightRisk.DUSK && time<24000 && sky>8;}
     static boolean outside(Player p){
         return p.getWorld().getEnvironment()==World.Environment.NORMAL &&
@@ -180,7 +183,10 @@ final class NightShift {
             return false;
         }
         if(!paused()){
-            if(local(daytimeAction) || !outside(p))return false;
+            // A shelter finished before dusk blocks skylight. Don't send a
+            // miner through its own seal while waiting for the dawn exit.
+            boolean sealed=TerrainActions.enclosed(feet) && shelter.hasExit(p);
+            if(!deferWork(daytimeAction,outside(p),sealed))return false;
             pausedAction=daytimeAction;
             anchor=feet;
             fallbackAt=now()+15000;

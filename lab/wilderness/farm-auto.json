@@ -1,0 +1,70 @@
+{
+  "Alder": {
+    "STICK": 3,
+    "STONE_AXE": 1,
+    "STONE_PICKAXE": 3,
+    "STONE_SHOVEL": 1,
+    "STONE_SWORD": 1,
+    "WOODEN_PICKAXE": 1,
+    "COBBLESTONE": 191,
+    "CRAFTING_TABLE": 1,
+    "DARK_OAK_PLANKS": 17,
+    "OAK_PLANKS": 20
+  },
+  "AlderView": {
+    "home": "32 65 -11",
+    "farmPlots": 2,
+    "wheatTarget": 8,
+    "caneTarget": 12,
+    "wheatHarvests": 0,
+    "caneHarvests": 3,
+    "ripeWheat": 0
+  },
+  "Willow": {
+    "APPLE": 1,
+    "STICK": 5,
+    "STONE_AXE": 1,
+    "STONE_PICKAXE": 1,
+    "STONE_SHOVEL": 1,
+    "STONE_SWORD": 1,
+    "WOODEN_HOE": 1,
+    "WOODEN_PICKAXE": 1,
+    "COBBLESTONE": 8,
+    "CRAFTING_TABLE": 1,
+    "OAK_PLANKS": 3
+  },
+  "WillowView": {
+    "home": "32 65 -11",
+    "farmPlots": 2,
+    "wheatTarget": 8,
+    "caneTarget": 12,
+    "wheatHarvests": 0,
+    "caneHarvests": 3,
+    "cattleTarget": 6,
+    "caneRoots": 3,
+    "caneReady": true,
+    "caneSite": true,
+    "nearbyCattle": 0,
+    "nearbySheep": 0,
+    "nearbyChickens": 0,
+    "carrots": 0,
+    "potatoes": 0,
+    "treesPlanted": 0,
+    "ripeWheat": 0
+  },
+  "attempts": {},
+  "auto": true,
+  "seed": 42,
+  "shifts": {
+    "Alder mine": 2,
+    "Alder woodlot": 1,
+    "Willow farm": 1,
+    "Willow mine": 2
+  },
+  "site": "world 32 65 -11",
+  "standingCrops": {
+    "WHEAT": 2
+  },
+  "ticks": 24000,
+  "treeSites": {}
+}

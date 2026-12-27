@@ -8,6 +8,19 @@ public final class SpatialMemoryCheck {
     private static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     public static void main(String[] args){
         AtomicLong now=new AtomicLong(1_800_000_000_000L);
+        SpatialMemory observations=new SpatialMemory(null,now::get);
+        String target="IRON_ORE 101 128 -64";
+        observations.remember("over",100,128,-64,"iron",target);
+        observations.remember("over",99,128,-63,"iron",target);
+        observations.remember("over",99,128,-62,"iron","IRON_ORE 102 128 -64");
+        observations.remember("other",100,128,-64,"iron",target);
+        observations=new SpatialMemory(observations.save(),now::get);
+        observations.forgetEvidence("over","iron",target);
+        check(observations.dirty(),"retirement needs save");
+        observations=new SpatialMemory(observations.save(),now::get);
+        var remaining=observations.nearby("over",100,128,-64,"iron",10);
+        check(remaining.size()==1 && remaining.getFirst().evidence().equals("IRON_ORE 102 128 -64"),"keep adjacent ore only");
+        check(observations.nearby("other",100,128,-64,"iron",10).size()==1,"keep other dimension");
         SpatialMemory memory=new SpatialMemory(null,now::get);
         memory.remember("over",-24,-40,7,"iron","DEEPSLATE_IRON_ORE");
         memory.remember("over",-23,-40,7,"iron","DEEPSLATE_IRON_ORE");

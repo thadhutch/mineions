@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "id": "8a3f7189-6224-4d7b-994a-753c250a87aa/croft-inn",
+  "goal": "Establish a settlement and build Lanternwatch Croft and The Hearthwatch Inn",
+  "targets": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 70,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 50,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 374,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 466,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "assignments": {
+    "Alder": "equip iron",
+    "Willow": "equip iron"
+  },
+  "receipts": {
+    "Alder": {
+      "detail": "Made it to Willow.",
+      "task": "meet",
+      "success": true
+    },
+    "Willow": {
+      "detail": "No safe rendezvous this shift.",
+      "task": "share",
+      "success": false
+    }
+  },
+  "history": [
+    "0 gear"
+  ],
+  "phase": "gear",
+  "tick": 60000,
+  "packs": {
+    "Alder": {
+      "RAW_IRON": 1,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 1,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 65,
+      "SPRUCE_PLANKS": 29,
+      "SPRUCE_SAPLING": 3
+    },
+    "Willow": {
+      "IRON_SWORD": 1,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 4,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 259,
+      "CRAFTING_TABLE": 1,
+      "SPRUCE_PLANKS": 32,
+      "SPRUCE_SAPLING": 1
+    }
+  },
+  "stock": {},
+  "committed": {
+    "COBBLESTONE": 0,
+    "SPRUCE_LOG": 0
+  },
+  "remaining": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 69,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 50,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 50,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 466,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "placed": {
+    "croft": 0,
+    "inn": 0
+  },
+  "total": {
+    "croft": 1519,
+    "inn": 1805
+  }
+}

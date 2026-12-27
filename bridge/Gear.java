@@ -4,6 +4,7 @@ import java.util.*;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.Furnace;
 import org.bukkit.block.TileState;
 import org.bukkit.entity.LivingEntity;
@@ -93,6 +94,15 @@ final class Gear {
         return null;
     }
     private String key() { return (kitchen?"kitchen.":"smith.")+name; }
+    Block furnaceApproach(Player p,Block destination){
+        Location stance=plugin.getConfig().getLocation(key()+"Approach");
+        if(stance==null || stance.getWorld()!=p.getWorld() ||
+            !p.getWorld().isChunkLoaded(stance.getBlockX()>>4,stance.getBlockZ()>>4) ||
+            stance.distanceSquared(destination.getLocation())>36)return null;
+        Furnace station=furnace(p);
+        return station!=null && station.getBlock().equals(destination) && Work.safe(stance.getBlock())
+            ? stance.getBlock() : null;
+    }
     Furnace furnace(Player p) {
         Location loc=plugin.getConfig().getLocation(key());
         if(loc==null || loc.getWorld()!=p.getWorld())return null;
@@ -108,6 +118,15 @@ final class Gear {
         }
         return false;
     }
+    // A station touching exposed ore can make the entire seam protected.
+    // Check only faces directly bordering the proposed empty cell.
+    static boolean blocksOre(Block spot,Material type){
+        if(spot.getRelative(BlockFace.DOWN).getType().name().endsWith("_ORE"))return true;
+        if(type==TORCH)return false;
+        for(BlockFace f:List.of(BlockFace.UP,BlockFace.NORTH,BlockFace.SOUTH,BlockFace.EAST,BlockFace.WEST))
+            if(spot.getRelative(f).getType().name().endsWith("_ORE"))return true;
+        return false;
+    }
     boolean place(Player p,Material type) {
         PlayerInventory inv=p.getInventory();
         ItemStack item=new ItemStack(type);
@@ -118,11 +137,18 @@ final class Gear {
             Block spot=feet.getRelative(x,y,z);
             if(type==TORCH && (!spot.getRelative(0,-1,0).getType().isOccluding() ||
                 spot.getLightLevel()>8 || !spot.getType().isAir()))continue;
-            if(plugin.camp(spot)||plugin.reserved(spot)||plugin.placed(spot)||!Work.safe(spot)||
+            // A one-block wall niche has a solid base and roof and cannot
+            // be a walking cell. Keep the ordinary placement and ownership checks.
+            Block support=spot.getRelative(0,-1,0);
+            boolean niche=type==FURNACE && y==1 && r==1 && spot.getType().isAir() &&
+                support.getType().isOccluding() && !support.getType().hasGravity() &&
+                !plugin.placed(support) && !plugin.camp(support) && !plugin.reserved(support) &&
+                spot.getRelative(0,1,0).getType().isOccluding() && Work.hazardFree(spot);
+            if(plugin.camp(spot)||plugin.reserved(spot)||plugin.placed(spot)||(!niche && !Work.safe(spot))||
                 (!spot.getType().isAir() && spot.getType()!=SNOW)||!p.hasLineOfSight(center(spot))||
                 !spot.getWorld().getNearbyEntities(center(spot),.75,.75,.75,e->e instanceof LivingEntity).isEmpty()||
                 nearContainer(spot))continue;
-            if(type!=TORCH && Trail.passage(spot))continue;
+            if(blocksOre(spot,type) || type!=TORCH && Trail.passage(spot))continue;
             BlockState old=spot.getState();
             spot.setType(type,false);
             var event=new BlockPlaceEvent(spot,old,spot.getRelative(0,-1,0),item.clone(),p,true,EquipmentSlot.HAND);
@@ -136,6 +162,7 @@ final class Gear {
                 f.getPersistentDataContainer().set(owner,PersistentDataType.STRING,name);
                 f.update(false,false);
                 plugin.getConfig().set(key(),spot.getLocation());
+                plugin.getConfig().set(key()+"Approach",feet.getLocation());
                 plugin.saveConfig();
             }
             phase="placed "+type;
@@ -147,7 +174,7 @@ final class Gear {
         if(type==CRAFTING_TABLE){
             for(int y:new int[]{2,1,0})for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
                 Block spot=feet.getRelative(x,y,z);
-                if(!spot.getType().isAir() || Trail.passage(spot) || plugin.reserved(spot) || nearContainer(spot) ||
+                if(!spot.getType().isAir() || blocksOre(spot,type) || Trail.passage(spot) || plugin.reserved(spot) || nearContainer(spot) ||
                     !p.hasLineOfSight(center(spot)) || y<2 && Work.safe(spot.getRelative(0,-y,0)))continue;
                 for(var face:List.of(org.bukkit.block.BlockFace.DOWN,org.bukkit.block.BlockFace.UP,
                     org.bukkit.block.BlockFace.NORTH,org.bukkit.block.BlockFace.SOUTH,
@@ -358,7 +385,7 @@ final class Gear {
         PlayerInventory inv=p.getInventory();
         Progression bag=new Progression(p);
         if(Progression.armored(p)){
-            if(!announced)plugin.say(name,"Full armor equipped.");
+            if(!announced)plugin.routine(name,"Full armor equipped.");
             announced=true;
         }else announced=false;
         Material prep=bag.stationPrep(p);

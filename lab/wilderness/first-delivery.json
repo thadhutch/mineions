@@ -1,0 +1,863 @@
+{
+  "shortfall": {
+    "CLAY_BALL": 27,
+    "COAL": 65,
+    "LEATHER": 81,
+    "RAW_COPPER": 3,
+    "RAW_IRON": 69,
+    "STRING": 8,
+    "WATER_BUCKET": 2,
+    "WHEAT_SEEDS": 49,
+    "ACACIA_LOG": 6,
+    "ALLIUM": 11,
+    "BIRCH_LOG": 1,
+    "BROWN_WOOL": 4,
+    "CALCITE": 299,
+    "COBBLESTONE": 199,
+    "CYAN_WOOL": 10,
+    "DARK_OAK_LOG": 464,
+    "FERN": 1,
+    "MOSSY_COBBLESTONE": 14,
+    "OAK_LEAVES": 121,
+    "OAK_LOG": 14,
+    "ORANGE_WOOL": 4,
+    "OXEYE_DAISY": 11,
+    "POPPY": 18,
+    "RED_TULIP": 1,
+    "RED_WOOL": 28,
+    "SAND": 60,
+    "SHORT_GRASS": 35,
+    "SPRUCE_LEAVES": 313,
+    "SPRUCE_LOG": 17,
+    "SUGAR_CANE": 243,
+    "WHITE_WOOL": 4
+  },
+  "ticks": 55469,
+  "workers": [
+    {
+      "inventory": {
+        "RAW_IRON": 1,
+        "STICK": 2,
+        "STONE_AXE": 1,
+        "STONE_PICKAXE": 3,
+        "STONE_SHOVEL": 1,
+        "STONE_SWORD": 1,
+        "WOODEN_PICKAXE": 1,
+        "COBBLESTONE": 53,
+        "FURNACE": 1,
+        "SPRUCE_LOG": 14,
+        "SPRUCE_PLANKS": 17
+      },
+      "start": [
+        -755,
+        79,
+        -768
+      ],
+      "player": "NPC_Alder",
+      "floorLogs": 23,
+      "status": "croft 92/92 logs\u003d14 walking to -746.0,73.0,-770.0 logs\u003d0 mined\u003d73 need\u003dwait finding room for FURNACE -745.4995210922533,73.16610931183763,-770.2393216214405 -\u003e -",
+      "matched": 92,
+      "house": "croft",
+      "broken": {
+        "GRASS_BLOCK": 4,
+        "SPRUCE_LEAVES": 1,
+        "SPRUCE_LOG": 268
+      },
+      "origin": [
+        -769,
+        79,
+        -789
+      ],
+      "placed": 92
+    },
+    {
+      "inventory": {
+        "STICK": 1,
+        "WHEAT_SEEDS": 1,
+        "SPRUCE_LOG": 375,
+        "SPRUCE_PLANKS": 1,
+        "STONE": 2,
+        "STONE_BRICKS": 28
+      },
+      "start": [
+        -749,
+        79,
+        -768
+      ],
+      "player": "NPC_Willow",
+      "floorLogs": 23,
+      "status": "inn 92/92 logs\u003d375 building -771.5,81.0,-793.5 -\u003e -",
+      "matched": 92,
+      "house": "inn",
+      "broken": {
+        "FERN": 1,
+        "GRASS_BLOCK": 17,
+        "SPRUCE_LEAVES": 8,
+        "SPRUCE_LOG": 241
+      },
+      "origin": [
+        -737,
+        77,
+        -777
+      ],
+      "placed": 92
+    }
+  ],
+  "project": {
+    "brickBatches": 30,
+    "chest": [
+      -749,
+      79,
+      -767
+    ],
+    "furnaces": [
+      [
+        -752,
+        79,
+        -769
+      ],
+      [
+        -751,
+        79,
+        -769
+      ],
+      [
+        -750,
+        79,
+        -769
+      ],
+      [
+        -752,
+        80,
+        -769
+      ]
+    ],
+    "logsForBoards": 4,
+    "placed": [
+      [
+        -748,
+        78,
+        -786,
+        "SPRUCE_LOG"
+      ],
+      [
+        -748,
+        79,
+        -786,
+        "SPRUCE_LOG"
+      ],
+      [
+        -749,
+        78,
+        -789,
+        "SPRUCE_LOG"
+      ],
+      [
+        -749,
+        79,
+        -789,
+        "SPRUCE_LOG"
+      ],
+      [
+        -748,
+        80,
+        -786,
+        "SPRUCE_LOG"
+      ],
+      [
+        -749,
+        80,
+        -789,
+        "SPRUCE_LOG"
+      ],
+      [
+        -761,
+        80,
+        -788,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -761,
+        80,
+        -790,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -761,
+        80,
+        -789,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -761,
+        80,
+        -791,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -761,
+        80,
+        -792,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -762,
+        80,
+        -793,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -759,
+        79,
+        -798,
+        "SPRUCE_LOG"
+      ],
+      [
+        -759,
+        80,
+        -798,
+        "SPRUCE_LOG"
+      ],
+      [
+        -763,
+        80,
+        -793,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -764,
+        80,
+        -793,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -766,
+        80,
+        -788,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -763,
+        80,
+        -787,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -781,
+        79,
+        -787,
+        "SPRUCE_LOG"
+      ],
+      [
+        -781,
+        80,
+        -787,
+        "SPRUCE_LOG"
+      ],
+      [
+        -735,
+        78,
+        -778,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        78,
+        -777,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        78,
+        -778,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        78,
+        -779,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        79,
+        -778,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        79,
+        -779,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -732,
+        80,
+        -779,
+        "SPRUCE_PLANKS"
+      ],
+      [
+        -743,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -741,
+        76,
+        -773,
+        "STONE_BRICKS"
+      ],
+      [
+        -740,
+        76,
+        -773,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -741,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -740,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -739,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -738,
+        77,
+        -772,
+        "STONE_BRICKS"
+      ],
+      [
+        -738,
+        77,
+        -771,
+        "STONE_BRICKS"
+      ],
+      [
+        -738,
+        77,
+        -773,
+        "STONE_BRICKS"
+      ],
+      [
+        -738,
+        77,
+        -774,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -775,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -776,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -777,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -778,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -779,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -780,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -781,
+        "STONE_BRICKS"
+      ],
+      [
+        -743,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -741,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -740,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -739,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -738,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -737,
+        77,
+        -782,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        78,
+        -779,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        78,
+        -777,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        79,
+        -779,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        79,
+        -777,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        80,
+        -779,
+        "STONE_BRICKS"
+      ],
+      [
+        -742,
+        80,
+        -777,
+        "STONE_BRICKS"
+      ],
+      [
+        -733,
+        77,
+        -771,
+        "STONE_BRICKS"
+      ],
+      [
+        -734,
+        77,
+        -771,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -766,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -767,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -768,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -787,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -788,
+        "STONE_BRICKS"
+      ],
+      [
+        -769,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -770,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -771,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -772,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -785,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -787,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -788,
+        "STONE_BRICKS"
+      ],
+      [
+        -774,
+        79,
+        -785,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -790,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -791,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -792,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -793,
+        "STONE_BRICKS"
+      ],
+      [
+        -766,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -767,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -766,
+        80,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -767,
+        80,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -788,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -792,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -793,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -768,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -771,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -772,
+        79,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -793,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -792,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -791,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -790,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -774,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -775,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -776,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -777,
+        79,
+        -789,
+        "STONE_BRICKS"
+      ],
+      [
+        -777,
+        79,
+        -788,
+        "STONE_BRICKS"
+      ],
+      [
+        -777,
+        79,
+        -787,
+        "STONE_BRICKS"
+      ],
+      [
+        -777,
+        79,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -776,
+        79,
+        -785,
+        "STONE_BRICKS"
+      ],
+      [
+        -775,
+        79,
+        -785,
+        "STONE_BRICKS"
+      ],
+      [
+        -777,
+        79,
+        -785,
+        "STONE_BRICKS"
+      ],
+      [
+        -772,
+        80,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -771,
+        80,
+        -786,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        80,
+        -791,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        80,
+        -792,
+        "STONE_BRICKS"
+      ],
+      [
+        -773,
+        80,
+        -793,
+        "STONE_BRICKS"
+      ],
+      [
+        -772,
+        80,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -771,
+        80,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -770,
+        80,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -766,
+        80,
+        -794,
+        "STONE_BRICKS"
+      ],
+      [
+        -765,
+        80,
+        -787,
+        "STONE_BRICKS"
+      ]
+    ],
+    "quarryPillars": 6,
+    "smeltingInputs": 122,
+    "stock": {},
+    "stoneCollected": 122,
+    "transfers": {
+      "NPC_Alder stored COBBLESTONE": 154,
+      "NPC_Alder stored SPRUCE_LOG": 209,
+      "NPC_Willow took COBBLESTONE": 154,
+      "NPC_Willow took SPRUCE_LOG": 209
+    }
+  }
+}

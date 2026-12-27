@@ -17,6 +17,10 @@ public final class NightShiftCheck {
         return NightShift.permits(mode,plan,List.of());
     }
     public static void main(String[] args){
+        check(NightShift.deferWork("mine",false,true),"keep own pre-dusk seal until dawn");
+        check(!NightShift.deferWork("mine",false,false),"continue ordinary underground work");
+        check(!NightShift.deferWork("craft",false,true),"local crafting inside shelter");
+        check(NightShift.deferWork("explore",true,false),"avoid exposed night travel");
         check(!NightShift.exposed(10999,15),"daylight");
         check(NightShift.exposed(12000,9),"dusk");
         check(!NightShift.exposed(16000,8),"underground work remains available");
