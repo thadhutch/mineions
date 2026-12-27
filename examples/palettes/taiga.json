@@ -1,0 +1,6 @@
+{
+  "biome": "taiga",
+  "observed": {"spruce_log": 26, "stone": 40, "sand": 0},
+  "inventory": {"white_wool": 6, "torch": 4},
+  "nearby": [{"biome": "birch_forest", "distance": 61}, {"biome": "beach", "distance": 84}]
+}

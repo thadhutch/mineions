@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodland design competition · Alder &amp; Willow</title>
+<style>
+*{box-sizing:border-box}body{background:#f9f7ef;color:#193b31;font:14px/1.42 system-ui;margin:0}
+main{max-width:1080px;padding:16px;margin:auto}header,nav,section,footer,aside{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+header,small{font:600 11px monospace;text-transform:uppercase;letter-spacing:.09em}header{border-bottom:1px solid #9da999;padding-bottom:10px}
+h1,h2{font:normal 30px Georgia;margin:12px 0}h2{font-size:26px}
+article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
+button{font:inherit;color:inherit;border:1px solid #c5cfc3;background:#fffdf7;border-radius:8px;cursor:pointer;padding:6px 10px}button:hover{border-color:#466456}
+button[aria-pressed=true]{background:#1a473a;color:white;border-color:#1a473a}
+article button{padding:0;text-align:left;overflow:hidden;border-radius:10px}article button[aria-pressed=true]{box-shadow:0 0 0 2px #1a473a}
+article canvas{background:#e4ebdf;aspect-ratio:1.83}article span{display:flex;justify-content:space-between;align-items:center;font:17px Georgia;padding:7px;gap:3px}
+article small{letter-spacing:0}canvas{display:block;width:100%}#scene{background:#e4ebdf;height:clamp(340px,56vw,530px);touch-action:none;cursor:grab;border-radius:12px}
+nav{margin-bottom:10px;justify-content:flex-start}aside{margin:10px 0;color:#4b6359}summary{cursor:pointer}details{border-top:1px solid #c2cbbf;padding:10px 0}
+p{margin:8px 0;white-space:pre-line}footer{font-size:12px;color:#596b5f}#author{font-weight:500}#score{font-size:12px}
+@media(max-width:710px){main{padding:11px}article{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}article span{font-size:15px}small{font-size:10px}h1{font-size:25px}article canvas{aspect-ratio:1.57}#scene{height:73vw}button{font-size:13px;padding:6px 8px}}
+#plans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}#plans canvas{aspect-ratio:1.64}#plans button{padding:4px;background:#e4ebdf}
+</style>
+<main><header>ALDER &amp; WILLOW <span>WOODLAND　/　STUDIO</span></header>
+<section><h1>Six homes for a woodland clearing</h1><span id="score">Exterior scores out of 100</span></section><article></article>
+<section><h2></h2><span id="author"></span></section><nav></nav><canvas id="scene" aria-label="Rotatable house model"></canvas>
+<aside><span id="status"></span><span id="controls"></span></aside>
+<div id="plans"></div><details><summary>Design notes &amp; jury feedback</summary><p id="idea"></p><p id="feedback"></p><p id="tech"></p></details>
+<footer>Studio models · Approximate materials and lighting · No Survival trials<span>Drag to orbit</span></footer></main>
+<script>
+/* engine */
+const homes=/* models */
+const el=s=>document.querySelector(s),scene=el('#scene'),view=renderer(scene)
+const unpack=rows=>rows.flatMap(([id,state,natural,xyz])=>{
+ const cells=[]
+ for(let i=0;i<xyz.length;i+=3)cells.push({id,state,natural,x:xyz[i],y:xyz[i+1],z:xyz[i+2]})
+ return cells
+})
+function button(s,text,onclick){
+ const b=document.createElement('button');b.textContent=text;b.onclick=onclick;el(s).append(b);return b
+}
+let selected=0,mode='Exterior',yaw,pitch,zoom,focus,street
+const thumbs=homes.map((h,i)=>{
+ const b=button('article','',()=>{selected=i;mode='Exterior';reset()})
+ const c=document.createElement('canvas'),caption=document.createElement('span'),points=document.createElement('small')
+ points.textContent=h.score;caption.append(h.name,points);b.append(c,caption)
+ const r=renderer(c),cells=unpack(h.rows)
+ r.load(cells)
+ return ()=>{const f=fitModel(cells,h.angle,.38,c);r.draw(h.angle,.38,f.zoom,false,false,f.focus)}
+})
+function floorCells(h,cells,level){
+ const low=level==='Upper floor'?5:0,[x,z,X,Z]=h.bounds
+ return cells.filter(b=>!b.natural&&b.x>=x&&b.x<=X&&b.z>=z&&b.z<=Z&&b.y>=low&&b.y<=low+2)
+}
+function draw(fast=false){
+ if(mode==='Street')return eyeView(scene,street,[0,0,20],yaw,pitch,false,fast)
+ view.draw(yaw,pitch,zoom,fast,mode==='Dusk',focus)
+}
+function reset(){
+ const h=homes[selected],full=!!h.interiors
+ Array.from(el('article').children).forEach((b,i)=>b.setAttribute('aria-pressed',selected===i))
+ el('h2').textContent=h.name
+ el('#author').textContent=full?'Exterior · '+h.author+'　 Interior · '+h.interiors:'Concept · '+h.author
+ el('nav').replaceChildren()
+ for(const label of ['Exterior','Street','Ground floor','Upper floor','Dusk',...(full?['Original sketch']:[])]){
+  button('nav',label,()=>{mode=label;reset()}).setAttribute('aria-pressed',label===mode)
+ }
+ let cells=unpack(mode==='Original sketch'?h.draft:h.rows)
+ const inside=mode.endsWith('floor')
+ yaw=h.angle;pitch=.4;scene.style.background=mode==='Dusk'?'#23323e':'#e4ebdf'
+ if(inside){
+   cells=floorCells(h,cells,mode)
+   yaw=-.14;pitch=1.23
+ }
+ const fit=fitModel(cells,yaw,pitch,scene);focus=fit.focus;zoom=fit.zoom
+ if(mode==='Street'){street=eyeScene(cells);yaw=0;pitch=.22}
+ view.load(cells)
+ el('#status').textContent=mode==='Original sketch'?'Before the interior pass':h.count.toLocaleString('en-US')+' blocks · '+(full?'Finalist · '+h.access.length+' fixtures with estimated access':'Exterior study · '+h.issues.length+' validation flags')
+ el('#plans').replaceChildren()
+ if(full)for(const level of ['Ground floor','Upper floor']){
+   const b=button('#plans',level,()=>{mode=level;reset();scene.scrollIntoView({block:'center'})})
+   const c=document.createElement('canvas');b.prepend(c)
+   const model=floorCells(h,unpack(h.rows),level),r=renderer(c),fit=fitModel(model,-.14,1.23,c)
+   r.load(model);r.draw(-.14,1.23,fit.zoom,false,false,fit.focus)
+ }
+ el('#idea').textContent=h.details||h.idea
+ el('#feedback').textContent=h.changes.map((v,i)=>['Alder','Willow'][i]+' — '+v).join('\n')
+ el('#tech').textContent=h.issues.length?h.issues.map(row=>row.join(' ')).join('\n'):'Studio checks passed. Access assumes open doors, ladders and one-block steps. Device operation is untested.'
+ el('#controls').hidden=mode==='Street'
+ draw()
+}
+button('#controls','−',()=>{zoom=Math.max(.5,zoom/1.2);draw()})
+button('#controls','Reset',reset)
+button('#controls','+',()=>{zoom=Math.min(5,zoom*1.2);draw()})
+let last
+scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);last=e}
+scene.onpointermove=e=>{if(last){yaw+=(e.clientX-last.clientX)*.012;pitch=Math.max(mode==='Street'?-.65:.035,Math.min(1.55,pitch+(e.clientY-last.clientY)*.01));last=e;draw(true)}}
+scene.onlostpointercapture=()=>{last=null;draw()}
+reset();new ResizeObserver(()=>{thumbs.forEach(fn=>fn());reset()}).observe(el('article'))
+</script></html>

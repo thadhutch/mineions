@@ -1,0 +1,596 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodland homes · Alder & Willow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4eb;color:#243b33;font:14px/1.46 system-ui,sans-serif}
+main{max-width:1120px;padding:15px;margin:auto}header,.line,.tools,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+small,header{font:600 10px/1.5 ui-monospace,monospace;letter-spacing:1.5px;text-transform:uppercase}
+header{border-bottom:1px solid #c7cbbd;padding-bottom:10px;color:#476657}
+h1{font:normal 29px/1.16 Georgia,serif;margin:0}p{margin:7px 0 12px}button{cursor:pointer;color:inherit;background:#fffdf7;border:1px solid #d1d3c6;border-radius:8px;padding:7px 11px;font:inherit}
+button:hover{border-color:#346149}button[aria-pressed=true]{background:#214c3d;color:white;border-color:#214c3d}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+nav button{padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+nav canvas{width:100%;height:clamp(88px,15vw,170px);background:#e6eadb}nav span{padding:7px 9px 9px;font:600 13px/1.25 system-ui}
+nav small{display:block;letter-spacing:.65px;margin-bottom:3px;font-size:9px}
+figure{margin:0 0 10px;position:relative;overflow:hidden;border-radius:13px;background:radial-gradient(ellipse at 50% 46%,#fff8de,#e9eddf 62%,#cbd8c6)}
+figure.night{background:radial-gradient(#425179,#121e33);color:white}
+#scene{width:100%;height:clamp(330px,64vw,590px);touch-action:none;display:block;cursor:grab}
+#light{position:absolute;right:10px;top:10px;color:#28493c}
+#hint{position:absolute;bottom:8px;left:12px;pointer-events:none;background:#fcfaf0e8;padding:3px 7px;color:#324c40;border-radius:4px;letter-spacing:.2px}
+.tools{justify-content:flex-start;gap:5px;font-size:13px}.tools button{padding:7px 9px}
+.line{margin:14px 0 6px}.tag{display:inline-block;font:600 11px ui-monospace,monospace;color:#476657}
+#steps{margin:8px 0}#gapTools[hidden],#steps[hidden]{display:none}
+details{border-top:1px solid #c9cfc1;padding:10px 0}summary{cursor:pointer;font-weight:600}
+input{accent-color:#28513e;vertical-align:middle;width:100px}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:5px;border-bottom:1px solid #e1e1d6}th:first-child{text-align:left;text-transform:capitalize}
+#notes{white-space:pre-line}footer{font-size:12px;color:#506458;margin-top:10px}
+@media(max-width:550px){main{padding:8px}nav{grid-template-columns:repeat(2,1fr)}nav span{font-size:12px}nav canvas{height:92px}.tools{font-size:12px}h1{font-size:24px}#scene{height:335px}}
+</style>
+<main>
+<header><span>ALDER &amp; WILLOW　 /　 Woodland homes</span><span>STUDIO　02</span></header>
+<nav id="choices" aria-label="Proposals"></nav>
+<figure><canvas id="scene" tabindex="0" aria-label="Interactive house"></canvas><button id="light">Dusk</button><small id="hint">Drag to orbit</small></figure>
+<div class="tools" id="views"></div>
+<div class="tools" id="steps" hidden></div>
+<div class="line"><h1 id="name"></h1><span class="tag" id="tag"></span></div>
+<p id="idea"></p>
+<details><summary>Floor plan and access checks</summary><p id="plan"></p><p id="audit"></p><p id="issues"></p></details>
+<details><summary>Design decisions and critiques</summary><p id="notes"></p></details>
+<details><summary>Scoring by Alder and Willow</summary><p id="explain"></p><table id="scores"></table></details>
+<footer>Studio simulation · approximate materials, lighting and movement<button id="save">Export block model</button></footer>
+</main>
+<script>
+// Orthographic software renderer. The same block list drives cutaways and quantities.
+const colors={
+ cherry:0xefaeb7,cherry_log:0x532f45,cherry_leaves:0xf5b8cd,acacia:0xbf6036,acacia_log:0x665952,
+ jungle:0xc18b62,jungle_log:0x604534,mangrove_log:0x514138,pale_oak:0xe4dfd7,pale_oak_log:0x675f54,
+ sand:0xe6d69d,sandstone:0xead197,red_sandstone:0xbc6332,terracotta:0x995d46,birch_log:0xd4d0bc,
+ pale_oak_leaves:0xa0aa98,jungle_leaves:0x417d47,mangrove_leaves:0x457342,acacia_leaves:0x7c913e,
+ dark_oak_leaves:0x2d593b,birch_leaves:0x7b9d4f,
+ birch:0xe6cb91,stone_brick:0x8a8b85,bricks:0xa55543,brick:0xa55543,polished_andesite:0x989992,andesite:0x80817e,
+ white:0xf9ebd1,light_gray:0xbcb7a9,gray:0x4f5458,black:0x282525,brown:0x774830,
+ yellow:0xf8bf39,orange:0xee8332,red:0xbb4037,green:0x67742d,lime:0x85be38,
+ blue:0x3f508a,light_blue:0x69aacc,cyan:0x208486,purple:0x803fa0,magenta:0xcf549e,pink:0xed98ad,
+ composter:0x8d5836,oak_sapling:0x5b843d,carrots:0x8aac37,
+ coarse_dirt:0x79543a,stripped_spruce_log:0x855735,stripped_oak_log:0xb68e5a,chain:0x484957,
+ smoker:0x675242,stonecutter:0x968574,blast_furnace:0x505359,anvil:0x444449,
+ alder:0x3d799d,willow:0xe4954c,grass_block:0x90a958,dirt:0x876347,stone:0x817e74,water:0x58a7ac,dirt_path:0xc4a06d,gravel:0xb8a589,
+ spruce:0x99502c,dark_oak:0x513330,oak:0xc28a4b,mangrove:0xad4137,oxidized_cut_copper:0x459b90,deepslate_tiles:0x41445b,
+ oak_log:0x735037, dark_oak_log:0x573528,spruce_log:0x6b432f,stripped_birch_log:0xffe0ad,calcite:0xf4e9d7,white_terracotta:0xeabda6,
+ cobblestone:0x988b7d,mossy_cobblestone:0x898963,stone_bricks:0xa39a8e,glass_pane:0xffbc67,
+ spruce_leaves:0x35684a,oak_leaves:0x6c9144,short_grass:0x679440,poppy:0xef4e35,oxeye_daisy:0xfff7db,allium:0xc88cea,wheat:0xffc443,
+ lantern:0xffad35,iron:0x39363c,lightning_rod:0xba653f,red_bed:0xb64532,pillow:0xffeacd,
+ chest:0xc28133,barrel:0x936242,crafting_table:0xb57542,bookshelf:0x995936,furnace:0x65615c,farmland:0x63442d
+}
+function style(id){
+  if(colors[id])return id
+  if(id==='cobblestone_wall')return 'cobblestone'
+  if(id==='ladder')return 'oak'
+  return id.replace(/_(carpet|bed|wool|planks|stairs|slab|fence_gate|fence|door|trapdoor)$/,'').replace(/^deepslate_tile$/,'deepslate_tiles')
+}
+const dir={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}
+function geometry(blocks){
+  const occupied=new Map(blocks.map(b=>[b.x*4096+b.y*64+b.z,b.id]))
+  const boxes=[],cubes=new Set()
+  for(const {x,y,z,id,state:s,crew} of blocks){
+    const m=style(id), key=x*4096+y*64+z
+    function box(a=0,b=0,c=0,w=1,h=1,d=1,color=m){boxes.push([x+a,y+b,z+c,w,h,d,crew||color,key])}
+    const [u,v]=dir[s.facing]||[0,1]
+    if(id.startsWith('potted_')||id==='flower_pot'){
+      box(.28,0,.28,.44,.38,.44,'mangrove');if(id!=='flower_pot'){
+        box(.43,.38,.43,.13,.36,.13,'short_grass')
+        const plant=id.slice(7)
+        box(.29,.65,.29,.42,.29,.42,colors[plant]?plant:'oak_leaves')
+      }
+    }else if(id.endsWith('_carpet'))box(0,0,0,1,.065,1)
+    else if(id.endsWith('_stairs')){
+      const t=s.half==='top'?.5:0
+      box(0,t,0,1,.5,1);box(u>0?.5:0,.5-t,v>0?.5:0,u?.5:1,.5,v?.5:1)
+    }else if(id.endsWith('_slab'))box(0,s.type==='top'?.5:0,0,1,.5,1)
+    else if(id==='glass_pane'){
+      const side=occupied.has(key-1)&&occupied.has(key+1)&&!(occupied.has(key-4096)&&occupied.has(key+4096))
+      box(side?.44:0,0,side?0:.44,side?.12:1,1,side?1:.12)
+      for(const k of [0,.9]){
+        box(side?.4:k,0,side?k:.4,side?.2:.1,1,side?.1:.2,'dark_oak')
+        box(side?.4:0,k,side?0:.4,side?.2:1,.1,side?1:.2,'dark_oak')
+      }
+    }else if(id.includes('fence')){
+      box(.35,0,.35,.3,1,.3)
+      for(const e of [-1,1])for(const a of [0,1]){
+        if(!occupied.get(key+e*(a?4096:1))?.includes('fence'))continue
+        for(const h of [.33,.74])box(a?e<0?0:.5:.43,h,a?.43:e<0?0:.5,a?.5:.14,.14,a?.14:.5)
+      }
+    }else if(id==='chain')box(.43,0,.43,.14,1,.14)
+    else if(id==='anvil'){
+      box(.15,0,.15,.7,.25,.7);box(.32,.25,.32,.36,.4,.36);box(0,.65,.18,1,.35,.64)
+    }else if(id==='stonecutter'){
+      box(0,0,0,1,.56,1);box(.2,.56,.46,.6,.36,.08,'iron')
+    }else if(id==='torch'){
+      box(.43,0,.43,.14,.52,.14,'spruce');box(.41,.5,.41,.18,.18,.18,'lantern')
+    }else if(id==='lantern'){
+      box(.25,.15,.25,.5,.57,.5);box(.2,.07,.2,.6,.1,.6,'iron');box(.2,.72,.2,.6,.12,.6,'iron');box(.43,.84,.43,.14,.16,.14,'iron')
+    }else if(id.endsWith('door')){
+      if(id.endsWith('_trapdoor')&&!s.open){box(0,s.half==='top'?.8125:0,0,1,.1875,1);continue}
+      const panel=(a,b,c,w,h,d,color)=>u?box(u>0?c:1-c-d,b,a,d,h,w,color):box(a,b,v>0?c:1-c-d,w,h,d,color)
+      panel(0,0,0,1,1,.1875)
+      for(const k of [.1,.8])panel(0,k,.1875,1,.09,.035,'dark_oak')
+      if(s.half==='lower')panel(.72,.77,.19,.14,.13,.06,'lantern')
+    }else if(id==='ladder'){
+      for(let i=.1;i<1;i+=.26){
+        if(u)box(u>0?0:.85,i,0,.15,.1,1)
+        else box(0,i,v>0?0:.85,1,.1,.15)
+      }
+    }else if(id==='bookshelf'){
+      box()
+      for(const j of [0,.5])for(let i=0;i<5;i++)box(.04+i*.185,.04+j,.99,.15,.37,.04,['mangrove','oak','spruce_leaves','red_bed','oxidized_cut_copper'][i])
+    }else if(id.endsWith('_bed')){
+      for(const a of [.05,.8])for(const c of [.05,.8])box(a,0,c,.15,.23,.15,'oak')
+      box(0,.19,0,1,.12,1,'oak');box(0,.31,0,1,.25,1)
+      if(s.part==='head')box(.1+Math.max(0,u)*.37,.56,.1+Math.max(0,v)*.37,u?.43:.8,.07,v?.43:.8,'pillow')
+    }else if(id==='barrel'){
+      box(.01,0,.01,.98,.99,.98)
+      for(const k of [.12,.79])box(0,k,0,1,.075,1,'iron')
+      box(.085,.99,.085,.83,.01,.83,'oak');box(.19,1,.21,.14,.01,.14,'dark_oak')
+    }else if(id==='composter'){
+      for(const i of [0,.85]){
+        box(i,0,0,.15,1,1);box(.15,0,i,.7,1,.15)
+      }
+      box(.15,0,.15,.7,.2,.7,'dirt')
+    }else if(id==='chest'){
+      box(.06,0,.06,.88,.87,.88);box(.05,.53,.05,.9,.05,.9,'dark_oak')
+      box(.43+u*.43,.45,.43+v*.43,.14,.24,.14,'light_gray')
+    }else if(id==='crafting_table'){
+      box();for(const a of [.1,.35,.6])for(const b of [.1,.35,.6])box(a,1,b,.22,.01,.22,'dark_oak')
+    }else if(['furnace','smoker','blast_furnace'].includes(id)){
+      box();box(.18+u*.19,.2,.18+v*.19,.64,.38,.64,'iron')
+    }else if(id==='lightning_rod'||id==='cobblestone_wall'){
+      const w=id==='lightning_rod'?.18:.55;box((1-w)/2,0,(1-w)/2,w,1,w)
+    }else if(id==='oak_sapling'){
+      box(.44,0,.44,.12,.6,.12,'oak_log');box(.21,.37,.21,.58,.52,.58)
+    }else if(id==='carrots'){
+      for(const a of [.1,.55])for(const c of [.1,.55]){
+        box(a+.05,0,c+.05,.19,.14,.19,'lantern');box(a,.13,c,.29,.4,.29)
+      }
+    }else if(['poppy','oxeye_daisy','allium','short_grass','wheat'].includes(id)){
+      if(id==='wheat'||id==='short_grass'){
+        for(let i=0;i<4;i++)box(.1+(i%2)*.45,0,.13+Math.floor(i/2)*.45,.21,id==='wheat'?.8:.23+i*.08,.2)
+      }else{box(.43,0,.43,.13,.5,.13,'short_grass');box(.29,.46,.29,.42,.35,.42)}
+    }else if(id==='water'||id==='dirt_path'||id==='farmland')box(0,0,0,1,.93,1)
+    else {box();cubes.add(key)}
+  }
+  const lights=blocks.filter(b=>(b.id==='lantern'||b.id==='torch'||b.id==='glass_pane')&&!b.crew)
+  return {boxes,occupied,cubes,lights}
+}
+function hash(x,y,z){
+ let v=Math.imul(x,1597334677)^Math.imul(y,3812015801)^Math.imul(z,2798796415)
+ v=Math.imul(v^(v>>>16),2246822519);return ((v^(v>>>13))>>>0)/4294967296
+}
+const tiles=new Map()
+function texture(id,top){
+ const key=id+top
+ if(tiles.has(key))return tiles.get(key)
+ const pixels=new Float32Array(256)
+ for(let i=0;i<256;i++){
+   const x=i%16,y=i>>4
+   let a=1+(hash(x,y,13)-.5)*.13
+   if(['spruce','dark_oak','mangrove','oak','birch'].includes(id)){
+     a+=(hash(x>>2,y,1)-.5)*.13
+     if(y%4===3||(x+(y>>2)*7)%16===0)a-=.19
+     else if(y%4===0)a+=.06
+   }else if(id.endsWith('_log')){
+     a+=top?Math.max(Math.abs(x-8),Math.abs(y-8))%3===1?-.1:0:(hash(x,y>>3,5)-.5)*.23
+   }else if(id.includes('stone')||id==='deepslate_tiles'){
+     const row=y>>2,col=x+row*5
+     a+=(hash(col>>3,row,4)-.5)*.23
+     if(y%4===3||col%8===0)a-=.19
+   }else if(id.endsWith('leaves')||id==='grass_block')a+=(hash(x>>1,y>>1,12)-.5)*.27
+   else if(id==='oxidized_cut_copper')a+=x%8===0||y%8===0?-.19:.02
+   else if(id==='glass_pane')a+=y*.014
+   else if(id==='barrel'||id==='chest')a+=y===2||y===13?-.5:0
+   else if(id==='furnace'&&!top&&x>2&&x<13&&y>3&&y<10)a-=.7
+   pixels[i]=a
+ }
+ tiles.set(key,pixels);return pixels
+}
+// Inclusive room bounds. Expose the near two walls for the initial southwest view.
+function cutaway([x,z,X,Z,y]){
+  return {
+    center:[(x+X+1)/2,y+2.1,(z+Z+1)/2],
+    zoom:Math.min(33/(X-x+1),24/(Z-z+3))*.86,
+    visible:b=>b.x>=x&&b.x<=X&&b.z>=z&&b.z<=Z&&b.y>=y&&(b.y===y||b.z!==Z&&b.x!==x)
+  }
+}
+function renderer(canvas,overrides={}){
+ const ctx=canvas.getContext('2d')
+ let scene
+ function load(blocks){scene=geometry(blocks)}
+ function draw(angle,pitch,zoom,fast=false,night=false,[cx,cy,cz]=[.5,3.5,1]){
+   const scale=fast?.85:Math.min(2.4,Math.max(1.6,window.devicePixelRatio||1))
+   const W=canvas.width=Math.round(canvas.clientWidth*scale),H=canvas.height=Math.round(canvas.clientHeight*scale)
+   const k=Math.min(W/37,H/27)*zoom,cs=Math.cos(angle),sn=Math.sin(angle),v=Math.sin(pitch),u=Math.cos(pitch)
+   const image=ctx.createImageData(W,H),rgba=image.data,depth=new Float32Array(W*H).fill(-1e5)
+   const bx=[cs*k,sn*v*k,sn*u],by=[0,-u*k,v],bz=[-sn*k,cs*v*k,cs*u]
+   const {boxes,occupied,cubes,lights}=scene
+   let warmth=0
+   const solid=key=>{
+     const id=occupied.get(key)
+     return id&&!['short_grass','allium','poppy','oxeye_daisy','lantern','wheat','glass_pane'].includes(id)&&!id.includes('fence')
+   }
+   // Rasterize each visible box face in its local axes. Depth is per pixel,
+   // including crossed roofs, narrow frames and partial blocks.
+   function face(x,y,z,A,B,w,h,id,shade,top){
+     const x0=W*.5+(x-cx)*bx[0]+(z-cz)*bz[0],y0=H*.5+(x-cx)*bx[1]+(y-cy)*by[1]+(z-cz)*bz[1]
+     const d0=x*bx[2]+y*by[2]+z*bz[2]
+     const det=A[0]*B[1]-A[1]*B[0]
+     if(Math.abs(det)<.0001)return
+     const p=A[0]*w,q=B[0]*h,r=A[1]*w,t=B[1]*h
+     const l=Math.max(0,Math.ceil(x0+Math.min(0,p)+Math.min(0,q)-.001))
+     const right=Math.min(W-1,Math.floor(x0+Math.max(0,p)+Math.max(0,q)+.001))
+     const lo=Math.max(0,Math.ceil(y0+Math.min(0,r)+Math.min(0,t)-.001))
+     const hi=Math.min(H-1,Math.floor(y0+Math.max(0,r)+Math.max(0,t)+.001))
+     const col=overrides[id]??colors[id]??0xff00ff
+     const dark=night&&id!=='lantern'&&id!=='glass_pane'
+     const red=(col>>16)*(dark?.38+warmth:1)
+     const green=((col>>8)&255)*(dark?.46+warmth*.68:1)
+     const blue=(col&255)*(dark?.72+warmth*.24:1)
+     const tile=texture(id,top)
+     for(let j=lo;j<=hi;j++)for(let i=l;i<=right;i++){
+       const a=((i-x0)*B[1]-(j-y0)*B[0])/det
+       if(a<-.0001||a>w+.0001)continue
+       const b=((j-y0)*A[0]-(i-x0)*A[1])/det
+       if(b<-.0001||b>h+.0001)continue
+       const at=j*W+i,d=d0+a*A[2]+b*B[2]
+       if(depth[at]>d)continue
+       depth[at]=d
+       const f=shade*tile[((Math.floor(b*16)&15)<<4)+(Math.floor(a*16)&15)]
+       const off=at*4
+       rgba[off]=red*f;rgba[off+1]=green*f;rgba[off+2]=blue*f+Math.max(0,1-f)*18;rgba[off+3]=255
+     }
+   }
+   for(const [x,y,z,w,h,d,m,key] of boxes){
+     const full=w===1&&h===1&&d===1
+     const glow=m==='lantern'||m==='glass_pane'
+     warmth=0
+     if(night&&!glow)for(const light of lights){
+       const dist=(x-light.x)**2+(y-light.y)**2+(z-light.z)**2
+       if(dist<20)warmth+=((light.id==='lantern'?3.5:1.2)/(2+dist))*(1-dist/20)
+     }
+     warmth=Math.min(1.25,warmth)
+     let shade=.94+hash(Math.floor(x),Math.floor(y),Math.floor(z))*.12
+     if(!glow){
+       let shadow=0
+       for(let i=1;i<=11;i++){
+         if(solid(key+Math.round(i*.58)*4096+64*i+Math.round(i*.36))){shadow=.23;break}
+       }
+       shade-=shadow
+     }
+     if(m==='grass_block'&&solid(key+64))shade*=.8
+     const side=m==='grass_block'?'dirt':m
+     if(!full||!cubes.has(key+64))face(x,y+h,z,bx,bz,w,d,m,glow?1.12:shade*1.15,true)
+     if(!full||!cubes.has(key+(cs>0?1:-1)))face(x,y,z+(cs>0?d:0),bx,by,w,h,side,glow?1.04:shade*(cs>0?.98:.72),false)
+     if(!full||!cubes.has(key+(sn>0?4096:-4096)))face(x+(sn>0?w:0),y,z,bz,by,d,h,side,glow?1.04:shade*(sn>0?.86:.68),false)
+   }
+   ctx.putImageData(image,0,0)
+   if(night){
+     for(const light of lights){
+       const x=light.x+.5,y=light.y+.5,z=light.z+.5
+       const i=Math.round(W*.5+(x-cx)*bx[0]+(z-cz)*bz[0]),j=Math.round(H*.5+(x-cx)*bx[1]+(y-cy)*by[1]+(z-cz)*bz[1])
+       if(i<0||i>=W||j<0||j>=H||depth[j*W+i]>x*bx[2]+y*by[2]+z*bz[2]+.8)continue
+       const radius=k*(light.id==='lantern'?2.2:1.75)
+       const glow=ctx.createRadialGradient(i,j,0,i,j,radius)
+       glow.addColorStop(0,'#fff3a67a');glow.addColorStop(.45,'#ffac442b');glow.addColorStop(1,'#ff8a1900')
+       ctx.fillStyle=glow;ctx.fillRect(i-radius,j-radius,2*radius,2*radius)
+     }
+   }
+ }
+ return {load,draw,cutaway}
+}
+
+// Shared player-height clearance model for the tour and the review report.
+function walkMap(cells){
+  const key=(x,y,z)=>x*4096+64*y+z
+  const blocks=new Map(cells.map(b=>[key(b.x,b.y,b.z),b]))
+  const at=(x,y,z)=>blocks.get(key(x,y,z))?.id||'air'
+  const open=id=>['air','ladder','short_grass','poppy','oxeye_daisy','allium'].includes(id)||/_(door|carpet)$/.test(id)
+  function stand(x,y,z){
+    const base=at(x,y-1,z)
+    return open(at(x,y,z))&&open(at(x,y+1,z))&&(at(x,y,z)==='ladder'||base==='ladder'||
+      (!open(base)&&!/(fence|wall|chain|lantern|pane|water|sapling|wheat|carrots|pot|leaves)$/.test(base)))
+  }
+  function step([x,y,z],dx,dz){
+    for(const h of [0,1,-1]){
+      if(h===1&&!open(at(x,y+2,z))||h===-1&&!open(at(x+dx,y+1,z+dz)))continue
+      if(stand(x+dx,y+h,z+dz))return [x+dx,y+h,z+dz]
+    }
+    return null
+  }
+  function climb([x,y,z],dy){
+    if((at(x,y,z)==='ladder'||at(x,y+dy,z)==='ladder')&&stand(x,y+dy,z))return [x,y+dy,z]
+    return null
+  }
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]]
+  const seen=new Set(), queue=[[0,0,14]]
+  while(queue.length){
+    const pos=queue.pop()
+    if(!pos||seen.has(key(...pos))||!stand(...pos))continue
+    seen.add(key(...pos))
+    for(const [i,j] of dirs)queue.push(step(pos,i,j))
+    queue.push(climb(pos,1),climb(pos,-1))
+  }
+  const fixtures=cells.filter(b=>b.state.part==='foot'||['chest','smoker','furnace','crafting_table','anvil'].includes(b.id))
+  const access=fixtures.map(({id,x,y,z})=>({id,x,y,z,reachable:dirs.some(([i,j])=>seen.has(key(x+i,y,z+j)))}))
+  const levels=[-2,1,6].map(y=>cells.filter(b=>b.y===y-1&&stand(b.x,y,b.z)&&seen.has(key(b.x,y,b.z))).length)
+  return {stand,step,climb,at,access,levels}
+}
+
+// Software perspective view of the same textured boxes used in the cutaways.
+// Each screen ray intersects a visible plane at its true depth.
+function eyeScene(cells){
+  const {boxes,lights}=geometry(cells.filter(b=>!b.id.endsWith('_door')))
+  return boxes.map(([x,y,z,w,h,d,m])=>{
+    let light=0
+    for(const b of lights){
+      const dist=(b.x-x)**2+(b.y-y)**2+(b.z-z)**2
+      if(dist<30)light+=(b.id==='lantern'?3.7:1)/(2+dist)
+    }
+    return {min:[x,y,z],max:[x+w,y+h,z+d],m,light:Math.min(1,light)}
+  })
+}
+
+function eyeView(canvas,scene,feet,yaw,pitch,night,fast){
+  const W=canvas.width=Math.min(fast?340:940,canvas.clientWidth*1.5)|0
+  const H=canvas.height=Math.round(W*canvas.clientHeight/canvas.clientWidth)
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(W,H),pixels=image.data
+  const depths=new Float32Array(W*H).fill(48)
+  const eye=[feet[0]+.5,feet[1]+1.62,feet[2]+.5]
+  const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
+  const right=[c,0,s],up=[-p*s,q,p*c],fwd=[s*q,p,-c*q]
+  const lens=W*.47,near=.035
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  const rays=[0,1,2].map(()=>new Float32Array(W*H))
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    const k=j*W+i
+    for(let a=0;a<3;a++)rays[a][k]=fwd[a]+(right[a]*(i+.5-W/2)+up[a]*(H/2-j-.5))/lens
+  }
+  for(const {min,max,m,light} of scene){
+    const lo=min.map((v,i)=>v-eye[i]),hi=max.map((v,i)=>v-eye[i])
+    if(dot(fwd,lo)<-3)continue
+    const color=colors[m]||0x897760,glow=m==='glass_pane'||m==='lantern'
+    for(let a=0;a<3;a++){
+      const face=lo[a]>0?lo[a]:hi[a]<0?hi[a]:0
+      if(!face)continue
+      const b=a===0?2:0,d=a===1?2:1
+      const corners=[]
+      for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+        const t=[0,0,0];t[a]=face;t[b]=u?hi[b]:lo[b];t[d]=v?hi[d]:lo[d]
+        corners.push([dot(t,right),dot(t,up),dot(t,fwd)])
+      }
+      let l=W,r=0,t=H,h=0
+      for(let n=0;n<4;n++){
+        let [x,y,z]=corners[n]
+        const [X,Y,Z]=corners[(n+1)%4]
+        function project(x,y,z){
+          const i=W/2+lens*x/z,j=H/2-lens*y/z
+          l=Math.min(i,l);r=Math.max(i,r);t=Math.min(t,j);h=Math.max(h,j)
+        }
+        if(z>=near)project(x,y,z)
+        if((z>=near)!==(Z>=near)){
+          const f=(near-z)/(Z-z)
+          project(x+(X-x)*f,y+(Y-y)*f,near)
+        }
+      }
+      if(l>=r||t>=h)continue
+      const tile=texture(m,a===1)
+      const bright=glow?1.14:(a===1?(face<0?1.12:.65):a===2?.96:.81)*((night?.36:.78)+light*.42)
+      const R=(color>>16)*bright,G=((color>>8)&255)*bright,B=(color&255)*bright
+      for(let j=Math.max(0,Math.floor(t));j<Math.min(H,h);j++)for(let i=Math.max(0,Math.floor(l));i<Math.min(W,r);i++){
+        const k=j*W+i,D=face/rays[a][k]
+        if(D<near||D>=depths[k])continue
+        const U=D*rays[b][k],V=D*rays[d][k]
+        if(U<lo[b]||U>hi[b]||V<lo[d]||V>hi[d])continue
+        depths[k]=D
+        const f=tile[(Math.floor((U+eye[b])*16)&15)+16*(Math.floor((V+eye[d])*16)&15)]
+        pixels[4*k]=R*f;pixels[4*k+1]=G*f;pixels[4*k+2]=B*f;pixels[4*k+3]=255
+      }
+    }
+  }
+  ctx.putImageData(image,0,0)
+}
+
+const {designs,jury}={"designs":[{"meta":{"name":"Woodcutter's Lodge (Willow shell + interior)","idea":"Compact spruce-plank taiga cabin facing +z toward the viewer. A 3x2 recessed porch nook (x-1..1, z3-4) is framed by bark-on spruce_log posts, and the same posts repeat at all four corners. Fence-lattice windows sit at y2. Inside, a work wing flanks a 2-wide aisle (x0..1) that runs from the door to the back wall, with a bed on each side of the aisle at its end. Walls and floor are spruce_planks; Alder adds the cobblestone footing and the spruce stair roof for contrast.","angle":-0.5,"handoff":"Alder: the shell is x-5..5, z-4..4. Floor is y0 and walls are y1-3. The front faces +z, and the rear raised rows (z\u003c=-12) are untouched. LOG POSTS are at (±5,1-3,4), (±5,1-3,-4) and porch posts (±2,1-3,4). Replace the y0 plank under each post with cobblestone and add a front base course if wanted. The cobblestone cap is 32, so 8 stay free for the furnace. ROOF runs along x with the ridge at z0. Eave courses: south z5:y4, z4:y5, z3:y6, z2:y7, z1:y8. North z-5:y4 ... z-1:y8. Use bottom spruce_stairs at x-6..6 (1 overhang), facing in toward the ridge (south side facing north, north side facing south). Put a spruce_slab bottom ridge at z0,y9, x-6..6. Fill plank gables at x=±5 stepping inward, and plank any gap under a stair where the wall top is y3 (e.g. z4/z-4 at y4) EXCEPT keep (±2,4,4) air, because my torches stand there. Every roof block is at y>=4. The roof must cover the nook. OUTDOOR: spruce_slab bottom path at x0, z5..9. Spruce_fence rails at x-3..-2 and x2..3 on z5, keeping z5 open at x-1..1. No leaves, dirt, water or crops. KEEP CLEAR: door (0,1-2,2) facing north (walk -z in), with (0,0,3)/(0,0,1) as walkable floor and air above. Keep the aisle x0..1, z-3..1, y1-2 empty. FURNISHINGS: crafting_table (-1,1,1), furnace (-2,1,1) with a torch on top, chest (2,1,1), barrel (3,1,1) with a torch on top. Beds are white_bed: foot (-1,1,-2) / head (-1,1,-3), and foot (2,1,-2) / head (2,1,-3), both facing north. That uses all 6 wool and all 4 torches, with no torch wall-mounted. AUDIT: the design needs about 120-130 spruce logs, but only 26 have been sighted and none are held. Flag a felling run of about 100+ before the roof. The 40 stone are sightings only, so mine them with a wooden pick or better. My part is about 230 blocks, so the target total is about 430-480.","revision":"Alder's pass keeps Willow's shell, door, aisle, furnishings and all four torches exactly where she put them. I added the roof, footing, outdoor space and audit. ROOF: There are five courses of bottom spruce_stairs per side, x-6..6, with a 1-block overhang on every wall. South courses (z5..1, y4..8) face north and north courses (z-5..-1, y4..8) face south, so the high side points at the ridge. A single bottom spruce_slab ridge caps it at z0, y9, x-6..6. Under the eaves, a plank plate at y4 on z=±4 carries the y5 course. It skips (±2,4,4), where her torches stand on the porch posts. Over the nook it becomes a lintel tied into the eave and the roof. Plank gable triangles at x=±5 fill y4 up to each course, so every stair course is carried at both ends. The roof fully covers the 3x2 porch. FOOTING: Cobblestone replaces the y0 floor edge under all six log posts, along the visible front base and down both side walls. That is 24 cobblestone, plus 8 for the furnace, for 32 of the 40 stone sighted. The back stays plank to save stone. OUTDOOR: A bottom spruce_slab path runs at x0, z5..9 on level grass. Spruce_fence rails sit at x-3..-2 and x2..3 on z5, leaving z5 open at x-1..1 so the route into the porch stays 3 wide. There are no leaves, dirt, water or crops. AUDIT, before anything goes up: The design is about 450 blocks. It needs roughly 140 spruce logs (about 130 stairs, 18 slabs, about 230 planks, 18 post logs, fences, door, chest, barrel, table and bed frames). Only 26 are sighted and none are held, so plan a felling run of about 115 spruce before the walls, not just the roof. The stone is a sighting only, so mine it with a wooden pick or better. Wool (6) and torches (4) are fully committed. No role is missing. Wood is the bottleneck. Willow, if your scouting found a closer spruce stand, I'll route the felling run there. Alder, roof and lintel pass. Willow caught a real gap: the porch nook opened over the z2 wall into the attic. I sealed it. Spruce_planks now sit at (x,4,3) and (x,5,3) for x=-2..2. The porch gets a flat ceiling at y4 that ties into the z4 lintel, and a closed kneewall rises to the z3 stair course at y6. The cells at x=±2 also close the space behind the post-top torch cells. Each torch at (±2,4,4) stays standing on its post and is open only to the outside. The porch route at x-1..1, z3-4, y1-3 and the aisle at x0..1, z-3..1, y1-2 are re-cleared, and both torches are re-asserted. The design is now about 459 blocks: spruce_planks 243, spruce_stairs 130, spruce_slab 18, spruce_log 18, spruce_fence 12, cobblestone 24, plus 8 for the furnace (32 of the 40 stone sighted), 6 wool, and 4 standing torches. AUDIT, before anything goes up: the build needs roughly 143 spruce logs. That covers about 503 planks' worth of walls, floor, ceiling, stairs, slabs, fences, door, table, chest, barrel and bed frames, plus 18 post logs. Only 26 are sighted and none are held, so plan a felling run of about 117 spruce before the walls. Stone is a sighting only and needs a wooden pick or better. Ten planks is a cheap price for a shelter that stays closed through the first night. Alder's lighting fix follows Willow's catch: the post-top torches were boxed inside the roof pocket and gave no light. Spruce_planks now fill (-2,4,4) and (2,4,4), so the y4 wall plate and porch lintel run unbroken across both post tops. Each plank rests on its log post. The two entry torches now stand on top of the inner rail fences at (-2,1,5) and (2,1,5). They are clear of the eave, which starts at y4, and visible from the front. They light the slab path and the porch mouth, and neither is hung. The furnace torch (-2,2,1) and barrel torch (3,2,1) are unchanged, so the total stays at 4/4. I re-ran the clears for the porch route (x-1..1, z3-4, y1-3), the aisle (x0..1, z-3..1, y1-2) and the porch mouth (x-1..1, z5, y1-3), plus the side cells of the 3-wide gap at (±1,0,5). I re-placed the path slab at (0,0,5) and re-asserted the door at (0,1-2,2) facing north. New tally is about 459 blocks: spruce_planks 245, spruce_stairs 130, spruce_slab 18, spruce_log 18, spruce_fence 12, cobblestone 24 plus 8 for the furnace (32 of the 40 stone sighted), 6 wool and 4 standing torches. AUDIT, still before anything goes up: about 143 spruce logs needed, only 26 sighted and none held, so fell about 117 first. Two more planks is a fair price for a porch you can actually find in the dark.","biome":"taiga","survivalChanges":[],"plan":"Compact spruce-plank taiga cabin facing +z toward the viewer. A 3x2 recessed porch nook (x-1..1, z3-4) is framed by bark-on spruce_log posts, and the same posts repeat at all four corners. Fence-lattice windows sit at y2. Inside, a work wing flanks a 2-wide aisle (x0..1) that runs from the door to the back wall, with a bed on each side of the aisle at its end. Walls and floor are spruce_planks; Alder adds the cobblestone footing and the spruce stair roof for contrast.","bounds":[-6,-5,6,9]},"items":{"cobblestone":24,"spruce_planks":245,"spruce_log":18,"spruce_door":1,"spruce_fence":12,"crafting_table":1,"furnace":1,"chest":1,"barrel":1,"white_bed":2,"torch":4,"spruce_stairs":130,"spruce_slab":18},"rows":[["stone",{},true,[-14,-3,-14,-14,-3,-13,-14,-3,-12,-14,-3,-11,-14,-3,-10,-14,-3,-9,-14,-3,-8,-14,-3,-7,-14,-3,-6,-14,-3,-5,-14,-3,-4,-14,-3,-3,-14,-3,-2,-14,-3,-1,-14,-3,0,-14,-3,1,-14,-3,2,-14,-3,3,-14,-3,4,-14,-3,5,-14,-3,6,-14,-3,7,-14,-3,8,-14,-3,9,-14,-3,10,-14,-3,11,-14,-3,12,-14,-3,13,-14,-3,14,-13,-3,-14,-13,-3,-13,-13,-3,-12,-13,-3,-11,-13,-3,-10,-13,-3,-9,-13,-3,-8,-13,-3,-7,-13,-3,-6,-13,-3,-5,-13,-3,-4,-13,-3,-3,-13,-3,-2,-13,-3,-1,-13,-3,0,-13,-3,1,-13,-3,2,-13,-3,3,-13,-3,4,-13,-3,5,-13,-3,6,-13,-3,7,-13,-3,8,-13,-3,9,-13,-3,10,-13,-3,11,-13,-3,12,-13,-3,13,-13,-3,14,-12,-3,-14,-12,-3,-13,-12,-3,-12,-12,-3,-11,-12,-3,-10,-12,-3,-9,-12,-3,-8,-12,-3,-7,-12,-3,-6,-12,-3,-5,-12,-3,-4,-12,-3,-3,-12,-3,-2,-12,-3,-1,-12,-3,0,-12,-3,1,-12,-3,2,-12,-3,3,-12,-3,4,-12,-3,5,-12,-3,6,-12,-3,7,-12,-3,8,-12,-3,9,-12,-3,10,-12,-3,11,-12,-3,12,-12,-3,13,-12,-3,14,-11,-3,-14,-11,-3,-13,-11,-3,-12,-11,-3,-11,-11,-3,-10,-11,-3,-9,-11,-3,-8,-11,-3,-7,-11,-3,-6,-11,-3,-5,-11,-3,-4,-11,-3,-3,-11,-3,-2,-11,-3,-1,-11,-3,0,-11,-3,1,-11,-3,2,-11,-3,3,-11,-3,4,-11,-3,5,-11,-3,6,-11,-3,7,-11,-3,8,-11,-3,9,-11,-3,10,-11,-3,11,-11,-3,12,-11,-3,13,-11,-3,14,-10,-3,-14,-10,-3,-13,-10,-3,-12,-10,-3,-11,-10,-3,-10,-10,-3,-9,-10,-3,-8,-10,-3,-7,-10,-3,-6,-10,-3,-5,-10,-3,-4,-10,-3,-3,-10,-3,-2,-10,-3,-1,-10,-3,0,-10,-3,1,-10,-3,2,-10,-3,3,-10,-3,4,-10,-3,5,-10,-3,6,-10,-3,7,-10,-3,8,-10,-3,9,-10,-3,10,-10,-3,11,-10,-3,12,-10,-3,13,-10,-3,14,-9,-3,-14,-9,-3,-13,-9,-3,-12,-9,-3,-11,-9,-3,-10,-9,-3,-9,-9,-3,-8,-9,-3,-7,-9,-3,-6,-9,-3,-5,-9,-3,-4,-9,-3,-3,-9,-3,-2,-9,-3,-1,-9,-3,0,-9,-3,1,-9,-3,2,-9,-3,3,-9,-3,4,-9,-3,5,-9,-3,6,-9,-3,7,-9,-3,8,-9,-3,9,-9,-3,10,-9,-3,11,-9,-3,12,-9,-3,13,-9,-3,14,-8,-3,-14,-8,-3,-13,-8,-3,-12,-8,-3,-11,-8,-3,-10,-8,-3,-9,-8,-3,-8,-8,-3,-7,-8,-3,-6,-8,-3,-5,-8,-3,-4,-8,-3,-3,-8,-3,-2,-8,-3,-1,-8,-3,0,-8,-3,1,-8,-3,2,-8,-3,3,-8,-3,4,-8,-3,5,-8,-3,6,-8,-3,7,-8,-3,8,-8,-3,9,-8,-3,10,-8,-3,11,-8,-3,12,-8,-3,13,-8,-3,14,-7,-3,-14,-7,-3,-13,-7,-3,-12,-7,-3,-11,-7,-3,-10,-7,-3,-9,-7,-3,-8,-7,-3,-7,-7,-3,-6,-7,-3,-5,-7,-3,-4,-7,-3,-3,-7,-3,-2,-7,-3,-1,-7,-3,0,-7,-3,1,-7,-3,2,-7,-3,3,-7,-3,4,-7,-3,5,-7,-3,6,-7,-3,7,-7,-3,8,-7,-3,9,-7,-3,10,-7,-3,11,-7,-3,12,-7,-3,13,-7,-3,14,-6,-3,-14,-6,-3,-13,-6,-3,-12,-6,-3,-11,-6,-3,-10,-6,-3,-9,-6,-3,-8,-6,-3,-7,-6,-3,-6,-6,-3,-5,-6,-3,-4,-6,-3,-3,-6,-3,-2,-6,-3,-1,-6,-3,0,-6,-3,1,-6,-3,2,-6,-3,3,-6,-3,4,-6,-3,5,-6,-3,6,-6,-3,7,-6,-3,8,-6,-3,9,-6,-3,10,-6,-3,11,-6,-3,12,-6,-3,13,-6,-3,14,-5,-3,-14,-5,-3,-13,-5,-3,-12,-5,-3,-11,-5,-3,-10,-5,-3,-9,-5,-3,-8,-5,-3,-7,-5,-3,-6,-5,-3,-5,-5,-3,-4,-5,-3,-3,-5,-3,-2,-5,-3,-1,-5,-3,0,-5,-3,1,-5,-3,2,-5,-3,3,-5,-3,4,-5,-3,5,-5,-3,6,-5,-3,7,-5,-3,8,-5,-3,9,-5,-3,10,-5,-3,11,-5,-3,12,-5,-3,13,-5,-3,14,-4,-3,-14,-4,-3,-13,-4,-3,-12,-4,-3,-11,-4,-3,-10,-4,-3,-9,-4,-3,-8,-4,-3,-7,-4,-3,-6,-4,-3,-5,-4,-3,-4,-4,-3,-3,-4,-3,-2,-4,-3,-1,-4,-3,0,-4,-3,1,-4,-3,2,-4,-3,3,-4,-3,4,-4,-3,5,-4,-3,6,-4,-3,7,-4,-3,8,-4,-3,9,-4,-3,10,-4,-3,11,-4,-3,12,-4,-3,13,-4,-3,14,-3,-3,-14,-3,-3,-13,-3,-3,-12,-3,-3,-11,-3,-3,-10,-3,-3,-9,-3,-3,-8,-3,-3,-7,-3,-3,-6,-3,-3,-5,-3,-3,-4,-3,-3,-3,-3,-3,-2,-3,-3,-1,-3,-3,0,-3,-3,1,-3,-3,2,-3,-3,3,-3,-3,4,-3,-3,5,-3,-3,6,-3,-3,7,-3,-3,8,-3,-3,9,-3,-3,10,-3,-3,11,-3,-3,12,-3,-3,13,-3,-3,14,-2,-3,-14,-2,-3,-13,-2,-3,-12,-2,-3,-11,-2,-3,-10,-2,-3,-9,-2,-3,-8,-2,-3,-7,-2,-3,-6,-2,-3,-5,-2,-3,-4,-2,-3,-3,-2,-3,-2,-2,-3,-1,-2,-3,0,-2,-3,1,-2,-3,2,-2,-3,3,-2,-3,4,-2,-3,5,-2,-3,6,-2,-3,7,-2,-3,8,-2,-3,9,-2,-3,10,-2,-3,11,-2,-3,12,-2,-3,13,-2,-3,14,-1,-3,-14,-1,-3,-13,-1,-3,-12,-1,-3,-11,-1,-3,-10,-1,-3,-9,-1,-3,-8,-1,-3,-7,-1,-3,-6,-1,-3,-5,-1,-3,-4,-1,-3,-3,-1,-3,-2,-1,-3,-1,-1,-3,0,-1,-3,1,-1,-3,2,-1,-3,3,-1,-3,4,-1,-3,5,-1,-3,6,-1,-3,7,-1,-3,8,-1,-3,9,-1,-3,10,-1,-3,11,-1,-3,12,-1,-3,13,-1,-3,14,0,-3,-14,0,-3,-13,0,-3,-12,0,-3,-11,0,-3,-10,0,-3,-9,0,-3,-8,0,-3,-7,0,-3,-6,0,-3,-5,0,-3,-4,0,-3,-3,0,-3,-2,0,-3,-1,0,-3,0,0,-3,1,0,-3,2,0,-3,3,0,-3,4,0,-3,5,0,-3,6,0,-3,7,0,-3,8,0,-3,9,0,-3,10,0,-3,11,0,-3,12,0,-3,13,0,-3,14,1,-3,-14,1,-3,-13,1,-3,-12,1,-3,-11,1,-3,-10,1,-3,-9,1,-3,-8,1,-3,-7,1,-3,-6,1,-3,-5,1,-3,-4,1,-3,-3,1,-3,-2,1,-3,-1,1,-3,0,1,-3,1,1,-3,2,1,-3,3,1,-3,4,1,-3,5,1,-3,6,1,-3,7,1,-3,8,1,-3,9,1,-3,10,1,-3,11,1,-3,12,1,-3,13,1,-3,14,2,-3,-14,2,-3,-13,2,-3,-12,2,-3,-11,2,-3,-10,2,-3,-9,2,-3,-8,2,-3,-7,2,-3,-6,2,-3,-5,2,-3,-4,2,-3,-3,2,-3,-2,2,-3,-1,2,-3,0,2,-3,1,2,-3,2,2,-3,3,2,-3,4,2,-3,5,2,-3,6,2,-3,7,2,-3,8,2,-3,9,2,-3,10,2,-3,11,2,-3,12,2,-3,13,2,-3,14,3,-3,-14,3,-3,-13,3,-3,-12,3,-3,-11,3,-3,-10,3,-3,-9,3,-3,-8,3,-3,-7,3,-3,-6,3,-3,-5,3,-3,-4,3,-3,-3,3,-3,-2,3,-3,-1,3,-3,0,3,-3,1,3,-3,2,3,-3,3,3,-3,4,3,-3,5,3,-3,6,3,-3,7,3,-3,8,3,-3,9,3,-3,10,3,-3,11,3,-3,12,3,-3,13,3,-3,14,4,-3,-14,4,-3,-13,4,-3,-12,4,-3,-11,4,-3,-10,4,-3,-9,4,-3,-8,4,-3,-7,4,-3,-6,4,-3,-5,4,-3,-4,4,-3,-3,4,-3,-2,4,-3,-1,4,-3,0,4,-3,1,4,-3,2,4,-3,3,4,-3,4,4,-3,5,4,-3,6,4,-3,7,4,-3,8,4,-3,9,4,-3,10,4,-3,11,4,-3,12,4,-3,13,4,-3,14,5,-3,-14,5,-3,-13,5,-3,-12,5,-3,-11,5,-3,-10,5,-3,-9,5,-3,-8,5,-3,-7,5,-3,-6,5,-3,-5,5,-3,-4,5,-3,-3,5,-3,-2,5,-3,-1,5,-3,0,5,-3,1,5,-3,2,5,-3,3,5,-3,4,5,-3,5,5,-3,6,5,-3,7,5,-3,8,5,-3,9,5,-3,10,5,-3,11,5,-3,12,5,-3,13,5,-3,14,6,-3,-14,6,-3,-13,6,-3,-12,6,-3,-11,6,-3,-10,6,-3,-9,6,-3,-8,6,-3,-7,6,-3,-6,6,-3,-5,6,-3,-4,6,-3,-3,6,-3,-2,6,-3,-1,6,-3,0,6,-3,1,6,-3,2,6,-3,3,6,-3,4,6,-3,5,6,-3,6,6,-3,7,6,-3,8,6,-3,9,6,-3,10,6,-3,11,6,-3,12,6,-3,13,6,-3,14,7,-3,-14,7,-3,-13,7,-3,-12,7,-3,-11,7,-3,-10,7,-3,-9,7,-3,-8,7,-3,-7,7,-3,-6,7,-3,-5,7,-3,-4,7,-3,-3,7,-3,-2,7,-3,-1,7,-3,0,7,-3,1,7,-3,2,7,-3,3,7,-3,4,7,-3,5,7,-3,6,7,-3,7,7,-3,8,7,-3,9,7,-3,10,7,-3,11,7,-3,12,7,-3,13,7,-3,14,8,-3,-14,8,-3,-13,8,-3,-12,8,-3,-11,8,-3,-10,8,-3,-9,8,-3,-8,8,-3,-7,8,-3,-6,8,-3,-5,8,-3,-4,8,-3,-3,8,-3,-2,8,-3,-1,8,-3,0,8,-3,1,8,-3,2,8,-3,3,8,-3,4,8,-3,5,8,-3,6,8,-3,7,8,-3,8,8,-3,9,8,-3,10,8,-3,11,8,-3,12,8,-3,13,8,-3,14,9,-3,-14,9,-3,-13,9,-3,-12,9,-3,-11,9,-3,-10,9,-3,-9,9,-3,-8,9,-3,-7,9,-3,-6,9,-3,-5,9,-3,-4,9,-3,-3,9,-3,-2,9,-3,-1,9,-3,0,9,-3,1,9,-3,2,9,-3,3,9,-3,4,9,-3,5,9,-3,6,9,-3,7,9,-3,8,9,-3,9,9,-3,10,9,-3,11,9,-3,12,9,-3,13,9,-3,14,10,-3,-14,10,-3,-13,10,-3,-12,10,-3,-11,10,-3,-10,10,-3,-9,10,-3,-8,10,-3,-7,10,-3,-6,10,-3,-5,10,-3,-4,10,-3,-3,10,-3,-2,10,-3,-1,10,-3,0,10,-3,1,10,-3,2,10,-3,3,10,-3,4,10,-3,5,10,-3,6,10,-3,7,10,-3,8,10,-3,9,10,-3,10,10,-3,11,10,-3,12,10,-3,13,10,-3,14,11,-3,-14,11,-3,-13,11,-3,-12,11,-3,-11,11,-3,-10,11,-3,-9,11,-3,-8,11,-3,-7,11,-3,-6,11,-3,-5,11,-3,-4,11,-3,-3,11,-3,-2,11,-3,-1,11,-3,0,11,-3,1,11,-3,2,11,-3,3,11,-3,4,11,-3,5,11,-3,6,11,-3,7,11,-3,8,11,-3,9,11,-3,10,11,-3,11,11,-3,12,11,-3,13,11,-3,14,12,-3,-14,12,-3,-13,12,-3,-12,12,-3,-11,12,-3,-10,12,-3,-9,12,-3,-8,12,-3,-7,12,-3,-6,12,-3,-5,12,-3,-4,12,-3,-3,12,-3,-2,12,-3,-1,12,-3,0,12,-3,1,12,-3,2,12,-3,3,12,-3,4,12,-3,5,12,-3,6,12,-3,7,12,-3,8,12,-3,9,12,-3,10,12,-3,11,12,-3,12,12,-3,13,12,-3,14,13,-3,-14,13,-3,-13,13,-3,-12,13,-3,-11,13,-3,-10,13,-3,-9,13,-3,-8,13,-3,-7,13,-3,-6,13,-3,-5,13,-3,-4,13,-3,-3,13,-3,-2,13,-3,-1,13,-3,0,13,-3,1,13,-3,2,13,-3,3,13,-3,4,13,-3,5,13,-3,6,13,-3,7,13,-3,8,13,-3,9,13,-3,10,13,-3,11,13,-3,12,13,-3,13,13,-3,14,14,-3,-14,14,-3,-13,14,-3,-12,14,-3,-11,14,-3,-10,14,-3,-9,14,-3,-8,14,-3,-7,14,-3,-6,14,-3,-5,14,-3,-4,14,-3,-3,14,-3,-2,14,-3,-1,14,-3,0,14,-3,1,14,-3,2,14,-3,3,14,-3,4,14,-3,5,14,-3,6,14,-3,7,14,-3,8,14,-3,9,14,-3,10,14,-3,11,14,-3,12,14,-3,13,14,-3,14]],["dirt",{},true,[-14,-2,-14,-14,-1,-14,-14,-2,-13,-14,-1,-13,-14,-2,-12,-14,-1,-12,-14,-2,-11,-14,-2,-10,-14,-2,-9,-14,-2,-8,-14,-2,-7,-14,-2,-6,-14,-2,-5,-14,-2,-4,-14,-2,-3,-14,-2,-2,-14,-2,-1,-14,-2,0,-14,-2,1,-14,-2,2,-14,-2,3,-14,-2,4,-14,-2,5,-14,-2,6,-14,-2,7,-14,-2,8,-14,-2,9,-14,-2,10,-14,-2,11,-14,-2,12,-14,-2,13,-14,-2,14,-13,-2,-14,-13,-1,-14,-13,-2,-13,-13,-1,-13,-13,-2,-12,-13,-1,-12,-13,-2,-11,-13,-2,-10,-13,-2,-9,-13,-2,-8,-13,-2,-7,-13,-2,-6,-13,-2,-5,-13,-2,-4,-13,-2,-3,-13,-2,-2,-13,-2,-1,-13,-2,0,-13,-2,1,-13,-2,2,-13,-2,3,-13,-2,4,-13,-2,5,-13,-2,6,-13,-2,7,-13,-2,8,-13,-2,9,-13,-2,10,-13,-2,11,-13,-2,12,-13,-2,13,-13,-2,14,-12,-2,-14,-12,-1,-14,-12,-2,-13,-12,-1,-13,-12,-2,-12,-12,-1,-12,-12,-2,-11,-12,-2,-10,-12,-2,-9,-12,-2,-8,-12,-2,-7,-12,-2,-6,-12,-2,-5,-12,-2,-4,-12,-2,-3,-12,-2,-2,-12,-2,-1,-12,-2,0,-12,-2,1,-12,-2,2,-12,-2,3,-12,-2,4,-12,-2,5,-12,-2,6,-12,-2,7,-12,-2,8,-12,-2,9,-12,-2,10,-12,-2,11,-12,-2,12,-12,-2,13,-12,-2,14,-11,-2,-14,-11,-1,-14,-11,-2,-13,-11,-1,-13,-11,-2,-12,-11,-1,-12,-11,-2,-11,-11,-2,-10,-11,-2,-9,-11,-2,-8,-11,-2,-7,-11,-2,-6,-11,-2,-5,-11,-2,-4,-11,-2,-3,-11,-2,-2,-11,-2,-1,-11,-2,0,-11,-2,1,-11,-2,2,-11,-2,3,-11,-2,4,-11,-2,5,-11,-2,6,-11,-2,7,-11,-2,8,-11,-2,9,-11,-2,10,-11,-2,11,-11,-2,12,-11,-2,13,-11,-2,14,-10,-2,-14,-10,-1,-14,-10,-2,-13,-10,-1,-13,-10,-2,-12,-10,-1,-12,-10,-2,-11,-10,-2,-10,-10,-2,-9,-10,-2,-8,-10,-2,-7,-10,-2,-6,-10,-2,-5,-10,-2,-4,-10,-2,-3,-10,-2,-2,-10,-2,-1,-10,-2,0,-10,-2,1,-10,-2,2,-10,-2,3,-10,-2,4,-10,-2,5,-10,-2,6,-10,-2,7,-10,-2,8,-10,-2,9,-10,-2,10,-10,-2,11,-10,-2,12,-10,-2,13,-10,-2,14,-9,-2,-14,-9,-1,-14,-9,-2,-13,-9,-1,-13,-9,-2,-12,-9,-1,-12,-9,-2,-11,-9,-2,-10,-9,-2,-9,-9,-2,-8,-9,-2,-7,-9,-2,-6,-9,-2,-5,-9,-2,-4,-9,-2,-3,-9,-2,-2,-9,-2,-1,-9,-2,0,-9,-2,1,-9,-2,2,-9,-2,3,-9,-2,4,-9,-2,5,-9,-2,6,-9,-2,7,-9,-2,8,-9,-2,9,-9,-2,10,-9,-2,11,-9,-2,12,-9,-2,13,-9,-2,14,-8,-2,-14,-8,-1,-14,-8,-2,-13,-8,-1,-13,-8,-2,-12,-8,-1,-12,-8,-2,-11,-8,-2,-10,-8,-2,-9,-8,-2,-8,-8,-2,-7,-8,-2,-6,-8,-2,-5,-8,-2,-4,-8,-2,-3,-8,-2,-2,-8,-2,-1,-8,-2,0,-8,-2,1,-8,-2,2,-8,-2,3,-8,-2,4,-8,-2,5,-8,-2,6,-8,-2,7,-8,-2,8,-8,-2,9,-8,-2,10,-8,-2,11,-8,-2,12,-8,-2,13,-8,-2,14,-7,-2,-14,-7,-1,-14,-7,-2,-13,-7,-1,-13,-7,-2,-12,-7,-1,-12,-7,-2,-11,-7,-2,-10,-7,-2,-9,-7,-2,-8,-7,-2,-7,-7,-2,-6,-7,-2,-5,-7,-2,-4,-7,-2,-3,-7,-2,-2,-7,-2,-1,-7,-2,0,-7,-2,1,-7,-2,2,-7,-2,3,-7,-2,4,-7,-2,5,-7,-2,6,-7,-2,7,-7,-2,8,-7,-2,9,-7,-2,10,-7,-2,11,-7,-2,12,-7,-2,13,-7,-2,14,-6,-2,-14,-6,-1,-14,-6,-2,-13,-6,-1,-13,-6,-2,-12,-6,-1,-12,-6,-2,-11,-6,-2,-10,-6,-2,-9,-6,-2,-8,-6,-2,-7,-6,-2,-6,-6,-2,-5,-6,-2,-4,-6,-2,-3,-6,-2,-2,-6,-2,-1,-6,-2,0,-6,-2,1,-6,-2,2,-6,-2,3,-6,-2,4,-6,-2,5,-6,-2,6,-6,-2,7,-6,-2,8,-6,-2,9,-6,-2,10,-6,-2,11,-6,-2,12,-6,-2,13,-6,-2,14,-5,-2,-14,-5,-1,-14,-5,-2,-13,-5,-1,-13,-5,-2,-12,-5,-1,-12,-5,-2,-11,-5,-2,-10,-5,-2,-9,-5,-2,-8,-5,-2,-7,-5,-2,-6,-5,-2,-5,-5,-2,-4,-5,-2,-3,-5,-2,-2,-5,-2,-1,-5,-2,0,-5,-2,1,-5,-2,2,-5,-2,3,-5,-2,4,-5,-2,5,-5,-2,6,-5,-2,7,-5,-2,8,-5,-2,9,-5,-2,10,-5,-2,11,-5,-2,12,-5,-2,13,-5,-2,14,-4,-2,-14,-4,-1,-14,-4,-2,-13,-4,-1,-13,-4,-2,-12,-4,-1,-12,-4,-2,-11,-4,-2,-10,-4,-2,-9,-4,-2,-8,-4,-2,-7,-4,-2,-6,-4,-2,-5,-4,-2,-4,-4,-2,-3,-4,-2,-2,-4,-2,-1,-4,-2,0,-4,-2,1,-4,-2,2,-4,-2,3,-4,-2,4,-4,-2,5,-4,-2,6,-4,-2,7,-4,-2,8,-4,-2,9,-4,-2,10,-4,-2,11,-4,-2,12,-4,-2,13,-4,-2,14,-3,-2,-14,-3,-1,-14,-3,-2,-13,-3,-1,-13,-3,-2,-12,-3,-1,-12,-3,-2,-11,-3,-2,-10,-3,-2,-9,-3,-2,-8,-3,-2,-7,-3,-2,-6,-3,-2,-5,-3,-2,-4,-3,-2,-3,-3,-2,-2,-3,-2,-1,-3,-2,0,-3,-2,1,-3,-2,2,-3,-2,3,-3,-2,4,-3,-2,5,-3,-2,6,-3,-2,7,-3,-2,8,-3,-2,9,-3,-2,10,-3,-2,11,-3,-2,12,-3,-2,13,-3,-2,14,-2,-2,-14,-2,-1,-14,-2,-2,-13,-2,-1,-13,-2,-2,-12,-2,-1,-12,-2,-2,-11,-2,-2,-10,-2,-2,-9,-2,-2,-8,-2,-2,-7,-2,-2,-6,-2,-2,-5,-2,-2,-4,-2,-2,-3,-2,-2,-2,-2,-2,-1,-2,-2,0,-2,-2,1,-2,-2,2,-2,-2,3,-2,-2,4,-2,-2,5,-2,-2,6,-2,-2,7,-2,-2,8,-2,-2,9,-2,-2,10,-2,-2,11,-2,-2,12,-2,-2,13,-2,-2,14,-1,-2,-14,-1,-1,-14,-1,-2,-13,-1,-1,-13,-1,-2,-12,-1,-1,-12,-1,-2,-11,-1,-2,-10,-1,-2,-9,-1,-2,-8,-1,-2,-7,-1,-2,-6,-1,-2,-5,-1,-2,-4,-1,-2,-3,-1,-2,-2,-1,-2,-1,-1,-2,0,-1,-2,1,-1,-2,2,-1,-2,3,-1,-2,4,-1,-2,5,-1,-2,6,-1,-2,7,-1,-2,8,-1,-2,9,-1,-2,10,-1,-2,11,-1,-2,12,-1,-2,13,-1,-2,14,0,-2,-14,0,-1,-14,0,-2,-13,0,-1,-13,0,-2,-12,0,-1,-12,0,-2,-11,0,-2,-10,0,-2,-9,0,-2,-8,0,-2,-7,0,-2,-6,0,-2,-5,0,-2,-4,0,-2,-3,0,-2,-2,0,-2,-1,0,-2,0,0,-2,1,0,-2,2,0,-2,3,0,-2,4,0,-2,5,0,-2,6,0,-2,7,0,-2,8,0,-2,9,0,-2,10,0,-2,11,0,-2,12,0,-2,13,0,-2,14,1,-2,-14,1,-1,-14,1,-2,-13,1,-1,-13,1,-2,-12,1,-1,-12,1,-2,-11,1,-2,-10,1,-2,-9,1,-2,-8,1,-2,-7,1,-2,-6,1,-2,-5,1,-2,-4,1,-2,-3,1,-2,-2,1,-2,-1,1,-2,0,1,-2,1,1,-2,2,1,-2,3,1,-2,4,1,-2,5,1,-2,6,1,-2,7,1,-2,8,1,-2,9,1,-2,10,1,-2,11,1,-2,12,1,-2,13,1,-2,14,2,-2,-14,2,-1,-14,2,-2,-13,2,-1,-13,2,-2,-12,2,-1,-12,2,-2,-11,2,-2,-10,2,-2,-9,2,-2,-8,2,-2,-7,2,-2,-6,2,-2,-5,2,-2,-4,2,-2,-3,2,-2,-2,2,-2,-1,2,-2,0,2,-2,1,2,-2,2,2,-2,3,2,-2,4,2,-2,5,2,-2,6,2,-2,7,2,-2,8,2,-2,9,2,-2,10,2,-2,11,2,-2,12,2,-2,13,2,-2,14,3,-2,-14,3,-1,-14,3,-2,-13,3,-1,-13,3,-2,-12,3,-1,-12,3,-2,-11,3,-2,-10,3,-2,-9,3,-2,-8,3,-2,-7,3,-2,-6,3,-2,-5,3,-2,-4,3,-2,-3,3,-2,-2,3,-2,-1,3,-2,0,3,-2,1,3,-2,2,3,-2,3,3,-2,4,3,-2,5,3,-2,6,3,-2,7,3,-2,8,3,-2,9,3,-2,10,3,-2,11,3,-2,12,3,-2,13,3,-2,14,4,-2,-14,4,-1,-14,4,-2,-13,4,-1,-13,4,-2,-12,4,-1,-12,4,-2,-11,4,-2,-10,4,-2,-9,4,-2,-8,4,-2,-7,4,-2,-6,4,-2,-5,4,-2,-4,4,-2,-3,4,-2,-2,4,-2,-1,4,-2,0,4,-2,1,4,-2,2,4,-2,3,4,-2,4,4,-2,5,4,-2,6,4,-2,7,4,-2,8,4,-2,9,4,-2,10,4,-2,11,4,-2,12,4,-2,13,4,-2,14,5,-2,-14,5,-1,-14,5,-2,-13,5,-1,-13,5,-2,-12,5,-1,-12,5,-2,-11,5,-2,-10,5,-2,-9,5,-2,-8,5,-2,-7,5,-2,-6,5,-2,-5,5,-2,-4,5,-2,-3,5,-2,-2,5,-2,-1,5,-2,0,5,-2,1,5,-2,2,5,-2,3,5,-2,4,5,-2,5,5,-2,6,5,-2,7,5,-2,8,5,-2,9,5,-2,10,5,-2,11,5,-2,12,5,-2,13,5,-2,14,6,-2,-14,6,-1,-14,6,-2,-13,6,-1,-13,6,-2,-12,6,-1,-12,6,-2,-11,6,-2,-10,6,-2,-9,6,-2,-8,6,-2,-7,6,-2,-6,6,-2,-5,6,-2,-4,6,-2,-3,6,-2,-2,6,-2,-1,6,-2,0,6,-2,1,6,-2,2,6,-2,3,6,-2,4,6,-2,5,6,-2,6,6,-2,7,6,-2,8,6,-2,9,6,-2,10,6,-2,11,6,-2,12,6,-2,13,6,-2,14,7,-2,-14,7,-1,-14,7,-2,-13,7,-1,-13,7,-2,-12,7,-1,-12,7,-2,-11,7,-2,-10,7,-2,-9,7,-2,-8,7,-2,-7,7,-2,-6,7,-2,-5,7,-2,-4,7,-2,-3,7,-2,-2,7,-2,-1,7,-2,0,7,-2,1,7,-2,2,7,-2,3,7,-2,4,7,-2,5,7,-2,6,7,-2,7,7,-2,8,7,-2,9,7,-2,10,7,-2,11,7,-2,12,7,-2,13,7,-2,14,8,-2,-14,8,-1,-14,8,-2,-13,8,-1,-13,8,-2,-12,8,-1,-12,8,-2,-11,8,-2,-10,8,-2,-9,8,-2,-8,8,-2,-7,8,-2,-6,8,-2,-5,8,-2,-4,8,-2,-3,8,-2,-2,8,-2,-1,8,-2,0,8,-2,1,8,-2,2,8,-2,3,8,-2,4,8,-2,5,8,-2,6,8,-2,7,8,-2,8,8,-2,9,8,-2,10,8,-2,11,8,-2,12,8,-2,13,8,-2,14,9,-2,-14,9,-1,-14,9,-2,-13,9,-1,-13,9,-2,-12,9,-1,-12,9,-2,-11,9,-2,-10,9,-2,-9,9,-2,-8,9,-2,-7,9,-2,-6,9,-2,-5,9,-2,-4,9,-2,-3,9,-2,-2,9,-2,-1,9,-2,0,9,-2,1,9,-2,2,9,-2,3,9,-2,4,9,-2,5,9,-2,6,9,-2,7,9,-2,8,9,-2,9,9,-2,10,9,-2,11,9,-2,12,9,-2,13,9,-2,14,10,-2,-14,10,-1,-14,10,-2,-13,10,-1,-13,10,-2,-12,10,-1,-12,10,-2,-11,10,-2,-10,10,-2,-9,10,-2,-8,10,-2,-7,10,-2,-6,10,-2,-5,10,-2,-4,10,-2,-3,10,-2,-2,10,-2,-1,10,-2,0,10,-2,1,10,-2,2,10,-2,3,10,-2,4,10,-2,5,10,-2,6,10,-2,7,10,-2,8,10,-2,9,10,-2,10,10,-2,11,10,-2,12,10,-2,13,10,-2,14,11,-2,-14,11,-1,-14,11,-2,-13,11,-1,-13,11,-2,-12,11,-1,-12,11,-2,-11,11,-2,-10,11,-2,-9,11,-2,-8,11,-2,-7,11,-2,-6,11,-2,-5,11,-2,-4,11,-2,-3,11,-2,-2,11,-2,-1,11,-2,0,11,-2,1,11,-2,2,11,-2,3,11,-2,4,11,-2,5,11,-2,6,11,-2,7,11,-2,8,11,-2,9,11,-2,10,11,-2,11,11,-2,12,11,-2,13,11,-2,14,12,-2,-14,12,-1,-14,12,-2,-13,12,-1,-13,12,-2,-12,12,-1,-12,12,-2,-11,12,-2,-10,12,-2,-9,12,-2,-8,12,-2,-7,12,-2,-6,12,-2,-5,12,-2,-4,12,-2,-3,12,-2,-2,12,-2,-1,12,-2,0,12,-2,1,12,-2,2,12,-2,3,12,-2,4,12,-2,5,12,-2,6,12,-2,7,12,-2,8,12,-2,9,12,-2,10,12,-2,11,12,-2,12,12,-2,13,12,-2,14,13,-2,-14,13,-1,-14,13,-2,-13,13,-1,-13,13,-2,-12,13,-1,-12,13,-2,-11,13,-2,-10,13,-2,-9,13,-2,-8,13,-2,-7,13,-2,-6,13,-2,-5,13,-2,-4,13,-2,-3,13,-2,-2,13,-2,-1,13,-2,0,13,-2,1,13,-2,2,13,-2,3,13,-2,4,13,-2,5,13,-2,6,13,-2,7,13,-2,8,13,-2,9,13,-2,10,13,-2,11,13,-2,12,13,-2,13,13,-2,14,14,-2,-14,14,-1,-14,14,-2,-13,14,-1,-13,14,-2,-12,14,-1,-12,14,-2,-11,14,-2,-10,14,-2,-9,14,-2,-8,14,-2,-7,14,-2,-6,14,-2,-5,14,-2,-4,14,-2,-3,14,-2,-2,14,-2,-1,14,-2,0,14,-2,1,14,-2,2,14,-2,3,14,-2,4,14,-2,5,14,-2,6,14,-2,7,14,-2,8,14,-2,9,14,-2,10,14,-2,11,14,-2,12,14,-2,13,14,-2,14]],["grass_block",{},true,[-14,0,-14,-14,0,-13,-14,0,-12,-14,-1,-11,-14,-1,-10,-14,-1,-9,-14,-1,-8,-14,-1,-7,-14,-1,-6,-14,-1,-5,-14,-1,-4,-14,-1,-3,-14,-1,-2,-14,-1,-1,-14,-1,0,-14,-1,1,-14,-1,2,-14,-1,3,-14,-1,4,-14,-1,5,-14,-1,6,-14,-1,7,-14,-1,8,-14,-1,9,-14,-1,10,-14,-1,11,-14,-1,12,-14,-1,13,-14,-1,14,-13,0,-14,-13,0,-13,-13,0,-12,-13,-1,-11,-13,-1,-10,-13,-1,-9,-13,-1,-8,-13,-1,-7,-13,-1,-6,-13,-1,-5,-13,-1,-4,-13,-1,-3,-13,-1,-2,-13,-1,-1,-13,-1,0,-13,-1,1,-13,-1,2,-13,-1,3,-13,-1,4,-13,-1,5,-13,-1,6,-13,-1,7,-13,-1,8,-13,-1,9,-13,-1,10,-13,-1,11,-13,-1,12,-13,-1,13,-13,-1,14,-12,0,-14,-12,0,-13,-12,0,-12,-12,-1,-11,-12,-1,-10,-12,-1,-9,-12,-1,-8,-12,-1,-7,-12,-1,-6,-12,-1,-5,-12,-1,-4,-12,-1,-3,-12,-1,-2,-12,-1,-1,-12,-1,0,-12,-1,1,-12,-1,2,-12,-1,3,-12,-1,4,-12,-1,5,-12,-1,6,-12,-1,7,-12,-1,8,-12,-1,9,-12,-1,10,-12,-1,11,-12,-1,12,-12,-1,13,-12,-1,14,-11,0,-14,-11,0,-13,-11,0,-12,-11,-1,-11,-11,-1,-10,-11,-1,-9,-11,-1,-8,-11,-1,-7,-11,-1,-6,-11,-1,-5,-11,-1,-4,-11,-1,-3,-11,-1,-2,-11,-1,-1,-11,-1,0,-11,-1,1,-11,-1,2,-11,-1,3,-11,-1,4,-11,-1,5,-11,-1,6,-11,-1,7,-11,-1,8,-11,-1,9,-11,-1,10,-11,-1,11,-11,-1,12,-11,-1,13,-11,-1,14,-10,0,-14,-10,0,-13,-10,0,-12,-10,-1,-11,-10,-1,-10,-10,-1,-9,-10,-1,-8,-10,-1,-7,-10,-1,-6,-10,-1,-5,-10,-1,-4,-10,-1,-3,-10,-1,-2,-10,-1,-1,-10,-1,0,-10,-1,1,-10,-1,2,-10,-1,3,-10,-1,4,-10,-1,5,-10,-1,6,-10,-1,7,-10,-1,8,-10,-1,9,-10,-1,10,-10,-1,11,-10,-1,12,-10,-1,13,-10,-1,14,-9,0,-14,-9,0,-13,-9,0,-12,-9,-1,-11,-9,-1,-10,-9,-1,-9,-9,-1,-8,-9,-1,-7,-9,-1,-6,-9,-1,-5,-9,-1,-4,-9,-1,-3,-9,-1,-2,-9,-1,-1,-9,-1,0,-9,-1,1,-9,-1,2,-9,-1,3,-9,-1,4,-9,-1,5,-9,-1,6,-9,-1,7,-9,-1,8,-9,-1,9,-9,-1,10,-9,-1,11,-9,-1,12,-9,-1,13,-9,-1,14,-8,0,-14,-8,0,-13,-8,0,-12,-8,-1,-11,-8,-1,-10,-8,-1,-9,-8,-1,-8,-8,-1,-7,-8,-1,-6,-8,-1,-5,-8,-1,-4,-8,-1,-3,-8,-1,-2,-8,-1,-1,-8,-1,0,-8,-1,1,-8,-1,2,-8,-1,3,-8,-1,4,-8,-1,5,-8,-1,6,-8,-1,7,-8,-1,8,-8,-1,9,-8,-1,10,-8,-1,11,-8,-1,12,-8,-1,13,-8,-1,14,-7,0,-14,-7,0,-13,-7,0,-12,-7,-1,-11,-7,-1,-10,-7,-1,-9,-7,-1,-8,-7,-1,-7,-7,-1,-6,-7,-1,-5,-7,-1,-4,-7,-1,-3,-7,-1,-2,-7,-1,-1,-7,-1,0,-7,-1,1,-7,-1,2,-7,-1,3,-7,-1,4,-7,-1,5,-7,-1,6,-7,-1,7,-7,-1,8,-7,-1,9,-7,-1,10,-7,-1,11,-7,-1,12,-7,-1,13,-7,-1,14,-6,0,-14,-6,0,-13,-6,0,-12,-6,-1,-11,-6,-1,-10,-6,-1,-9,-6,-1,-8,-6,-1,-7,-6,-1,-6,-6,-1,-5,-6,-1,-4,-6,-1,-3,-6,-1,-2,-6,-1,-1,-6,-1,0,-6,-1,1,-6,-1,2,-6,-1,3,-6,-1,4,-6,-1,5,-6,-1,6,-6,-1,7,-6,-1,8,-6,-1,9,-6,-1,10,-6,-1,11,-6,-1,12,-6,-1,13,-6,-1,14,-5,0,-14,-5,0,-13,-5,0,-12,-5,-1,-11,-5,-1,-10,-5,-1,-9,-5,-1,-8,-5,-1,-7,-5,-1,-6,-5,-1,-5,-5,-1,-4,-5,-1,-3,-5,-1,-2,-5,-1,-1,-5,-1,0,-5,-1,1,-5,-1,2,-5,-1,3,-5,-1,4,-5,-1,5,-5,-1,6,-5,-1,7,-5,-1,8,-5,-1,9,-5,-1,10,-5,-1,11,-5,-1,12,-5,-1,13,-5,-1,14,-4,0,-14,-4,0,-13,-4,0,-12,-4,-1,-11,-4,-1,-10,-4,-1,-9,-4,-1,-8,-4,-1,-7,-4,-1,-6,-4,-1,-5,-4,-1,-4,-4,-1,-3,-4,-1,-2,-4,-1,-1,-4,-1,0,-4,-1,1,-4,-1,2,-4,-1,3,-4,-1,4,-4,-1,5,-4,-1,6,-4,-1,7,-4,-1,8,-4,-1,9,-4,-1,10,-4,-1,11,-4,-1,12,-4,-1,13,-4,-1,14,-3,0,-14,-3,0,-13,-3,0,-12,-3,-1,-11,-3,-1,-10,-3,-1,-9,-3,-1,-8,-3,-1,-7,-3,-1,-6,-3,-1,-5,-3,-1,-4,-3,-1,-3,-3,-1,-2,-3,-1,-1,-3,-1,0,-3,-1,1,-3,-1,2,-3,-1,3,-3,-1,4,-3,-1,5,-3,-1,6,-3,-1,7,-3,-1,8,-3,-1,9,-3,-1,10,-3,-1,11,-3,-1,12,-3,-1,13,-3,-1,14,-2,0,-14,-2,0,-13,-2,0,-12,-2,-1,-11,-2,-1,-10,-2,-1,-9,-2,-1,-8,-2,-1,-7,-2,-1,-6,-2,-1,-5,-2,-1,-4,-2,-1,-3,-2,-1,-2,-2,-1,-1,-2,-1,0,-2,-1,1,-2,-1,2,-2,-1,3,-2,-1,4,-2,-1,5,-2,-1,6,-2,-1,7,-2,-1,8,-2,-1,9,-2,-1,10,-2,-1,11,-2,-1,12,-2,-1,13,-2,-1,14,-1,0,-14,-1,0,-13,-1,0,-12,-1,-1,-11,-1,-1,-10,-1,-1,-9,-1,-1,-8,-1,-1,-7,-1,-1,-6,-1,-1,-5,-1,-1,-4,-1,-1,-3,-1,-1,-2,-1,-1,-1,-1,-1,0,-1,-1,1,-1,-1,2,-1,-1,3,-1,-1,4,-1,-1,5,-1,-1,6,-1,-1,7,-1,-1,8,-1,-1,9,-1,-1,10,-1,-1,11,-1,-1,12,-1,-1,13,-1,-1,14,0,0,-14,0,0,-13,0,0,-12,0,-1,-11,0,-1,-10,0,-1,-9,0,-1,-8,0,-1,-7,0,-1,-6,0,-1,-5,0,-1,-4,0,-1,-3,0,-1,-2,0,-1,-1,0,-1,0,0,-1,1,0,-1,2,0,-1,3,0,-1,4,0,-1,5,0,-1,6,0,-1,7,0,-1,8,0,-1,9,0,-1,10,0,-1,11,0,-1,12,0,-1,13,0,-1,14,1,0,-14,1,0,-13,1,0,-12,1,-1,-11,1,-1,-10,1,-1,-9,1,-1,-8,1,-1,-7,1,-1,-6,1,-1,-5,1,-1,-4,1,-1,-3,1,-1,-2,1,-1,-1,1,-1,0,1,-1,1,1,-1,2,1,-1,3,1,-1,4,1,-1,5,1,-1,6,1,-1,7,1,-1,8,1,-1,9,1,-1,10,1,-1,11,1,-1,12,1,-1,13,1,-1,14,2,0,-14,2,0,-13,2,0,-12,2,-1,-11,2,-1,-10,2,-1,-9,2,-1,-8,2,-1,-7,2,-1,-6,2,-1,-5,2,-1,-4,2,-1,-3,2,-1,-2,2,-1,-1,2,-1,0,2,-1,1,2,-1,2,2,-1,3,2,-1,4,2,-1,5,2,-1,6,2,-1,7,2,-1,8,2,-1,9,2,-1,10,2,-1,11,2,-1,12,2,-1,13,2,-1,14,3,0,-14,3,0,-13,3,0,-12,3,-1,-11,3,-1,-10,3,-1,-9,3,-1,-8,3,-1,-7,3,-1,-6,3,-1,-5,3,-1,-4,3,-1,-3,3,-1,-2,3,-1,-1,3,-1,0,3,-1,1,3,-1,2,3,-1,3,3,-1,4,3,-1,5,3,-1,6,3,-1,7,3,-1,8,3,-1,9,3,-1,10,3,-1,11,3,-1,12,3,-1,13,3,-1,14,4,0,-14,4,0,-13,4,0,-12,4,-1,-11,4,-1,-10,4,-1,-9,4,-1,-8,4,-1,-7,4,-1,-6,4,-1,-5,4,-1,-4,4,-1,-3,4,-1,-2,4,-1,-1,4,-1,0,4,-1,1,4,-1,2,4,-1,3,4,-1,4,4,-1,5,4,-1,6,4,-1,7,4,-1,8,4,-1,9,4,-1,10,4,-1,11,4,-1,12,4,-1,13,4,-1,14,5,0,-14,5,0,-13,5,0,-12,5,-1,-11,5,-1,-10,5,-1,-9,5,-1,-8,5,-1,-7,5,-1,-6,5,-1,-5,5,-1,-4,5,-1,-3,5,-1,-2,5,-1,-1,5,-1,0,5,-1,1,5,-1,2,5,-1,3,5,-1,4,5,-1,5,5,-1,6,5,-1,7,5,-1,8,5,-1,9,5,-1,10,5,-1,11,5,-1,12,5,-1,13,5,-1,14,6,0,-14,6,0,-13,6,0,-12,6,-1,-11,6,-1,-10,6,-1,-9,6,-1,-8,6,-1,-7,6,-1,-6,6,-1,-5,6,-1,-4,6,-1,-3,6,-1,-2,6,-1,-1,6,-1,0,6,-1,1,6,-1,2,6,-1,3,6,-1,4,6,-1,5,6,-1,6,6,-1,7,6,-1,8,6,-1,9,6,-1,10,6,-1,11,6,-1,12,6,-1,13,6,-1,14,7,0,-14,7,0,-13,7,0,-12,7,-1,-11,7,-1,-10,7,-1,-9,7,-1,-8,7,-1,-7,7,-1,-6,7,-1,-5,7,-1,-4,7,-1,-3,7,-1,-2,7,-1,-1,7,-1,0,7,-1,1,7,-1,2,7,-1,3,7,-1,4,7,-1,5,7,-1,6,7,-1,7,7,-1,8,7,-1,9,7,-1,10,7,-1,11,7,-1,12,7,-1,13,7,-1,14,8,0,-14,8,0,-13,8,0,-12,8,-1,-11,8,-1,-10,8,-1,-9,8,-1,-8,8,-1,-7,8,-1,-6,8,-1,-5,8,-1,-4,8,-1,-3,8,-1,-2,8,-1,-1,8,-1,0,8,-1,1,8,-1,2,8,-1,3,8,-1,4,8,-1,5,8,-1,6,8,-1,7,8,-1,8,8,-1,9,8,-1,10,8,-1,11,8,-1,12,8,-1,13,8,-1,14,9,0,-14,9,0,-13,9,0,-12,9,-1,-11,9,-1,-10,9,-1,-9,9,-1,-8,9,-1,-7,9,-1,-6,9,-1,-5,9,-1,-4,9,-1,-3,9,-1,-2,9,-1,-1,9,-1,0,9,-1,1,9,-1,2,9,-1,3,9,-1,4,9,-1,5,9,-1,6,9,-1,7,9,-1,8,9,-1,9,9,-1,10,9,-1,11,9,-1,12,9,-1,13,9,-1,14,10,0,-14,10,0,-13,10,0,-12,10,-1,-11,10,-1,-10,10,-1,-9,10,-1,-8,10,-1,-7,10,-1,-6,10,-1,-5,10,-1,-4,10,-1,-3,10,-1,-2,10,-1,-1,10,-1,0,10,-1,1,10,-1,2,10,-1,3,10,-1,4,10,-1,5,10,-1,6,10,-1,7,10,-1,8,10,-1,9,10,-1,10,10,-1,11,10,-1,12,10,-1,13,10,-1,14,11,0,-14,11,0,-13,11,0,-12,11,-1,-11,11,-1,-10,11,-1,-9,11,-1,-8,11,-1,-7,11,-1,-6,11,-1,-5,11,-1,-4,11,-1,-3,11,-1,-2,11,-1,-1,11,-1,0,11,-1,1,11,-1,2,11,-1,3,11,-1,4,11,-1,5,11,-1,6,11,-1,7,11,-1,8,11,-1,9,11,-1,10,11,-1,11,11,-1,12,11,-1,13,11,-1,14,12,0,-14,12,0,-13,12,0,-12,12,-1,-11,12,-1,-10,12,-1,-9,12,-1,-8,12,-1,-7,12,-1,-6,12,-1,-5,12,-1,-4,12,-1,-3,12,-1,-2,12,-1,-1,12,-1,0,12,-1,1,12,-1,2,12,-1,3,12,-1,4,12,-1,5,12,-1,6,12,-1,7,12,-1,8,12,-1,9,12,-1,10,12,-1,11,12,-1,12,12,-1,13,12,-1,14,13,0,-14,13,0,-13,13,0,-12,13,-1,-11,13,-1,-10,13,-1,-9,13,-1,-8,13,-1,-7,13,-1,-6,13,-1,-5,13,-1,-4,13,-1,-3,13,-1,-2,13,-1,-1,13,-1,0,13,-1,1,13,-1,2,13,-1,3,13,-1,4,13,-1,5,13,-1,6,13,-1,7,13,-1,8,13,-1,9,13,-1,10,13,-1,11,13,-1,12,13,-1,13,13,-1,14,14,0,-14,14,0,-13,14,0,-12,14,-1,-11,14,-1,-10,14,-1,-9,14,-1,-8,14,-1,-7,14,-1,-6,14,-1,-5,14,-1,-4,14,-1,-3,14,-1,-2,14,-1,-1,14,-1,0,14,-1,1,14,-1,2,14,-1,3,14,-1,4,14,-1,5,14,-1,6,14,-1,7,14,-1,8,14,-1,9,14,-1,10,14,-1,11,14,-1,12,14,-1,13,14,-1,14]],["cobblestone",{},false,[-5,0,-4,-5,0,-3,-5,0,-2,-5,0,-1,-5,0,0,-5,0,1,-5,0,2,-5,0,3,-5,0,4,-4,0,4,-3,0,4,-2,0,4,2,0,4,3,0,4,4,0,4,5,0,-4,5,0,-3,5,0,-2,5,0,-1,5,0,0,5,0,1,5,0,2,5,0,3,5,0,4]],["spruce_planks",{},false,[-4,0,-4,-4,0,-3,-4,0,-2,-4,0,-1,-4,0,0,-4,0,1,-4,0,2,-4,0,3,-3,0,-4,-3,0,-3,-3,0,-2,-3,0,-1,-3,0,0,-3,0,1,-3,0,2,-3,0,3,-2,0,-4,-2,0,-3,-2,0,-2,-2,0,-1,-2,0,0,-2,0,1,-2,0,2,-2,0,3,-1,0,-4,-1,0,-3,-1,0,-2,-1,0,-1,-1,0,0,-1,0,1,-1,0,2,-1,0,3,-1,0,4,0,0,-4,0,0,-3,0,0,-2,0,0,-1,0,0,0,0,0,1,0,0,2,0,0,3,0,0,4,1,0,-4,1,0,-3,1,0,-2,1,0,-1,1,0,0,1,0,1,1,0,2,1,0,3,1,0,4,2,0,-4,2,0,-3,2,0,-2,2,0,-1,2,0,0,2,0,1,2,0,2,2,0,3,3,0,-4,3,0,-3,3,0,-2,3,0,-1,3,0,0,3,0,1,3,0,2,3,0,3,4,0,-4,4,0,-3,4,0,-2,4,0,-1,4,0,0,4,0,1,4,0,2,4,0,3,-4,1,-4,-4,1,4,-3,1,-4,-3,1,4,-2,1,-4,-1,1,-4,0,1,-4,1,1,-4,2,1,-4,3,1,-4,3,1,4,4,1,-4,4,1,4,-5,1,-3,5,1,-3,-5,1,-2,5,1,-2,-5,1,-1,5,1,-1,-5,1,0,5,1,0,-5,1,1,5,1,1,-5,1,2,5,1,2,-5,1,3,5,1,3,-2,1,3,2,1,3,-2,1,2,-1,1,2,1,1,2,2,1,2,-4,2,-4,-4,2,4,-2,2,-4,-1,2,-4,0,2,-4,1,2,-4,2,2,-4,4,2,-4,4,2,4,-5,2,-3,5,2,-3,-5,2,-1,5,2,-1,-5,2,0,5,2,0,-5,2,2,5,2,2,-5,2,3,5,2,3,-2,2,3,2,2,3,-2,2,2,-1,2,2,1,2,2,2,2,2,-4,3,-4,-4,3,4,-3,3,-4,-3,3,4,-2,3,-4,-1,3,-4,0,3,-4,1,3,-4,2,3,-4,3,3,-4,3,3,4,4,3,-4,4,3,4,-5,3,-3,5,3,-3,-5,3,-2,5,3,-2,-5,3,-1,5,3,-1,-5,3,0,5,3,0,-5,3,1,5,3,1,-5,3,2,5,3,2,-5,3,3,5,3,3,-2,3,3,2,3,3,-2,3,2,-1,3,2,0,3,2,1,3,2,2,3,2,-2,4,4,2,4,4,-5,4,-4,-5,4,4,-4,4,-4,-4,4,4,-3,4,-4,-3,4,4,-2,4,-4,-1,4,-4,-1,4,4,0,4,-4,0,4,4,1,4,-4,1,4,4,2,4,-4,3,4,-4,3,4,4,4,4,-4,4,4,4,5,4,-4,5,4,4,-5,4,-3,-5,5,-3,-5,4,-2,-5,5,-2,-5,6,-2,-5,4,-1,-5,5,-1,-5,6,-1,-5,7,-1,-5,4,0,-5,5,0,-5,6,0,-5,7,0,-5,8,0,-5,4,1,-5,5,1,-5,6,1,-5,7,1,-5,4,2,-5,5,2,-5,6,2,-5,4,3,-5,5,3,5,4,-3,5,5,-3,5,4,-2,5,5,-2,5,6,-2,5,4,-1,5,5,-1,5,6,-1,5,7,-1,5,4,0,5,5,0,5,6,0,5,7,0,5,8,0,5,4,1,5,5,1,5,6,1,5,7,1,5,4,2,5,5,2,5,6,2,5,4,3,5,5,3,-2,4,3,-2,5,3,-1,4,3,-1,5,3,0,4,3,0,5,3,1,4,3,1,5,3,2,4,3,2,5,3]],["spruce_log",{"axis":"y"},false,[-5,1,-4,-5,1,4,-2,1,4,2,1,4,5,1,-4,5,1,4,-5,2,-4,-5,2,4,-2,2,4,2,2,4,5,2,-4,5,2,4,-5,3,-4,-5,3,4,-2,3,4,2,3,4,5,3,-4,5,3,4]],["spruce_door",{"half":"lower","facing":"north"},false,[0,1,2]],["spruce_fence",{},false,[-3,2,-4,-3,2,4,3,2,-4,3,2,4,-5,2,-2,5,2,-2,-5,2,1,5,2,1,-3,0,5,-2,0,5,2,0,5,3,0,5]],["spruce_door",{"half":"upper","facing":"north"},false,[0,2,2]],["crafting_table",{},false,[-1,1,1]],["furnace",{},false,[-2,1,1]],["chest",{},false,[2,1,1]],["barrel",{},false,[3,1,1]],["white_bed",{"part":"foot","facing":"north"},false,[-1,1,-2,2,1,-2]],["white_bed",{"part":"head","facing":"north"},false,[-1,1,-3,2,1,-3]],["torch",{},false,[-2,2,1,3,2,1,-2,1,5,2,1,5]],["spruce_stairs",{"facing":"north","half":"bottom"},false,[-6,8,1,-6,7,2,-6,6,3,-6,5,4,-6,4,5,-5,8,1,-5,7,2,-5,6,3,-5,5,4,-5,4,5,-4,8,1,-4,7,2,-4,6,3,-4,5,4,-4,4,5,-3,8,1,-3,7,2,-3,6,3,-3,5,4,-3,4,5,-2,8,1,-2,7,2,-2,6,3,-2,5,4,-2,4,5,-1,8,1,-1,7,2,-1,6,3,-1,5,4,-1,4,5,0,8,1,0,7,2,0,6,3,0,5,4,0,4,5,1,8,1,1,7,2,1,6,3,1,5,4,1,4,5,2,8,1,2,7,2,2,6,3,2,5,4,2,4,5,3,8,1,3,7,2,3,6,3,3,5,4,3,4,5,4,8,1,4,7,2,4,6,3,4,5,4,4,4,5,5,8,1,5,7,2,5,6,3,5,5,4,5,4,5,6,8,1,6,7,2,6,6,3,6,5,4,6,4,5]],["spruce_stairs",{"facing":"south","half":"bottom"},false,[-6,4,-5,-6,5,-4,-6,6,-3,-6,7,-2,-6,8,-1,-5,4,-5,-5,5,-4,-5,6,-3,-5,7,-2,-5,8,-1,-4,4,-5,-4,5,-4,-4,6,-3,-4,7,-2,-4,8,-1,-3,4,-5,-3,5,-4,-3,6,-3,-3,7,-2,-3,8,-1,-2,4,-5,-2,5,-4,-2,6,-3,-2,7,-2,-2,8,-1,-1,4,-5,-1,5,-4,-1,6,-3,-1,7,-2,-1,8,-1,0,4,-5,0,5,-4,0,6,-3,0,7,-2,0,8,-1,1,4,-5,1,5,-4,1,6,-3,1,7,-2,1,8,-1,2,4,-5,2,5,-4,2,6,-3,2,7,-2,2,8,-1,3,4,-5,3,5,-4,3,6,-3,3,7,-2,3,8,-1,4,4,-5,4,5,-4,4,6,-3,4,7,-2,4,8,-1,5,4,-5,5,5,-4,5,6,-3,5,7,-2,5,8,-1,6,4,-5,6,5,-4,6,6,-3,6,7,-2,6,8,-1]],["spruce_slab",{"type":"bottom"},false,[-6,9,0,-5,9,0,-4,9,0,-3,9,0,-2,9,0,-1,9,0,0,9,0,1,9,0,2,9,0,3,9,0,4,9,0,5,9,0,6,9,0,0,0,5,0,0,6,0,0,7,0,0,8,0,0,9]]],"walk":{"levels":[0,144,0],"access":[{"id":"crafting_table","x":-1,"y":1,"z":1,"reachable":true},{"id":"furnace","x":-2,"y":1,"z":1,"reachable":true},{"id":"chest","x":2,"y":1,"z":1,"reachable":true},{"id":"white_bed","x":-1,"y":1,"z":-2,"reachable":true},{"id":"white_bed","x":2,"y":1,"z":-2,"reachable":true}]},"count":461},{"meta":{"name":"Woodcutter's Lodge (Willow shell + interior)","idea":"Compact spruce-plank taiga cabin facing +z toward the viewer. A 3x2 recessed porch nook (x-1..1, z3-4) is framed by bark-on spruce_log posts, and the same posts repeat at all four corners. Fence-lattice windows sit at y2. Inside, a work wing flanks a 2-wide aisle (x0..1) that runs from the door to the back wall, with a bed on each side of the aisle at its end. Walls and floor are spruce_planks; Alder adds the cobblestone footing and the spruce stair roof for contrast.","angle":-0.5,"handoff":"Alder: the shell is x-5..5, z-4..4. Floor is y0 and walls are y1-3. The front faces +z, and the rear raised rows (z\u003c=-12) are untouched. LOG POSTS are at (±5,1-3,4), (±5,1-3,-4) and porch posts (±2,1-3,4). Replace the y0 plank under each post with cobblestone and add a front base course if wanted. The cobblestone cap is 32, so 8 stay free for the furnace. ROOF runs along x with the ridge at z0. Eave courses: south z5:y4, z4:y5, z3:y6, z2:y7, z1:y8. North z-5:y4 ... z-1:y8. Use bottom spruce_stairs at x-6..6 (1 overhang), facing in toward the ridge (south side facing north, north side facing south). Put a spruce_slab bottom ridge at z0,y9, x-6..6. Fill plank gables at x=±5 stepping inward, and plank any gap under a stair where the wall top is y3 (e.g. z4/z-4 at y4) EXCEPT keep (±2,4,4) air, because my torches stand there. Every roof block is at y>=4. The roof must cover the nook. OUTDOOR: spruce_slab bottom path at x0, z5..9. Spruce_fence rails at x-3..-2 and x2..3 on z5, keeping z5 open at x-1..1. No leaves, dirt, water or crops. KEEP CLEAR: door (0,1-2,2) facing north (walk -z in), with (0,0,3)/(0,0,1) as walkable floor and air above. Keep the aisle x0..1, z-3..1, y1-2 empty. FURNISHINGS: crafting_table (-1,1,1), furnace (-2,1,1) with a torch on top, chest (2,1,1), barrel (3,1,1) with a torch on top. Beds are white_bed: foot (-1,1,-2) / head (-1,1,-3), and foot (2,1,-2) / head (2,1,-3), both facing north. That uses all 6 wool and all 4 torches, with no torch wall-mounted. AUDIT: the design needs about 120-130 spruce logs, but only 26 have been sighted and none are held. Flag a felling run of about 100+ before the roof. The 40 stone are sightings only, so mine them with a wooden pick or better. My part is about 230 blocks, so the target total is about 430-480.","revision":"Alder's pass keeps Willow's shell, door, aisle, furnishings and all four torches exactly where she put them. I added the roof, footing, outdoor space and audit. ROOF: There are five courses of bottom spruce_stairs per side, x-6..6, with a 1-block overhang on every wall. South courses (z5..1, y4..8) face north and north courses (z-5..-1, y4..8) face south, so the high side points at the ridge. A single bottom spruce_slab ridge caps it at z0, y9, x-6..6. Under the eaves, a plank plate at y4 on z=±4 carries the y5 course. It skips (±2,4,4), where her torches stand on the porch posts. Over the nook it becomes a lintel tied into the eave and the roof. Plank gable triangles at x=±5 fill y4 up to each course, so every stair course is carried at both ends. The roof fully covers the 3x2 porch. FOOTING: Cobblestone replaces the y0 floor edge under all six log posts, along the visible front base and down both side walls. That is 24 cobblestone, plus 8 for the furnace, for 32 of the 40 stone sighted. The back stays plank to save stone. OUTDOOR: A bottom spruce_slab path runs at x0, z5..9 on level grass. Spruce_fence rails sit at x-3..-2 and x2..3 on z5, leaving z5 open at x-1..1 so the route into the porch stays 3 wide. There are no leaves, dirt, water or crops. AUDIT, before anything goes up: The design is about 450 blocks. It needs roughly 140 spruce logs (about 130 stairs, 18 slabs, about 230 planks, 18 post logs, fences, door, chest, barrel, table and bed frames). Only 26 are sighted and none are held, so plan a felling run of about 115 spruce before the walls, not just the roof. The stone is a sighting only, so mine it with a wooden pick or better. Wool (6) and torches (4) are fully committed. No role is missing. Wood is the bottleneck. Willow, if your scouting found a closer spruce stand, I'll route the felling run there. Alder, roof and lintel pass. Willow caught a real gap: the porch nook opened over the z2 wall into the attic. I sealed it. Spruce_planks now sit at (x,4,3) and (x,5,3) for x=-2..2. The porch gets a flat ceiling at y4 that ties into the z4 lintel, and a closed kneewall rises to the z3 stair course at y6. The cells at x=±2 also close the space behind the post-top torch cells. Each torch at (±2,4,4) stays standing on its post and is open only to the outside. The porch route at x-1..1, z3-4, y1-3 and the aisle at x0..1, z-3..1, y1-2 are re-cleared, and both torches are re-asserted. The design is now about 459 blocks: spruce_planks 243, spruce_stairs 130, spruce_slab 18, spruce_log 18, spruce_fence 12, cobblestone 24, plus 8 for the furnace (32 of the 40 stone sighted), 6 wool, and 4 standing torches. AUDIT, before anything goes up: the build needs roughly 143 spruce logs. That covers about 503 planks' worth of walls, floor, ceiling, stairs, slabs, fences, door, table, chest, barrel and bed frames, plus 18 post logs. Only 26 are sighted and none are held, so plan a felling run of about 117 spruce before the walls. Stone is a sighting only and needs a wooden pick or better. Ten planks is a cheap price for a shelter that stays closed through the first night. Alder's lighting fix follows Willow's catch: the post-top torches were boxed inside the roof pocket and gave no light. Spruce_planks now fill (-2,4,4) and (2,4,4), so the y4 wall plate and porch lintel run unbroken across both post tops. Each plank rests on its log post. The two entry torches now stand on top of the inner rail fences at (-2,1,5) and (2,1,5). They are clear of the eave, which starts at y4, and visible from the front. They light the slab path and the porch mouth, and neither is hung. The furnace torch (-2,2,1) and barrel torch (3,2,1) are unchanged, so the total stays at 4/4. I re-ran the clears for the porch route (x-1..1, z3-4, y1-3), the aisle (x0..1, z-3..1, y1-2) and the porch mouth (x-1..1, z5, y1-3), plus the side cells of the 3-wide gap at (±1,0,5). I re-placed the path slab at (0,0,5) and re-asserted the door at (0,1-2,2) facing north. New tally is about 459 blocks: spruce_planks 245, spruce_stairs 130, spruce_slab 18, spruce_log 18, spruce_fence 12, cobblestone 24 plus 8 for the furnace (32 of the 40 stone sighted), 6 wool and 4 standing torches. AUDIT, still before anything goes up: about 143 spruce logs needed, only 26 sighted and none held, so fell about 117 first. Two more planks is a fair price for a porch you can actually find in the dark.","biome":"taiga","survivalChanges":[],"plan":"Compact spruce-plank taiga cabin facing +z toward the viewer. A 3x2 recessed porch nook (x-1..1, z3-4) is framed by bark-on spruce_log posts, and the same posts repeat at all four corners. Fence-lattice windows sit at y2. Inside, a work wing flanks a 2-wide aisle (x0..1) that runs from the door to the back wall, with a bed on each side of the aisle at its end. Walls and floor are spruce_planks; Alder adds the cobblestone footing and the spruce stair roof for contrast.","bounds":[-6,-5,6,9]},"count":461,"rows":[["stone",{},true,[-14,-3,-14,-14,-3,-13,-14,-3,-12,-14,-3,-11,-14,-3,-10,-14,-3,-9,-14,-3,-8,-14,-3,-7,-14,-3,-6,-14,-3,-5,-14,-3,-4,-14,-3,-3,-14,-3,-2,-14,-3,-1,-14,-3,0,-14,-3,1,-14,-3,2,-14,-3,3,-14,-3,4,-14,-3,5,-14,-3,6,-14,-3,7,-14,-3,8,-14,-3,9,-14,-3,10,-14,-3,11,-14,-3,12,-14,-3,13,-14,-3,14,-13,-3,-14,-13,-3,-13,-13,-3,-12,-13,-3,-11,-13,-3,-10,-13,-3,-9,-13,-3,-8,-13,-3,-7,-13,-3,-6,-13,-3,-5,-13,-3,-4,-13,-3,-3,-13,-3,-2,-13,-3,-1,-13,-3,0,-13,-3,1,-13,-3,2,-13,-3,3,-13,-3,4,-13,-3,5,-13,-3,6,-13,-3,7,-13,-3,8,-13,-3,9,-13,-3,10,-13,-3,11,-13,-3,12,-13,-3,13,-13,-3,14,-12,-3,-14,-12,-3,-13,-12,-3,-12,-12,-3,-11,-12,-3,-10,-12,-3,-9,-12,-3,-8,-12,-3,-7,-12,-3,-6,-12,-3,-5,-12,-3,-4,-12,-3,-3,-12,-3,-2,-12,-3,-1,-12,-3,0,-12,-3,1,-12,-3,2,-12,-3,3,-12,-3,4,-12,-3,5,-12,-3,6,-12,-3,7,-12,-3,8,-12,-3,9,-12,-3,10,-12,-3,11,-12,-3,12,-12,-3,13,-12,-3,14,-11,-3,-14,-11,-3,-13,-11,-3,-12,-11,-3,-11,-11,-3,-10,-11,-3,-9,-11,-3,-8,-11,-3,-7,-11,-3,-6,-11,-3,-5,-11,-3,-4,-11,-3,-3,-11,-3,-2,-11,-3,-1,-11,-3,0,-11,-3,1,-11,-3,2,-11,-3,3,-11,-3,4,-11,-3,5,-11,-3,6,-11,-3,7,-11,-3,8,-11,-3,9,-11,-3,10,-11,-3,11,-11,-3,12,-11,-3,13,-11,-3,14,-10,-3,-14,-10,-3,-13,-10,-3,-12,-10,-3,-11,-10,-3,-10,-10,-3,-9,-10,-3,-8,-10,-3,-7,-10,-3,-6,-10,-3,-5,-10,-3,-4,-10,-3,-3,-10,-3,-2,-10,-3,-1,-10,-3,0,-10,-3,1,-10,-3,2,-10,-3,3,-10,-3,4,-10,-3,5,-10,-3,6,-10,-3,7,-10,-3,8,-10,-3,9,-10,-3,10,-10,-3,11,-10,-3,12,-10,-3,13,-10,-3,14,-9,-3,-14,-9,-3,-13,-9,-3,-12,-9,-3,-11,-9,-3,-10,-9,-3,-9,-9,-3,-8,-9,-3,-7,-9,-3,-6,-9,-3,-5,-9,-3,-4,-9,-3,-3,-9,-3,-2,-9,-3,-1,-9,-3,0,-9,-3,1,-9,-3,2,-9,-3,3,-9,-3,4,-9,-3,5,-9,-3,6,-9,-3,7,-9,-3,8,-9,-3,9,-9,-3,10,-9,-3,11,-9,-3,12,-9,-3,13,-9,-3,14,-8,-3,-14,-8,-3,-13,-8,-3,-12,-8,-3,-11,-8,-3,-10,-8,-3,-9,-8,-3,-8,-8,-3,-7,-8,-3,-6,-8,-3,-5,-8,-3,-4,-8,-3,-3,-8,-3,-2,-8,-3,-1,-8,-3,0,-8,-3,1,-8,-3,2,-8,-3,3,-8,-3,4,-8,-3,5,-8,-3,6,-8,-3,7,-8,-3,8,-8,-3,9,-8,-3,10,-8,-3,11,-8,-3,12,-8,-3,13,-8,-3,14,-7,-3,-14,-7,-3,-13,-7,-3,-12,-7,-3,-11,-7,-3,-10,-7,-3,-9,-7,-3,-8,-7,-3,-7,-7,-3,-6,-7,-3,-5,-7,-3,-4,-7,-3,-3,-7,-3,-2,-7,-3,-1,-7,-3,0,-7,-3,1,-7,-3,2,-7,-3,3,-7,-3,4,-7,-3,5,-7,-3,6,-7,-3,7,-7,-3,8,-7,-3,9,-7,-3,10,-7,-3,11,-7,-3,12,-7,-3,13,-7,-3,14,-6,-3,-14,-6,-3,-13,-6,-3,-12,-6,-3,-11,-6,-3,-10,-6,-3,-9,-6,-3,-8,-6,-3,-7,-6,-3,-6,-6,-3,-5,-6,-3,-4,-6,-3,-3,-6,-3,-2,-6,-3,-1,-6,-3,0,-6,-3,1,-6,-3,2,-6,-3,3,-6,-3,4,-6,-3,5,-6,-3,6,-6,-3,7,-6,-3,8,-6,-3,9,-6,-3,10,-6,-3,11,-6,-3,12,-6,-3,13,-6,-3,14,-5,-3,-14,-5,-3,-13,-5,-3,-12,-5,-3,-11,-5,-3,-10,-5,-3,-9,-5,-3,-8,-5,-3,-7,-5,-3,-6,-5,-3,-5,-5,-3,-4,-5,-3,-3,-5,-3,-2,-5,-3,-1,-5,-3,0,-5,-3,1,-5,-3,2,-5,-3,3,-5,-3,4,-5,-3,5,-5,-3,6,-5,-3,7,-5,-3,8,-5,-3,9,-5,-3,10,-5,-3,11,-5,-3,12,-5,-3,13,-5,-3,14,-4,-3,-14,-4,-3,-13,-4,-3,-12,-4,-3,-11,-4,-3,-10,-4,-3,-9,-4,-3,-8,-4,-3,-7,-4,-3,-6,-4,-3,-5,-4,-3,-4,-4,-3,-3,-4,-3,-2,-4,-3,-1,-4,-3,0,-4,-3,1,-4,-3,2,-4,-3,3,-4,-3,4,-4,-3,5,-4,-3,6,-4,-3,7,-4,-3,8,-4,-3,9,-4,-3,10,-4,-3,11,-4,-3,12,-4,-3,13,-4,-3,14,-3,-3,-14,-3,-3,-13,-3,-3,-12,-3,-3,-11,-3,-3,-10,-3,-3,-9,-3,-3,-8,-3,-3,-7,-3,-3,-6,-3,-3,-5,-3,-3,-4,-3,-3,-3,-3,-3,-2,-3,-3,-1,-3,-3,0,-3,-3,1,-3,-3,2,-3,-3,3,-3,-3,4,-3,-3,5,-3,-3,6,-3,-3,7,-3,-3,8,-3,-3,9,-3,-3,10,-3,-3,11,-3,-3,12,-3,-3,13,-3,-3,14,-2,-3,-14,-2,-3,-13,-2,-3,-12,-2,-3,-11,-2,-3,-10,-2,-3,-9,-2,-3,-8,-2,-3,-7,-2,-3,-6,-2,-3,-5,-2,-3,-4,-2,-3,-3,-2,-3,-2,-2,-3,-1,-2,-3,0,-2,-3,1,-2,-3,2,-2,-3,3,-2,-3,4,-2,-3,5,-2,-3,6,-2,-3,7,-2,-3,8,-2,-3,9,-2,-3,10,-2,-3,11,-2,-3,12,-2,-3,13,-2,-3,14,-1,-3,-14,-1,-3,-13,-1,-3,-12,-1,-3,-11,-1,-3,-10,-1,-3,-9,-1,-3,-8,-1,-3,-7,-1,-3,-6,-1,-3,-5,-1,-3,-4,-1,-3,-3,-1,-3,-2,-1,-3,-1,-1,-3,0,-1,-3,1,-1,-3,2,-1,-3,3,-1,-3,4,-1,-3,5,-1,-3,6,-1,-3,7,-1,-3,8,-1,-3,9,-1,-3,10,-1,-3,11,-1,-3,12,-1,-3,13,-1,-3,14,0,-3,-14,0,-3,-13,0,-3,-12,0,-3,-11,0,-3,-10,0,-3,-9,0,-3,-8,0,-3,-7,0,-3,-6,0,-3,-5,0,-3,-4,0,-3,-3,0,-3,-2,0,-3,-1,0,-3,0,0,-3,1,0,-3,2,0,-3,3,0,-3,4,0,-3,5,0,-3,6,0,-3,7,0,-3,8,0,-3,9,0,-3,10,0,-3,11,0,-3,12,0,-3,13,0,-3,14,1,-3,-14,1,-3,-13,1,-3,-12,1,-3,-11,1,-3,-10,1,-3,-9,1,-3,-8,1,-3,-7,1,-3,-6,1,-3,-5,1,-3,-4,1,-3,-3,1,-3,-2,1,-3,-1,1,-3,0,1,-3,1,1,-3,2,1,-3,3,1,-3,4,1,-3,5,1,-3,6,1,-3,7,1,-3,8,1,-3,9,1,-3,10,1,-3,11,1,-3,12,1,-3,13,1,-3,14,2,-3,-14,2,-3,-13,2,-3,-12,2,-3,-11,2,-3,-10,2,-3,-9,2,-3,-8,2,-3,-7,2,-3,-6,2,-3,-5,2,-3,-4,2,-3,-3,2,-3,-2,2,-3,-1,2,-3,0,2,-3,1,2,-3,2,2,-3,3,2,-3,4,2,-3,5,2,-3,6,2,-3,7,2,-3,8,2,-3,9,2,-3,10,2,-3,11,2,-3,12,2,-3,13,2,-3,14,3,-3,-14,3,-3,-13,3,-3,-12,3,-3,-11,3,-3,-10,3,-3,-9,3,-3,-8,3,-3,-7,3,-3,-6,3,-3,-5,3,-3,-4,3,-3,-3,3,-3,-2,3,-3,-1,3,-3,0,3,-3,1,3,-3,2,3,-3,3,3,-3,4,3,-3,5,3,-3,6,3,-3,7,3,-3,8,3,-3,9,3,-3,10,3,-3,11,3,-3,12,3,-3,13,3,-3,14,4,-3,-14,4,-3,-13,4,-3,-12,4,-3,-11,4,-3,-10,4,-3,-9,4,-3,-8,4,-3,-7,4,-3,-6,4,-3,-5,4,-3,-4,4,-3,-3,4,-3,-2,4,-3,-1,4,-3,0,4,-3,1,4,-3,2,4,-3,3,4,-3,4,4,-3,5,4,-3,6,4,-3,7,4,-3,8,4,-3,9,4,-3,10,4,-3,11,4,-3,12,4,-3,13,4,-3,14,5,-3,-14,5,-3,-13,5,-3,-12,5,-3,-11,5,-3,-10,5,-3,-9,5,-3,-8,5,-3,-7,5,-3,-6,5,-3,-5,5,-3,-4,5,-3,-3,5,-3,-2,5,-3,-1,5,-3,0,5,-3,1,5,-3,2,5,-3,3,5,-3,4,5,-3,5,5,-3,6,5,-3,7,5,-3,8,5,-3,9,5,-3,10,5,-3,11,5,-3,12,5,-3,13,5,-3,14,6,-3,-14,6,-3,-13,6,-3,-12,6,-3,-11,6,-3,-10,6,-3,-9,6,-3,-8,6,-3,-7,6,-3,-6,6,-3,-5,6,-3,-4,6,-3,-3,6,-3,-2,6,-3,-1,6,-3,0,6,-3,1,6,-3,2,6,-3,3,6,-3,4,6,-3,5,6,-3,6,6,-3,7,6,-3,8,6,-3,9,6,-3,10,6,-3,11,6,-3,12,6,-3,13,6,-3,14,7,-3,-14,7,-3,-13,7,-3,-12,7,-3,-11,7,-3,-10,7,-3,-9,7,-3,-8,7,-3,-7,7,-3,-6,7,-3,-5,7,-3,-4,7,-3,-3,7,-3,-2,7,-3,-1,7,-3,0,7,-3,1,7,-3,2,7,-3,3,7,-3,4,7,-3,5,7,-3,6,7,-3,7,7,-3,8,7,-3,9,7,-3,10,7,-3,11,7,-3,12,7,-3,13,7,-3,14,8,-3,-14,8,-3,-13,8,-3,-12,8,-3,-11,8,-3,-10,8,-3,-9,8,-3,-8,8,-3,-7,8,-3,-6,8,-3,-5,8,-3,-4,8,-3,-3,8,-3,-2,8,-3,-1,8,-3,0,8,-3,1,8,-3,2,8,-3,3,8,-3,4,8,-3,5,8,-3,6,8,-3,7,8,-3,8,8,-3,9,8,-3,10,8,-3,11,8,-3,12,8,-3,13,8,-3,14,9,-3,-14,9,-3,-13,9,-3,-12,9,-3,-11,9,-3,-10,9,-3,-9,9,-3,-8,9,-3,-7,9,-3,-6,9,-3,-5,9,-3,-4,9,-3,-3,9,-3,-2,9,-3,-1,9,-3,0,9,-3,1,9,-3,2,9,-3,3,9,-3,4,9,-3,5,9,-3,6,9,-3,7,9,-3,8,9,-3,9,9,-3,10,9,-3,11,9,-3,12,9,-3,13,9,-3,14,10,-3,-14,10,-3,-13,10,-3,-12,10,-3,-11,10,-3,-10,10,-3,-9,10,-3,-8,10,-3,-7,10,-3,-6,10,-3,-5,10,-3,-4,10,-3,-3,10,-3,-2,10,-3,-1,10,-3,0,10,-3,1,10,-3,2,10,-3,3,10,-3,4,10,-3,5,10,-3,6,10,-3,7,10,-3,8,10,-3,9,10,-3,10,10,-3,11,10,-3,12,10,-3,13,10,-3,14,11,-3,-14,11,-3,-13,11,-3,-12,11,-3,-11,11,-3,-10,11,-3,-9,11,-3,-8,11,-3,-7,11,-3,-6,11,-3,-5,11,-3,-4,11,-3,-3,11,-3,-2,11,-3,-1,11,-3,0,11,-3,1,11,-3,2,11,-3,3,11,-3,4,11,-3,5,11,-3,6,11,-3,7,11,-3,8,11,-3,9,11,-3,10,11,-3,11,11,-3,12,11,-3,13,11,-3,14,12,-3,-14,12,-3,-13,12,-3,-12,12,-3,-11,12,-3,-10,12,-3,-9,12,-3,-8,12,-3,-7,12,-3,-6,12,-3,-5,12,-3,-4,12,-3,-3,12,-3,-2,12,-3,-1,12,-3,0,12,-3,1,12,-3,2,12,-3,3,12,-3,4,12,-3,5,12,-3,6,12,-3,7,12,-3,8,12,-3,9,12,-3,10,12,-3,11,12,-3,12,12,-3,13,12,-3,14,13,-3,-14,13,-3,-13,13,-3,-12,13,-3,-11,13,-3,-10,13,-3,-9,13,-3,-8,13,-3,-7,13,-3,-6,13,-3,-5,13,-3,-4,13,-3,-3,13,-3,-2,13,-3,-1,13,-3,0,13,-3,1,13,-3,2,13,-3,3,13,-3,4,13,-3,5,13,-3,6,13,-3,7,13,-3,8,13,-3,9,13,-3,10,13,-3,11,13,-3,12,13,-3,13,13,-3,14,14,-3,-14,14,-3,-13,14,-3,-12,14,-3,-11,14,-3,-10,14,-3,-9,14,-3,-8,14,-3,-7,14,-3,-6,14,-3,-5,14,-3,-4,14,-3,-3,14,-3,-2,14,-3,-1,14,-3,0,14,-3,1,14,-3,2,14,-3,3,14,-3,4,14,-3,5,14,-3,6,14,-3,7,14,-3,8,14,-3,9,14,-3,10,14,-3,11,14,-3,12,14,-3,13,14,-3,14]],["dirt",{},true,[-14,-2,-14,-14,-2,-13,-14,-2,-12,-14,-2,-11,-14,-2,-10,-14,-2,-9,-14,-2,-8,-14,-2,-7,-14,-2,-6,-14,-2,-5,-14,-2,-4,-14,-2,-3,-14,-2,-2,-14,-2,-1,-14,-2,0,-14,-2,1,-14,-2,2,-14,-2,3,-14,-2,4,-14,-2,5,-14,-2,6,-14,-2,7,-14,-2,8,-14,-2,9,-14,-2,10,-14,-2,11,-14,-2,12,-14,-2,13,-14,-2,14,-13,-2,-14,-13,-2,-13,-13,-2,-12,-13,-2,-11,-13,-2,-10,-13,-2,-9,-13,-2,-8,-13,-2,-7,-13,-2,-6,-13,-2,-5,-13,-2,-4,-13,-2,-3,-13,-2,-2,-13,-2,-1,-13,-2,0,-13,-2,1,-13,-2,2,-13,-2,3,-13,-2,4,-13,-2,5,-13,-2,6,-13,-2,7,-13,-2,8,-13,-2,9,-13,-2,10,-13,-2,11,-13,-2,12,-13,-2,13,-13,-2,14,-12,-2,-14,-12,-2,-13,-12,-2,-12,-12,-2,-11,-12,-2,-10,-12,-2,-9,-12,-2,-8,-12,-2,-7,-12,-2,-6,-12,-2,-5,-12,-2,-4,-12,-2,-3,-12,-2,-2,-12,-2,-1,-12,-2,0,-12,-2,1,-12,-2,2,-12,-2,3,-12,-2,4,-12,-2,5,-12,-2,6,-12,-2,7,-12,-2,8,-12,-2,9,-12,-2,10,-12,-2,11,-12,-2,12,-12,-2,13,-12,-2,14,-11,-2,-14,-11,-2,-13,-11,-2,-12,-11,-2,-11,-11,-2,-10,-11,-2,-9,-11,-2,-8,-11,-2,-7,-11,-2,-6,-11,-2,-5,-11,-2,-4,-11,-2,-3,-11,-2,-2,-11,-2,-1,-11,-2,0,-11,-2,1,-11,-2,2,-11,-2,3,-11,-2,4,-11,-2,5,-11,-2,6,-11,-2,7,-11,-2,8,-11,-2,9,-11,-2,10,-11,-2,11,-11,-2,12,-11,-2,13,-11,-2,14,-10,-2,-14,-10,-2,-13,-10,-2,-12,-10,-2,-11,-10,-2,-10,-10,-2,-9,-10,-2,-8,-10,-2,-7,-10,-2,-6,-10,-2,-5,-10,-2,-4,-10,-2,-3,-10,-2,-2,-10,-2,-1,-10,-2,0,-10,-2,1,-10,-2,2,-10,-2,3,-10,-2,4,-10,-2,5,-10,-2,6,-10,-2,7,-10,-2,8,-10,-2,9,-10,-2,10,-10,-2,11,-10,-2,12,-10,-2,13,-10,-2,14,-9,-2,-14,-9,-2,-13,-9,-2,-12,-9,-2,-11,-9,-2,-10,-9,-2,-9,-9,-2,-8,-9,-2,-7,-9,-2,-6,-9,-2,-5,-9,-2,-4,-9,-2,-3,-9,-2,-2,-9,-2,-1,-9,-2,0,-9,-2,1,-9,-2,2,-9,-2,3,-9,-2,4,-9,-2,5,-9,-2,6,-9,-2,7,-9,-2,8,-9,-2,9,-9,-2,10,-9,-2,11,-9,-2,12,-9,-2,13,-9,-2,14,-8,-2,-14,-8,-2,-13,-8,-2,-12,-8,-2,-11,-8,-2,-10,-8,-2,-9,-8,-2,-8,-8,-2,-7,-8,-2,-6,-8,-2,-5,-8,-2,-4,-8,-2,-3,-8,-2,-2,-8,-2,-1,-8,-2,0,-8,-2,1,-8,-2,2,-8,-2,3,-8,-2,4,-8,-2,5,-8,-2,6,-8,-2,7,-8,-2,8,-8,-2,9,-8,-2,10,-8,-2,11,-8,-2,12,-8,-2,13,-8,-2,14,-7,-2,-14,-7,-2,-13,-7,-2,-12,-7,-2,-11,-7,-2,-10,-7,-2,-9,-7,-2,-8,-7,-2,-7,-7,-2,-6,-7,-2,-5,-7,-2,-4,-7,-2,-3,-7,-2,-2,-7,-2,-1,-7,-2,0,-7,-2,1,-7,-2,2,-7,-2,3,-7,-2,4,-7,-2,5,-7,-2,6,-7,-2,7,-7,-2,8,-7,-2,9,-7,-2,10,-7,-2,11,-7,-2,12,-7,-2,13,-7,-2,14,-6,-2,-14,-6,-2,-13,-6,-2,-12,-6,-2,-11,-6,-2,-10,-6,-2,-9,-6,-2,-8,-6,-2,-7,-6,-2,-6,-6,-2,-5,-6,-2,-4,-6,-2,-3,-6,-2,-2,-6,-2,-1,-6,-2,0,-6,-2,1,-6,-2,2,-6,-2,3,-6,-2,4,-6,-2,5,-6,-2,6,-6,-2,7,-6,-2,8,-6,-2,9,-6,-2,10,-6,-2,11,-6,-2,12,-6,-2,13,-6,-2,14,-5,-2,-14,-5,-2,-13,-5,-2,-12,-5,-2,-11,-5,-2,-10,-5,-2,-9,-5,-2,-8,-5,-2,-7,-5,-2,-6,-5,-2,-5,-5,-2,-4,-5,-2,-3,-5,-2,-2,-5,-2,-1,-5,-2,0,-5,-2,1,-5,-2,2,-5,-2,3,-5,-2,4,-5,-2,5,-5,-2,6,-5,-2,7,-5,-2,8,-5,-2,9,-5,-2,10,-5,-2,11,-5,-2,12,-5,-2,13,-5,-2,14,-4,-2,-14,-4,-2,-13,-4,-2,-12,-4,-2,-11,-4,-2,-10,-4,-2,-9,-4,-2,-8,-4,-2,-7,-4,-2,-6,-4,-2,-5,-4,-2,-4,-4,-2,-3,-4,-2,-2,-4,-2,-1,-4,-2,0,-4,-2,1,-4,-2,2,-4,-2,3,-4,-2,4,-4,-2,5,-4,-2,6,-4,-2,7,-4,-2,8,-4,-2,9,-4,-2,10,-4,-2,11,-4,-2,12,-4,-2,13,-4,-2,14,-3,-2,-14,-3,-2,-13,-3,-2,-12,-3,-2,-11,-3,-2,-10,-3,-2,-9,-3,-2,-8,-3,-2,-7,-3,-2,-6,-3,-2,-5,-3,-2,-4,-3,-2,-3,-3,-2,-2,-3,-2,-1,-3,-2,0,-3,-2,1,-3,-2,2,-3,-2,3,-3,-2,4,-3,-2,5,-3,-2,6,-3,-2,7,-3,-2,8,-3,-2,9,-3,-2,10,-3,-2,11,-3,-2,12,-3,-2,13,-3,-2,14,-2,-2,-14,-2,-2,-13,-2,-2,-12,-2,-2,-11,-2,-2,-10,-2,-2,-9,-2,-2,-8,-2,-2,-7,-2,-2,-6,-2,-2,-5,-2,-2,-4,-2,-2,-3,-2,-2,-2,-2,-2,-1,-2,-2,0,-2,-2,1,-2,-2,2,-2,-2,3,-2,-2,4,-2,-2,5,-2,-2,6,-2,-2,7,-2,-2,8,-2,-2,9,-2,-2,10,-2,-2,11,-2,-2,12,-2,-2,13,-2,-2,14,-1,-2,-14,-1,-2,-13,-1,-2,-12,-1,-2,-11,-1,-2,-10,-1,-2,-9,-1,-2,-8,-1,-2,-7,-1,-2,-6,-1,-2,-5,-1,-2,-4,-1,-2,-3,-1,-2,-2,-1,-2,-1,-1,-2,0,-1,-2,1,-1,-2,2,-1,-2,3,-1,-2,4,-1,-2,5,-1,-2,6,-1,-2,7,-1,-2,8,-1,-2,9,-1,-2,10,-1,-2,11,-1,-2,12,-1,-2,13,-1,-2,14,0,-2,-14,0,-2,-13,0,-2,-12,0,-2,-11,0,-2,-10,0,-2,-9,0,-2,-8,0,-2,-7,0,-2,-6,0,-2,-5,0,-2,-4,0,-2,-3,0,-2,-2,0,-2,-1,0,-2,0,0,-2,1,0,-2,2,0,-2,3,0,-2,4,0,-2,5,0,-2,6,0,-2,7,0,-2,8,0,-2,9,0,-2,10,0,-2,11,0,-2,12,0,-2,13,0,-2,14,1,-2,-14,1,-2,-13,1,-2,-12,1,-2,-11,1,-2,-10,1,-2,-9,1,-2,-8,1,-2,-7,1,-2,-6,1,-2,-5,1,-2,-4,1,-2,-3,1,-2,-2,1,-2,-1,1,-2,0,1,-2,1,1,-2,2,1,-2,3,1,-2,4,1,-2,5,1,-2,6,1,-2,7,1,-2,8,1,-2,9,1,-2,10,1,-2,11,1,-2,12,1,-2,13,1,-2,14,2,-2,-14,2,-2,-13,2,-2,-12,2,-2,-11,2,-2,-10,2,-2,-9,2,-2,-8,2,-2,-7,2,-2,-6,2,-2,-5,2,-2,-4,2,-2,-3,2,-2,-2,2,-2,-1,2,-2,0,2,-2,1,2,-2,2,2,-2,3,2,-2,4,2,-2,5,2,-2,6,2,-2,7,2,-2,8,2,-2,9,2,-2,10,2,-2,11,2,-2,12,2,-2,13,2,-2,14,3,-2,-14,3,-2,-13,3,-2,-12,3,-2,-11,3,-2,-10,3,-2,-9,3,-2,-8,3,-2,-7,3,-2,-6,3,-2,-5,3,-2,-4,3,-2,-3,3,-2,-2,3,-2,-1,3,-2,0,3,-2,1,3,-2,2,3,-2,3,3,-2,4,3,-2,5,3,-2,6,3,-2,7,3,-2,8,3,-2,9,3,-2,10,3,-2,11,3,-2,12,3,-2,13,3,-2,14,4,-2,-14,4,-2,-13,4,-2,-12,4,-2,-11,4,-2,-10,4,-2,-9,4,-2,-8,4,-2,-7,4,-2,-6,4,-2,-5,4,-2,-4,4,-2,-3,4,-2,-2,4,-2,-1,4,-2,0,4,-2,1,4,-2,2,4,-2,3,4,-2,4,4,-2,5,4,-2,6,4,-2,7,4,-2,8,4,-2,9,4,-2,10,4,-2,11,4,-2,12,4,-2,13,4,-2,14,5,-2,-14,5,-2,-13,5,-2,-12,5,-2,-11,5,-2,-10,5,-2,-9,5,-2,-8,5,-2,-7,5,-2,-6,5,-2,-5,5,-2,-4,5,-2,-3,5,-2,-2,5,-2,-1,5,-2,0,5,-2,1,5,-2,2,5,-2,3,5,-2,4,5,-2,5,5,-2,6,5,-2,7,5,-2,8,5,-2,9,5,-2,10,5,-2,11,5,-2,12,5,-2,13,5,-2,14,6,-2,-14,6,-2,-13,6,-2,-12,6,-2,-11,6,-2,-10,6,-2,-9,6,-2,-8,6,-2,-7,6,-2,-6,6,-2,-5,6,-2,-4,6,-2,-3,6,-2,-2,6,-2,-1,6,-2,0,6,-2,1,6,-2,2,6,-2,3,6,-2,4,6,-2,5,6,-2,6,6,-2,7,6,-2,8,6,-2,9,6,-2,10,6,-2,11,6,-2,12,6,-2,13,6,-2,14,7,-2,-14,7,-2,-13,7,-2,-12,7,-2,-11,7,-2,-10,7,-2,-9,7,-2,-8,7,-2,-7,7,-2,-6,7,-2,-5,7,-2,-4,7,-2,-3,7,-2,-2,7,-2,-1,7,-2,0,7,-2,1,7,-2,2,7,-2,3,7,-2,4,7,-2,5,7,-2,6,7,-2,7,7,-2,8,7,-2,9,7,-2,10,7,-2,11,7,-2,12,7,-2,13,7,-2,14,8,-2,-14,8,-2,-13,8,-2,-12,8,-2,-11,8,-2,-10,8,-2,-9,8,-2,-8,8,-2,-7,8,-2,-6,8,-2,-5,8,-2,-4,8,-2,-3,8,-2,-2,8,-2,-1,8,-2,0,8,-2,1,8,-2,2,8,-2,3,8,-2,4,8,-2,5,8,-2,6,8,-2,7,8,-2,8,8,-2,9,8,-2,10,8,-2,11,8,-2,12,8,-2,13,8,-2,14,9,-2,-14,9,-2,-13,9,-2,-12,9,-2,-11,9,-2,-10,9,-2,-9,9,-2,-8,9,-2,-7,9,-2,-6,9,-2,-5,9,-2,-4,9,-2,-3,9,-2,-2,9,-2,-1,9,-2,0,9,-2,1,9,-2,2,9,-2,3,9,-2,4,9,-2,5,9,-2,6,9,-2,7,9,-2,8,9,-2,9,9,-2,10,9,-2,11,9,-2,12,9,-2,13,9,-2,14,10,-2,-14,10,-2,-13,10,-2,-12,10,-2,-11,10,-2,-10,10,-2,-9,10,-2,-8,10,-2,-7,10,-2,-6,10,-2,-5,10,-2,-4,10,-2,-3,10,-2,-2,10,-2,-1,10,-2,0,10,-2,1,10,-2,2,10,-2,3,10,-2,4,10,-2,5,10,-2,6,10,-2,7,10,-2,8,10,-2,9,10,-2,10,10,-2,11,10,-2,12,10,-2,13,10,-2,14,11,-2,-14,11,-2,-13,11,-2,-12,11,-2,-11,11,-2,-10,11,-2,-9,11,-2,-8,11,-2,-7,11,-2,-6,11,-2,-5,11,-2,-4,11,-2,-3,11,-2,-2,11,-2,-1,11,-2,0,11,-2,1,11,-2,2,11,-2,3,11,-2,4,11,-2,5,11,-2,6,11,-2,7,11,-2,8,11,-2,9,11,-2,10,11,-2,11,11,-2,12,11,-2,13,11,-2,14,12,-2,-14,12,-2,-13,12,-2,-12,12,-2,-11,12,-2,-10,12,-2,-9,12,-2,-8,12,-2,-7,12,-2,-6,12,-2,-5,12,-2,-4,12,-2,-3,12,-2,-2,12,-2,-1,12,-2,0,12,-2,1,12,-2,2,12,-2,3,12,-2,4,12,-2,5,12,-2,6,12,-2,7,12,-2,8,12,-2,9,12,-2,10,12,-2,11,12,-2,12,12,-2,13,12,-2,14,13,-2,-14,13,-2,-13,13,-2,-12,13,-2,-11,13,-2,-10,13,-2,-9,13,-2,-8,13,-2,-7,13,-2,-6,13,-2,-5,13,-2,-4,13,-2,-3,13,-2,-2,13,-2,-1,13,-2,0,13,-2,1,13,-2,2,13,-2,3,13,-2,4,13,-2,5,13,-2,6,13,-2,7,13,-2,8,13,-2,9,13,-2,10,13,-2,11,13,-2,12,13,-2,13,13,-2,14,14,-2,-14,14,-2,-13,14,-2,-12,14,-2,-11,14,-2,-10,14,-2,-9,14,-2,-8,14,-2,-7,14,-2,-6,14,-2,-5,14,-2,-4,14,-2,-3,14,-2,-2,14,-2,-1,14,-2,0,14,-2,1,14,-2,2,14,-2,3,14,-2,4,14,-2,5,14,-2,6,14,-2,7,14,-2,8,14,-2,9,14,-2,10,14,-2,11,14,-2,12,14,-2,13,14,-2,14]],["grass_block",{"snowy":false},true,[-14,-1,-14,-14,0,-14,-14,-1,-13,-14,0,-13,-14,-1,-12,-14,0,-12,-14,-1,-11,-14,-1,-10,-14,-1,-9,-14,-1,-8,-14,-1,-7,-14,-1,-6,-14,-1,-5,-14,-1,-4,-14,-1,-3,-14,-1,-2,-14,-1,-1,-14,-1,0,-14,-1,1,-14,-1,2,-14,-1,3,-14,-1,4,-14,-1,5,-14,-1,6,-14,-1,7,-14,-1,8,-14,-1,9,-14,-1,10,-14,-1,11,-14,-1,12,-14,-1,13,-14,-1,14,-13,-1,-14,-13,0,-14,-13,-1,-13,-13,0,-13,-13,-1,-12,-13,0,-12,-13,-1,-11,-13,-1,-10,-13,-1,-9,-13,-1,-8,-13,-1,-7,-13,-1,-6,-13,-1,-5,-13,-1,-4,-13,-1,-3,-13,-1,-2,-13,-1,-1,-13,-1,0,-13,-1,1,-13,-1,2,-13,-1,3,-13,-1,4,-13,-1,5,-13,-1,6,-13,-1,7,-13,-1,8,-13,-1,9,-13,-1,10,-13,-1,11,-13,-1,12,-13,-1,13,-13,-1,14,-12,-1,-14,-12,0,-14,-12,-1,-13,-12,0,-13,-12,-1,-12,-12,0,-12,-12,-1,-11,-12,-1,-10,-12,-1,-9,-12,-1,-8,-12,-1,-7,-12,-1,-6,-12,-1,-5,-12,-1,-4,-12,-1,-3,-12,-1,-2,-12,-1,-1,-12,-1,0,-12,-1,1,-12,-1,2,-12,-1,3,-12,-1,4,-12,-1,5,-12,-1,6,-12,-1,7,-12,-1,8,-12,-1,9,-12,-1,10,-12,-1,11,-12,-1,12,-12,-1,13,-12,-1,14,-11,-1,-14,-11,0,-14,-11,-1,-13,-11,0,-13,-11,-1,-12,-11,0,-12,-11,-1,-11,-11,-1,-10,-11,-1,-9,-11,-1,-8,-11,-1,-7,-11,-1,-6,-11,-1,-5,-11,-1,-4,-11,-1,-3,-11,-1,-2,-11,-1,-1,-11,-1,0,-11,-1,1,-11,-1,2,-11,-1,3,-11,-1,4,-11,-1,5,-11,-1,6,-11,-1,7,-11,-1,8,-11,-1,9,-11,-1,10,-11,-1,11,-11,-1,12,-11,-1,13,-11,-1,14,-10,-1,-14,-10,0,-14,-10,-1,-13,-10,0,-13,-10,-1,-12,-10,0,-12,-10,-1,-11,-10,-1,-10,-10,-1,-9,-10,-1,-8,-10,-1,-7,-10,-1,-6,-10,-1,-5,-10,-1,-4,-10,-1,-3,-10,-1,-2,-10,-1,-1,-10,-1,0,-10,-1,1,-10,-1,2,-10,-1,3,-10,-1,4,-10,-1,5,-10,-1,6,-10,-1,7,-10,-1,8,-10,-1,9,-10,-1,10,-10,-1,11,-10,-1,12,-10,-1,13,-10,-1,14,-9,-1,-14,-9,0,-14,-9,-1,-13,-9,0,-13,-9,-1,-12,-9,0,-12,-9,-1,-11,-9,-1,-10,-9,-1,-9,-9,-1,-8,-9,-1,-7,-9,-1,-6,-9,-1,-5,-9,-1,-4,-9,-1,-3,-9,-1,-2,-9,-1,-1,-9,-1,0,-9,-1,1,-9,-1,2,-9,-1,3,-9,-1,4,-9,-1,5,-9,-1,6,-9,-1,7,-9,-1,8,-9,-1,9,-9,-1,10,-9,-1,11,-9,-1,12,-9,-1,13,-9,-1,14,-8,-1,-14,-8,0,-14,-8,-1,-13,-8,0,-13,-8,-1,-12,-8,0,-12,-8,-1,-11,-8,-1,-10,-8,-1,-9,-8,-1,-8,-8,-1,-7,-8,-1,-6,-8,-1,-5,-8,-1,-4,-8,-1,-3,-8,-1,-2,-8,-1,-1,-8,-1,0,-8,-1,1,-8,-1,2,-8,-1,3,-8,-1,4,-8,-1,5,-8,-1,6,-8,-1,7,-8,-1,8,-8,-1,9,-8,-1,10,-8,-1,11,-8,-1,12,-8,-1,13,-8,-1,14,-7,-1,-14,-7,0,-14,-7,-1,-13,-7,0,-13,-7,-1,-12,-7,0,-12,-7,-1,-11,-7,-1,-10,-7,-1,-9,-7,-1,-8,-7,-1,-7,-7,-1,-6,-7,-1,-5,-7,-1,-4,-7,-1,-3,-7,-1,-2,-7,-1,-1,-7,-1,0,-7,-1,1,-7,-1,2,-7,-1,3,-7,-1,4,-7,-1,5,-7,-1,6,-7,-1,7,-7,-1,8,-7,-1,9,-7,-1,10,-7,-1,11,-7,-1,12,-7,-1,13,-7,-1,14,-6,-1,-14,-6,0,-14,-6,-1,-13,-6,0,-13,-6,-1,-12,-6,0,-12,-6,-1,-11,-6,-1,-10,-6,-1,-9,-6,-1,-8,-6,-1,-7,-6,-1,-6,-6,-1,-5,-6,-1,-4,-6,-1,-3,-6,-1,-2,-6,-1,-1,-6,-1,0,-6,-1,1,-6,-1,2,-6,-1,3,-6,-1,4,-6,-1,5,-6,-1,6,-6,-1,7,-6,-1,8,-6,-1,9,-6,-1,10,-6,-1,11,-6,-1,12,-6,-1,13,-6,-1,14,-5,-1,-14,-5,0,-14,-5,-1,-13,-5,0,-13,-5,-1,-12,-5,0,-12,-5,-1,-11,-5,-1,-10,-5,-1,-9,-5,-1,-8,-5,-1,-7,-5,-1,-6,-5,-1,-5,-5,-1,-4,-5,-1,-3,-5,-1,-2,-5,-1,-1,-5,-1,0,-5,-1,1,-5,-1,2,-5,-1,3,-5,-1,4,-5,-1,5,-5,-1,6,-5,-1,7,-5,-1,8,-5,-1,9,-5,-1,10,-5,-1,11,-5,-1,12,-5,-1,13,-5,-1,14,-4,-1,-14,-4,0,-14,-4,-1,-13,-4,0,-13,-4,-1,-12,-4,0,-12,-4,-1,-11,-4,-1,-10,-4,-1,-9,-4,-1,-8,-4,-1,-7,-4,-1,-6,-4,-1,-5,-4,-1,-4,-4,-1,-3,-4,-1,-2,-4,-1,-1,-4,-1,0,-4,-1,1,-4,-1,2,-4,-1,3,-4,-1,4,-4,-1,5,-4,-1,6,-4,-1,7,-4,-1,8,-4,-1,9,-4,-1,10,-4,-1,11,-4,-1,12,-4,-1,13,-4,-1,14,-3,-1,-14,-3,0,-14,-3,-1,-13,-3,0,-13,-3,-1,-12,-3,0,-12,-3,-1,-11,-3,-1,-10,-3,-1,-9,-3,-1,-8,-3,-1,-7,-3,-1,-6,-3,-1,-5,-3,-1,-4,-3,-1,-3,-3,-1,-2,-3,-1,-1,-3,-1,0,-3,-1,1,-3,-1,2,-3,-1,3,-3,-1,4,-3,-1,5,-3,-1,6,-3,-1,7,-3,-1,8,-3,-1,9,-3,-1,10,-3,-1,11,-3,-1,12,-3,-1,13,-3,-1,14,-2,-1,-14,-2,0,-14,-2,-1,-13,-2,0,-13,-2,-1,-12,-2,0,-12,-2,-1,-11,-2,-1,-10,-2,-1,-9,-2,-1,-8,-2,-1,-7,-2,-1,-6,-2,-1,-5,-2,-1,-4,-2,-1,-3,-2,-1,-2,-2,-1,-1,-2,-1,0,-2,-1,1,-2,-1,2,-2,-1,3,-2,-1,4,-2,-1,5,-2,-1,6,-2,-1,7,-2,-1,8,-2,-1,9,-2,-1,10,-2,-1,11,-2,-1,12,-2,-1,13,-2,-1,14,-1,-1,-14,-1,0,-14,-1,-1,-13,-1,0,-13,-1,-1,-12,-1,0,-12,-1,-1,-11,-1,-1,-10,-1,-1,-9,-1,-1,-8,-1,-1,-7,-1,-1,-6,-1,-1,-5,-1,-1,-4,-1,-1,-3,-1,-1,-2,-1,-1,-1,-1,-1,0,-1,-1,1,-1,-1,2,-1,-1,3,-1,-1,4,-1,-1,5,-1,-1,6,-1,-1,7,-1,-1,8,-1,-1,9,-1,-1,10,-1,-1,11,-1,-1,12,-1,-1,13,-1,-1,14,0,-1,-14,0,0,-14,0,-1,-13,0,0,-13,0,-1,-12,0,0,-12,0,-1,-11,0,-1,-10,0,-1,-9,0,-1,-8,0,-1,-7,0,-1,-6,0,-1,-5,0,-1,-4,0,-1,-3,0,-1,-2,0,-1,-1,0,-1,0,0,-1,1,0,-1,2,0,-1,3,0,-1,4,0,-1,5,0,-1,6,0,-1,7,0,-1,8,0,-1,9,0,-1,10,0,-1,11,0,-1,12,0,-1,13,0,-1,14,1,-1,-14,1,0,-14,1,-1,-13,1,0,-13,1,-1,-12,1,0,-12,1,-1,-11,1,-1,-10,1,-1,-9,1,-1,-8,1,-1,-7,1,-1,-6,1,-1,-5,1,-1,-4,1,-1,-3,1,-1,-2,1,-1,-1,1,-1,0,1,-1,1,1,-1,2,1,-1,3,1,-1,4,1,-1,5,1,-1,6,1,-1,7,1,-1,8,1,-1,9,1,-1,10,1,-1,11,1,-1,12,1,-1,13,1,-1,14,2,-1,-14,2,0,-14,2,-1,-13,2,0,-13,2,-1,-12,2,0,-12,2,-1,-11,2,-1,-10,2,-1,-9,2,-1,-8,2,-1,-7,2,-1,-6,2,-1,-5,2,-1,-4,2,-1,-3,2,-1,-2,2,-1,-1,2,-1,0,2,-1,1,2,-1,2,2,-1,3,2,-1,4,2,-1,5,2,-1,6,2,-1,7,2,-1,8,2,-1,9,2,-1,10,2,-1,11,2,-1,12,2,-1,13,2,-1,14,3,-1,-14,3,0,-14,3,-1,-13,3,0,-13,3,-1,-12,3,0,-12,3,-1,-11,3,-1,-10,3,-1,-9,3,-1,-8,3,-1,-7,3,-1,-6,3,-1,-5,3,-1,-4,3,-1,-3,3,-1,-2,3,-1,-1,3,-1,0,3,-1,1,3,-1,2,3,-1,3,3,-1,4,3,-1,5,3,-1,6,3,-1,7,3,-1,8,3,-1,9,3,-1,10,3,-1,11,3,-1,12,3,-1,13,3,-1,14,4,-1,-14,4,0,-14,4,-1,-13,4,0,-13,4,-1,-12,4,0,-12,4,-1,-11,4,-1,-10,4,-1,-9,4,-1,-8,4,-1,-7,4,-1,-6,4,-1,-5,4,-1,-4,4,-1,-3,4,-1,-2,4,-1,-1,4,-1,0,4,-1,1,4,-1,2,4,-1,3,4,-1,4,4,-1,5,4,-1,6,4,-1,7,4,-1,8,4,-1,9,4,-1,10,4,-1,11,4,-1,12,4,-1,13,4,-1,14,5,-1,-14,5,0,-14,5,-1,-13,5,0,-13,5,-1,-12,5,0,-12,5,-1,-11,5,-1,-10,5,-1,-9,5,-1,-8,5,-1,-7,5,-1,-6,5,-1,-5,5,-1,-4,5,-1,-3,5,-1,-2,5,-1,-1,5,-1,0,5,-1,1,5,-1,2,5,-1,3,5,-1,4,5,-1,5,5,-1,6,5,-1,7,5,-1,8,5,-1,9,5,-1,10,5,-1,11,5,-1,12,5,-1,13,5,-1,14,6,-1,-14,6,0,-14,6,-1,-13,6,0,-13,6,-1,-12,6,0,-12,6,-1,-11,6,-1,-10,6,-1,-9,6,-1,-8,6,-1,-7,6,-1,-6,6,-1,-5,6,-1,-4,6,-1,-3,6,-1,-2,6,-1,-1,6,-1,0,6,-1,1,6,-1,2,6,-1,3,6,-1,4,6,-1,5,6,-1,6,6,-1,7,6,-1,8,6,-1,9,6,-1,10,6,-1,11,6,-1,12,6,-1,13,6,-1,14,7,-1,-14,7,0,-14,7,-1,-13,7,0,-13,7,-1,-12,7,0,-12,7,-1,-11,7,-1,-10,7,-1,-9,7,-1,-8,7,-1,-7,7,-1,-6,7,-1,-5,7,-1,-4,7,-1,-3,7,-1,-2,7,-1,-1,7,-1,0,7,-1,1,7,-1,2,7,-1,3,7,-1,4,7,-1,5,7,-1,6,7,-1,7,7,-1,8,7,-1,9,7,-1,10,7,-1,11,7,-1,12,7,-1,13,7,-1,14,8,-1,-14,8,0,-14,8,-1,-13,8,0,-13,8,-1,-12,8,0,-12,8,-1,-11,8,-1,-10,8,-1,-9,8,-1,-8,8,-1,-7,8,-1,-6,8,-1,-5,8,-1,-4,8,-1,-3,8,-1,-2,8,-1,-1,8,-1,0,8,-1,1,8,-1,2,8,-1,3,8,-1,4,8,-1,5,8,-1,6,8,-1,7,8,-1,8,8,-1,9,8,-1,10,8,-1,11,8,-1,12,8,-1,13,8,-1,14,9,-1,-14,9,0,-14,9,-1,-13,9,0,-13,9,-1,-12,9,0,-12,9,-1,-11,9,-1,-10,9,-1,-9,9,-1,-8,9,-1,-7,9,-1,-6,9,-1,-5,9,-1,-4,9,-1,-3,9,-1,-2,9,-1,-1,9,-1,0,9,-1,1,9,-1,2,9,-1,3,9,-1,4,9,-1,5,9,-1,6,9,-1,7,9,-1,8,9,-1,9,9,-1,10,9,-1,11,9,-1,12,9,-1,13,9,-1,14,10,-1,-14,10,0,-14,10,-1,-13,10,0,-13,10,-1,-12,10,0,-12,10,-1,-11,10,-1,-10,10,-1,-9,10,-1,-8,10,-1,-7,10,-1,-6,10,-1,-5,10,-1,-4,10,-1,-3,10,-1,-2,10,-1,-1,10,-1,0,10,-1,1,10,-1,2,10,-1,3,10,-1,4,10,-1,5,10,-1,6,10,-1,7,10,-1,8,10,-1,9,10,-1,10,10,-1,11,10,-1,12,10,-1,13,10,-1,14,11,-1,-14,11,0,-14,11,-1,-13,11,0,-13,11,-1,-12,11,0,-12,11,-1,-11,11,-1,-10,11,-1,-9,11,-1,-8,11,-1,-7,11,-1,-6,11,-1,-5,11,-1,-4,11,-1,-3,11,-1,-2,11,-1,-1,11,-1,0,11,-1,1,11,-1,2,11,-1,3,11,-1,4,11,-1,5,11,-1,6,11,-1,7,11,-1,8,11,-1,9,11,-1,10,11,-1,11,11,-1,12,11,-1,13,11,-1,14,12,-1,-14,12,0,-14,12,-1,-13,12,0,-13,12,-1,-12,12,0,-12,12,-1,-11,12,-1,-10,12,-1,-9,12,-1,-8,12,-1,-7,12,-1,-6,12,-1,-5,12,-1,-4,12,-1,-3,12,-1,-2,12,-1,-1,12,-1,0,12,-1,1,12,-1,2,12,-1,3,12,-1,4,12,-1,5,12,-1,6,12,-1,7,12,-1,8,12,-1,9,12,-1,10,12,-1,11,12,-1,12,12,-1,13,12,-1,14,13,-1,-14,13,0,-14,13,-1,-13,13,0,-13,13,-1,-12,13,0,-12,13,-1,-11,13,-1,-10,13,-1,-9,13,-1,-8,13,-1,-7,13,-1,-6,13,-1,-5,13,-1,-4,13,-1,-3,13,-1,-2,13,-1,-1,13,-1,0,13,-1,1,13,-1,2,13,-1,3,13,-1,4,13,-1,5,13,-1,6,13,-1,7,13,-1,8,13,-1,9,13,-1,10,13,-1,11,13,-1,12,13,-1,13,13,-1,14,14,-1,-14,14,0,-14,14,-1,-13,14,0,-13,14,-1,-12,14,0,-12,14,-1,-11,14,-1,-10,14,-1,-9,14,-1,-8,14,-1,-7,14,-1,-6,14,-1,-5,14,-1,-4,14,-1,-3,14,-1,-2,14,-1,-1,14,-1,0,14,-1,1,14,-1,2,14,-1,3,14,-1,4,14,-1,5,14,-1,6,14,-1,7,14,-1,8,14,-1,9,14,-1,10,14,-1,11,14,-1,12,14,-1,13,14,-1,14]],["spruce_stairs",{"facing":"south","half":"bottom","shape":"straight","waterlogged":false},false,[-6,4,-5,-6,5,-4,-6,6,-3,-6,7,-2,-6,8,-1,-5,4,-5,-5,5,-4,-5,6,-3,-5,7,-2,-5,8,-1,-4,4,-5,-4,5,-4,-4,6,-3,-4,7,-2,-4,8,-1,-3,4,-5,-3,5,-4,-3,6,-3,-3,7,-2,-3,8,-1,-2,4,-5,-2,5,-4,-2,6,-3,-2,7,-2,-2,8,-1,-1,4,-5,-1,5,-4,-1,6,-3,-1,7,-2,-1,8,-1,0,4,-5,0,5,-4,0,6,-3,0,7,-2,0,8,-1,1,4,-5,1,5,-4,1,6,-3,1,7,-2,1,8,-1,2,4,-5,2,5,-4,2,6,-3,2,7,-2,2,8,-1,3,4,-5,3,5,-4,3,6,-3,3,7,-2,3,8,-1,4,4,-5,4,5,-4,4,6,-3,4,7,-2,4,8,-1,5,4,-5,5,5,-4,5,6,-3,5,7,-2,5,8,-1,6,4,-5,6,5,-4,6,6,-3,6,7,-2,6,8,-1]],["spruce_slab",{"type":"bottom","waterlogged":false},false,[-6,9,0,-5,9,0,-4,9,0,-3,9,0,-2,9,0,-1,9,0,0,9,0,0,0,5,0,0,6,0,0,7,0,0,8,0,0,9,1,9,0,2,9,0,3,9,0,4,9,0,5,9,0,6,9,0]],["spruce_stairs",{"facing":"north","half":"bottom","shape":"straight","waterlogged":false},false,[-6,8,1,-6,7,2,-6,6,3,-6,5,4,-6,4,5,-5,8,1,-5,7,2,-5,6,3,-5,5,4,-5,4,5,-4,8,1,-4,7,2,-4,6,3,-4,5,4,-4,4,5,-3,8,1,-3,7,2,-3,6,3,-3,5,4,-3,4,5,-2,8,1,-2,7,2,-2,6,3,-2,5,4,-2,4,5,-1,8,1,-1,7,2,-1,6,3,-1,5,4,-1,4,5,0,8,1,0,7,2,0,6,3,0,5,4,0,4,5,1,8,1,1,7,2,1,6,3,1,5,4,1,4,5,2,8,1,2,7,2,2,6,3,2,5,4,2,4,5,3,8,1,3,7,2,3,6,3,3,5,4,3,4,5,4,8,1,4,7,2,4,6,3,4,5,4,4,4,5,5,8,1,5,7,2,5,6,3,5,5,4,5,4,5,6,8,1,6,7,2,6,6,3,6,5,4,6,4,5]],["cobblestone",{},false,[-5,0,-4,-5,0,-3,-5,0,-2,-5,0,-1,-5,0,0,-5,0,1,-5,0,2,-5,0,3,-5,0,4,-4,0,4,-3,0,4,-2,0,4,2,0,4,3,0,4,4,0,4,5,0,-4,5,0,-3,5,0,-2,5,0,-1,5,0,0,5,0,1,5,0,2,5,0,3,5,0,4]],["spruce_log",{"axis":"y"},false,[-5,1,-4,-5,2,-4,-5,3,-4,-5,1,4,-5,2,4,-5,3,4,-2,1,4,-2,2,4,-2,3,4,2,1,4,2,2,4,2,3,4,5,1,-4,5,2,-4,5,3,-4,5,1,4,5,2,4,5,3,4]],["spruce_planks",{},false,[-5,4,-4,-5,1,-3,-5,2,-3,-5,3,-3,-5,4,-3,-5,5,-3,-5,1,-2,-5,3,-2,-5,4,-2,-5,5,-2,-5,6,-2,-5,1,-1,-5,2,-1,-5,3,-1,-5,4,-1,-5,5,-1,-5,6,-1,-5,7,-1,-5,1,0,-5,2,0,-5,3,0,-5,4,0,-5,5,0,-5,6,0,-5,7,0,-5,8,0,-5,1,1,-5,3,1,-5,4,1,-5,5,1,-5,6,1,-5,7,1,-5,1,2,-5,2,2,-5,3,2,-5,4,2,-5,5,2,-5,6,2,-5,1,3,-5,2,3,-5,3,3,-5,4,3,-5,5,3,-5,4,4,-4,0,-4,-4,1,-4,-4,2,-4,-4,3,-4,-4,4,-4,-4,0,-3,-4,0,-2,-4,0,-1,-4,0,0,-4,0,1,-4,0,2,-4,0,3,-4,1,4,-4,2,4,-4,3,4,-4,4,4,-3,0,-4,-3,1,-4,-3,3,-4,-3,4,-4,-3,0,-3,-3,0,-2,-3,0,-1,-3,0,0,-3,0,1,-3,0,2,-3,0,3,-3,1,4,-3,3,4,-3,4,4,-2,0,-4,-2,1,-4,-2,2,-4,-2,3,-4,-2,4,-4,-2,0,-3,-2,0,-2,-2,0,-1,-2,0,0,-2,0,1,-2,0,2,-2,1,2,-2,2,2,-2,3,2,-2,0,3,-2,1,3,-2,2,3,-2,3,3,-2,4,3,-2,5,3,-2,4,4,-1,0,-4,-1,1,-4,-1,2,-4,-1,3,-4,-1,4,-4,-1,0,-3,-1,0,-2,-1,0,-1,-1,0,0,-1,0,1,-1,0,2,-1,1,2,-1,2,2,-1,3,2,-1,0,3,-1,4,3,-1,5,3,-1,0,4,-1,4,4,0,0,-4,0,1,-4,0,2,-4,0,3,-4,0,4,-4,0,0,-3,0,0,-2,0,0,-1,0,0,0,0,0,1,0,0,2,0,3,2,0,0,3,0,4,3,0,5,3,0,0,4,0,4,4,1,0,-4,1,1,-4,1,2,-4,1,3,-4,1,4,-4,1,0,-3,1,0,-2,1,0,-1,1,0,0,1,0,1,1,0,2,1,1,2,1,2,2,1,3,2,1,0,3,1,4,3,1,5,3,1,0,4,1,4,4,2,0,-4,2,1,-4,2,2,-4,2,3,-4,2,4,-4,2,0,-3,2,0,-2,2,0,-1,2,0,0,2,0,1,2,0,2,2,1,2,2,2,2,2,3,2,2,0,3,2,1,3,2,2,3,2,3,3,2,4,3,2,5,3,2,4,4,3,0,-4,3,1,-4,3,3,-4,3,4,-4,3,0,-3,3,0,-2,3,0,-1,3,0,0,3,0,1,3,0,2,3,0,3,3,1,4,3,3,4,3,4,4,4,0,-4,4,1,-4,4,2,-4,4,3,-4,4,4,-4,4,0,-3,4,0,-2,4,0,-1,4,0,0,4,0,1,4,0,2,4,0,3,4,1,4,4,2,4,4,3,4,4,4,4,5,4,-4,5,1,-3,5,2,-3,5,3,-3,5,4,-3,5,5,-3,5,1,-2,5,3,-2,5,4,-2,5,5,-2,5,6,-2,5,1,-1,5,2,-1,5,3,-1,5,4,-1,5,5,-1,5,6,-1,5,7,-1,5,1,0,5,2,0,5,3,0,5,4,0,5,5,0,5,6,0,5,7,0,5,8,0,5,1,1,5,3,1,5,4,1,5,5,1,5,6,1,5,7,1,5,1,2,5,2,2,5,3,2,5,4,2,5,5,2,5,6,2,5,1,3,5,2,3,5,3,3,5,4,3,5,5,3,5,4,4]],["spruce_fence",{"east":false,"north":true,"south":true,"waterlogged":false,"west":false},false,[-5,2,-2,-5,2,1,5,2,-2,5,2,1]],["spruce_fence",{"east":true,"north":false,"south":false,"waterlogged":false,"west":true},false,[-3,2,-4,-3,2,4,3,2,-4,3,2,4]],["spruce_fence",{"east":true,"north":true,"south":false,"waterlogged":false,"west":false},false,[-3,0,5,2,0,5]],["furnace",{"facing":"north","lit":false},false,[-2,1,1]],["torch",{},false,[-2,2,1,-2,1,5,2,1,5,3,2,1]],["spruce_fence",{"east":false,"north":true,"south":false,"waterlogged":false,"west":true},false,[-2,0,5,3,0,5]],["white_bed",{"facing":"north","occupied":false,"part":"head"},false,[-1,1,-3,2,1,-3]],["white_bed",{"facing":"north","occupied":false,"part":"foot"},false,[-1,1,-2,2,1,-2]],["crafting_table",{},false,[-1,1,1]],["spruce_door",{"facing":"north","half":"lower","hinge":"left","open":false,"powered":false},false,[0,1,2]],["spruce_door",{"facing":"north","half":"upper","hinge":"left","open":false,"powered":false},false,[0,2,2]],["chest",{"facing":"west","type":"single","waterlogged":false},false,[2,1,1]],["barrel",{"facing":"south","open":false},false,[3,1,1]]],"walk":{"access":[{"id":"crafting_table","x":-1,"y":1,"z":1,"reachable":true},{"id":"furnace","x":-2,"y":1,"z":1,"reachable":true},{"id":"chest","x":2,"y":1,"z":1,"reachable":true},{"id":"white_bed","x":-1,"y":1,"z":-2,"reachable":true},{"id":"white_bed","x":2,"y":1,"z":-2,"reachable":true}],"levels":[0,144,0]},"trial":{"series":[[400,"GROUND",104,0,0,"-","-"],[800,"FRAME",186,0,0,"-","-5,2,4"],[1200,"FRAME",219,0,0,"5,2,-4","-"],[1600,"FRAME",224,0,0,"-","-"],[2000,"FRAME",224,0,0,"-","-"],[2400,"FRAME",224,0,0,"-","-"],[2800,"FRAME",224,0,0,"-","-"],[3200,"FRAME",224,0,0,"-","-"],[3600,"FRAME",236,0,0,"4,4,-4","-4,4,-4"],[4000,"FRAME",256,0,0,"4,4,4","5,4,2"],[4400,"FRAME",264,0,0,"-4,4,-4","-"],[4800,"FRAME",262,0,0,"-","-"],[5200,"FRAME",264,0,0,"-","-"],[5600,"FRAME",263,0,0,"-","-"],[6000,"FRAME",265,0,0,"-","-"],[6400,"FRAME",265,0,0,"-","-"],[6800,"FRAME",265,0,0,"-","-"],[7200,"FRAME",265,0,0,"-","-"],[7600,"FRAME",265,0,0,"-","-"],[8000,"FRAME",270,3,0,"-","-"],[8400,"FRAME",276,1,0,"-5,5,1","5,5,1"],[8800,"FRAME",284,1,0,"-","-"],[9200,"FRAME",284,0,0,"-","-"],[9600,"FRAME",284,0,0,"-","-"],[10000,"FRAME",284,0,0,"-","-"],[10400,"FRAME",284,0,0,"-","-"],[10800,"FRAME",284,0,0,"-","-"],[11200,"SHELL",297,9,0,"-5,7,0","-"],[11600,"SHELL",302,13,0,"-","-"],[12000,"SHELL",302,13,0,"-","-"],[12400,"SHELL",302,13,0,"-","-"],[12800,"SHELL",302,13,0,"-","-"],[13200,"SHELL",302,13,0,"-","-"],[13600,"SHELL",302,13,0,"-","-"],[14000,"SHELL",302,13,0,"-","-"],[14400,"SHELL",302,13,0,"-","-"],[14800,"STRIP",302,13,0,"-4,6,0","4,5,0"],[15200,"REGROUP",302,0,0,"-","-"],[15600,"ROOF",339,0,0,"-6,5,-4","6,5,-4"],[16000,"ROOF",379,12,0,"1,5,4","-"],[16400,"ROOF",389,21,0,"-","2,6,3"],[16800,"ROOF",407,20,0,"1,7,2","-"],[17200,"ROOF",441,27,0,"-","-"],[17600,"CLEAN",445,0,0,"-","-"],[18000,"GARDEN",445,0,0,"-","-"],[18400,"GARDEN",445,0,0,"-","-"],[18800,"GARDEN",445,0,0,"-","-"],[19200,"GARDEN",445,0,0,"-","-"],[19600,"FINISH",459,0,0,"-","-"],[20000,"FINISH",459,0,0,"-","-"],[20400,"FINISH",459,0,0,"-","-"],[20800,"FINISH",459,0,0,"-","-"],[21082,"DONE",461,0,0,"-","-"]],"gaps":[],"score":"461 / 461 matched","summary":"Complete · Estimated access 5/5 · Upper stairs and slabs 143/143 · Temporary supports 0","notes":"Survival target fixed before construction. 53 comparisons recorded.\n\n\nAlder · 220 placements including repairs\nWillow · 240 placements including repairs\nExtra above-ground blocks · 0\n\nUnmatched positions (x, y, z in the studio)\n"}}]}
+const el=id=>document.getElementById(id),canvas=el('scene'),view=renderer(canvas)
+const button=(parent,label,fn)=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;el(parent).append(b);return b
+}
+const trial=designs[1].trial
+const biome=designs[0].meta.biome
+if(biome){
+ const label=biome.replaceAll('_',' ').toUpperCase()
+ document.querySelector('header span').textContent='ALDER & WILLOW　 /　 '+label
+ document.title=designs[0].meta.name+' · '+label
+}
+let current=designs.length-1,mode='Exterior',yaw,pitch,zoom,night=false,feet,walk,perspective,focus,frame
+function draw(fast=false){
+ if(mode==='Walk')eyeView(canvas,perspective,feet,yaw,pitch,night,fast)
+ else view.draw(yaw,pitch,zoom,fast,night,focus)
+}
+function camera(label){
+ mode=label
+ const {cells,meta}=designs[current]
+ const [x,z,X,Z]=meta.bounds
+ const floors={Hall:0,Bedrooms:5,Cellar:-3},floor=floors[mode]
+ const top=mode==='Cellar'?-1:floor+3
+ focus=undefined;zoom=.95;yaw=meta.angle+(mode==='Rear'?Math.PI:0);pitch=.43
+ if(mode==='Inspect'){
+   const [cx,cy,cz,id,actual]=trial.gaps[gapIndex]
+   focus=[cx+.5,cy+.5,cz+.5];zoom=3.4;pitch=1.16;yaw=-.28
+   const nearby=cells.filter(b=>Math.abs(b.x-cx)<=4&&Math.abs(b.z-cz)<=4&&b.y<=cy&&b.y>=cy-3&&
+     !(b.x===cx&&b.z===cz&&b.y===cy))
+   view.load([...nearby,{x:cx,y:cy,z:cz,id:'magenta',state:{}}])
+   el('gapInfo').textContent=(gapIndex+1)+' / '+trial.gaps.length+' · '+[cx,cy,cz].join(', ')+' · Planned '+id+' · Found '+actual
+ }else if(mode==='Walk'){
+   walk=walkMap(cells);perspective=eyeScene(cells)
+   feet=[0,0,14];yaw=0;pitch=.1
+ }else if(floor!==undefined){
+   focus=[(x+X+1)/2,floor+1,(z+Z+1)/2]
+   zoom=Math.min(31/(X-x+1),21/(Z-z+1));yaw=-.16;pitch=1.13
+   view.load(cells.filter(b=>b.x>=x&&b.x<=X&&b.z>=z&&b.z<=Z&&b.y>=floor&&b.y<=top))
+ }else view.load(cells)
+ el('steps').hidden=mode!=='Walk'
+ if(el('gapTools'))el('gapTools').hidden=mode!=='Inspect'
+ for(const b of el('views').children)if(['−','+'].includes(b.textContent))b.hidden=mode==='Walk'
+ el('hint').textContent=mode==='Walk'?'Drag to look · WASD to move':'Drag to orbit'
+ if(mode==='Inspect')el('hint').textContent='Magenta marks the mismatch'
+ for(const b of el('views').children)b.setAttribute('aria-pressed',b.textContent===mode)
+ draw()
+}
+function choose(i){
+ current=i
+ const a=designs[i],k=i===3?jury.winner:i
+ for(const [n,b] of [...el('choices').children].entries())b.setAttribute('aria-pressed',i===n)
+ el('name').textContent=a.meta.name
+ el('tag').textContent=a.count.toLocaleString()+' design blocks'
+ el('idea').textContent=a.meta.idea
+ el('plan').textContent=a.meta.plan
+ const missed=a.walk.access.filter(s=>!s.reachable)
+ el('audit').textContent='Estimated access from the south edge reaches '+(a.walk.access.length-missed.length)+' of '+a.walk.access.length+' beds, chests and workstations. '+(missed.length?'Check '+missed.map(s=>s.id+' ('+[s.x,s.y,s.z].join(', ')+')').join(', ')+'. ':'')+'The model treats doors as open, allows one-block steps and ladder climbs, and approximates collision shapes.'
+ if(trial){
+   if(el('point'))el('point').closest('section').hidden=!i
+   el('tag').textContent=i?trial.score:a.count.toLocaleString()+' planned positions'
+   el('idea').textContent=i?trial.summary:'Joint revision before construction.'
+   el('issues').textContent='The route estimate assumes open doors and one-block steps. It does not test in-game interactions.'
+   el('notes').textContent=trial.notes
+   camera(mode)
+   return
+ }
+ el('issues').textContent=a.issues.length?'Studio warnings · '+a.issues.map(row=>row.join(' ')).join(' · '):'No warnings from the block checks. Survival placement remains untested.'
+ el('notes').textContent=(i===3?'Joint revision\n'+a.meta.revision+'\n\n':'')+Object.entries(jury.ballots).map(([n,v])=>n+' on the initial design\n'+v[k].strength+' '+v[k].change).join('\n\n')
+ camera(mode)
+}
+const previews=[]
+for(const [i,a] of designs.entries()){
+ a.cells=a.rows.flatMap(([id,state,natural,coords])=>{
+   const out=[];for(let k=0;k<coords.length;k+=3)out.push({x:coords[k],y:coords[k+1],z:coords[k+2],id,state,natural})
+   return out
+ })
+ const b=button('choices','',()=>choose(i))
+ const thumb=document.createElement('canvas'),caption=document.createElement('span'),by=document.createElement('small')
+ by.textContent=trial?(i?'Saved world':'Blueprint'):i===3?'Joint revision':'0'+(i+1)+' · '+jury.authors[i]
+ caption.append(by,a.meta.name);b.append(thumb,caption)
+ const preview=renderer(thumb);preview.load(a.cells)
+ previews.push(()=>preview.draw(a.meta.angle,.41,1))
+}
+for(const label of biome?['Exterior','Rear','Hall','Walk']:['Exterior','Rear','Hall','Bedrooms','Cellar','Walk'])button('views',label,()=>camera(label))
+let gapIndex=0
+if(trial?.gaps?.length){
+ const tools=document.createElement('div');tools.className='tools';tools.id='gapTools'
+ el('views').after(tools)
+ button('views','Inspect',()=>camera('Inspect'))
+ for(const [label,delta] of [['Previous',-1],['Next',1]])button('gapTools',label,()=>{
+   gapIndex=(gapIndex+delta+trial.gaps.length)%trial.gaps.length;camera('Inspect')
+ })
+ const info=document.createElement('span');info.id='gapInfo';tools.append(info)
+}
+button('views','−',()=>{zoom=Math.max(.55,zoom/1.18);draw()})
+button('views','+',()=>{zoom=Math.min(4,zoom*1.18);draw()})
+function move(key){
+ if(mode!=='Walk')return
+ const r=Math.round(yaw/(Math.PI/2)),v=Math.round(Math.sin(r*Math.PI/2)),w=-Math.round(Math.cos(r*Math.PI/2))
+ const direction={w:[v,w],a:[w,-v],d:[-w,v],s:[-v,-w]}[key]
+ const next=direction?walk.step(feet,...direction):walk.climb(feet,key==='e'?1:-1)
+ if(next)feet=next
+ el('hint').textContent=(next?'':'Blocked · ')+feet.join('  /  ')
+ draw()
+}
+for(const [key,name] of Object.entries({a:'Left',w:'Forward',s:'Back',d:'Right',e:'Climb',q:'Descend'}))button('steps',name,()=>move(key))
+for(const [title,y] of [['Inside',1],['Upstairs',6],['Cellar',-2]]){
+ if(biome&&y!==1)continue
+ button('steps',title,()=>{
+   const {meta,cells}=designs[current],[x,z,X,Z]=meta.bounds
+   const options=cells.filter(b=>b.y===y-1&&b.x>x&&b.x<X&&b.z>z&&b.z<Z&&walk.stand(b.x,y,b.z)&&
+     (y===-2||!b.natural)&&[2,3,4,5,6,7,8,9].some(h=>walk.at(b.x,y+h,b.z)!=='air'))
+   // Pick a wide view across the room instead of facing a wall or a doorpost.
+   let best=-Infinity,pos,heading
+   for(const b of options)for(let j=0;j<16;j++){
+     const angle=j*Math.PI/8
+     let score=0
+     for(let r=-4;r<=4;r++){
+       const dir=angle+r*.19
+       for(let n=1;n<=9;n++){
+         const a=b.x+Math.round(n*Math.sin(dir)),c=b.z-Math.round(n*Math.cos(dir))
+         if(walk.at(a,y+1,c)!=='air'||a<=x||a>=X||c<=z||c>=Z)break
+         score+=1/n
+       }
+     }
+     if(score>best){best=score;pos=b;heading=angle}
+   }
+   if(!pos){el('hint').textContent='No clear viewpoint on this floor';return}
+   feet=[pos.x,y,pos.z];yaw=heading;pitch=-.18;el('hint').textContent='Viewpoint · '+title;draw()
+ })
+}
+document.addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase()
+ if(mode==='Walk'&&['w','a','s','d','e','q'].includes(key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();move(key)}
+})
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{
+ if(!canvas.hasPointerCapture(e.pointerId))return
+ yaw+=e.movementX*.009*(mode==='Walk'?-1:1)
+ pitch=Math.max(mode==='Walk'?-1.5:.06,Math.min(1.566,pitch+e.movementY*.008))
+ if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw(canvas.hasPointerCapture(e.pointerId))})
+}
+canvas.onlostpointercapture=()=>draw()
+el('light').onclick=()=>{
+ night=!night;canvas.parentNode.classList.toggle('night',night);el('light').textContent=night?'Daylight':'Dusk';draw()
+}
+el('save').onclick=()=>{
+ const a=document.createElement('a'),{meta,cells}=designs[current]
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({meta,cells})],{type:'application/json'}))
+ a.download=meta.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+if(trial){
+ el('scores').parentNode.hidden=true
+ el('notes').previousElementSibling.textContent='Placement log and mismatches'
+ el('choices').style.gridTemplateColumns='repeat(2,minmax(0,1fr))'
+ document.querySelector('header span:last-child').textContent='Survival trial'
+}else{
+el('explain').textContent='Both designers reviewed the three initial proposals without author labels. The highest mean weighted score advanced to a joint revision. Scores reflect their judgment.'
+function row(values){
+ const tr=el('scores').insertRow()
+ for(const [i,value] of values.entries()){
+   const cell=document.createElement(i?'td':'th');cell.textContent=value;tr.append(cell)
+ }
+}
+row(['Criterion','01','02','03'])
+Object.entries(jury.criteria).forEach(([label,w],j)=>row([label+' · '+w+'%',...[0,1,2].map(i=>(jury.ballots.Alder[i].scores[j]+jury.ballots.Willow[i].scores[j])/2)]))
+for(const [n,v] of Object.entries(jury.ballots))row([n,...v.map(b=>b.total)])
+row(['Mean / 100',...jury.totals.map(v=>v.toFixed(1))])
+}
+if(trial?.series?.length){
+ const rows=trial.series,total=designs[0].count
+ const panel=document.createElement('section')
+ panel.innerHTML='<div class="line"><small>Construction log</small><span id="phase"></span></div><svg role="img" aria-label="Matching positions over time in green and temporary supports in orange" viewBox="0 0 640 84" style="width:100%;display:block;margin-top:6px;background:#eaeede;border-radius:6px"></svg><input id="point" aria-label="Inspection sample" type="range" min="0" style="width:100%;margin:2px 0"><div id="reading"></div><div id="targets" style="font:12px monospace;color:#466757;margin:4px 0 12px"></div>'
+ el('idea').after(panel)
+ const svg=panel.querySelector('svg'),point=el('point'),end=rows.at(-1)[0]
+ function mark(kind,attrs){
+   const elem=document.createElementNS('http://www.w3.org/2000/svg',kind)
+   for(const [k,v] of Object.entries(attrs))elem.setAttribute(k,v)
+   svg.append(elem);return elem
+ }
+ const x=t=>5+630*t/end
+ for(const [col,stroke,max] of [[2,'#21644b',total],[3,'#b36024',total]]){
+   const points=rows.map(r=>x(r[0])+','+(79-74*r[col]/max)).join(' ')
+   mark('polyline',{points,stroke,fill:'none','stroke-width':2})
+ }
+ const cursor=mark('line',{y1:0,y2:84,stroke:'#162e26','stroke-dasharray':'3 2'})
+ point.max=rows.length-1;point.value=point.max
+ point.oninput=()=>{
+   const [tick,phase,matched,supports,blocked,a,w]=rows[point.value]
+   for(const k of ['x1','x2'])cursor.setAttribute(k,x(tick))
+   el('phase').textContent=phase+' · Tick '+tick.toLocaleString()
+   el('reading').textContent=matched.toLocaleString()+' matched · '+(total-matched).toLocaleString()+' unmatched · '+supports+' supports · '+blocked+' blocked excavations'
+   el('targets').textContent='Alder  '+(a==='-'?'idle':a)+'   /   Willow  '+(w==='-'?'idle':w)
+ }
+ point.oninput()
+}
+choose(current)
+new ResizeObserver(()=>{draw();for(const p of previews)p()}).observe(canvas)
+</script></html>

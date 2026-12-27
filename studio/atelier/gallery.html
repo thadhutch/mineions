@@ -23,6 +23,7 @@ summary{cursor:pointer}#counts{display:grid;grid-template-columns:repeat(auto-fi
 <figure><canvas aria-label="Orbit the selected agent's original home"></canvas><span id="badge"></span><button id="light">Dusk</button><span id="hint">Drag to orbit</span><div class="zoom"><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="home" aria-label="Restore camera">↺</button></div></figure>
 <div class="row"><div class="tools" id="modes"></div><label>Layer <input type="range" min="-1" max="19" value="19" id="level"><output id="num">All</output></label></div>
 <p id="idea"></p>
+<details id="team" hidden><summary>Design brief, assignments and sign-off</summary></details>
 <div class="row"><div class="tools"><button id="draft">First draft</button><button id="review">Revised</button></div><strong id="count"></strong></div>
 <details><summary>Designer’s review and block counts</summary><p id="revision"></p><button id="save">Export model</button><div id="counts"></div></details>
 <script>
@@ -31,10 +32,15 @@ const artists=/* DATA */
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas'),view=renderer(canvas)
 let index=0,label='review',mode='Exterior',angle,pitch,zoom,night=false,cut=19,dragging=false
 const model=()=>artists[index][label]
-function draw(fast=false){view.draw(angle,pitch,zoom,fast,night)}
+const room=artists[0].team?.room
+const interior=room&&view.cutaway(room)
+function draw(fast=false){view.draw(angle,pitch,zoom,fast,night,room&&mode==='Inside'?interior.center:undefined)}
 function show(){
  const {cells}=model()
- view.load(cells.filter(b=>b.y<=cut))
+ if(room&&mode==='Inside'){
+   view.load(cells.filter(b=>b.y<=cut&&interior.visible(b)))
+ }else view.load(cells.filter(b=>b.y<=cut&&(mode!=='Changes'||b.natural||b.y<0||additions.has(b))))
+ if(artists[index].team)el('badge').textContent=mode==='Changes'?'ADDITIONS & REPLACEMENTS':label==='draft'?el('draft').textContent.toUpperCase():el('review').textContent.toUpperCase()
  el('num').value=cut===19?'All':String(cut)
  el('level').value=cut
  for(const b of el('modes').children)b.setAttribute('aria-pressed',mode===b.textContent)
@@ -46,14 +52,22 @@ function camera(next){
  pitch=mode==='Plan'?1.569:mode==='Inside'?1.19:.42
  zoom=mode==='Plan'?.86:mode==='Inside'?1.1:.9
  cut=mode==='Inside'?3:19
+ if(room&&mode==='Inside'){
+   angle=-.52;pitch=.76
+   zoom=interior.zoom
+   cut=room[4]+3
+ }
  show()
 }
 function choose(i,stage){
+ const preserve=artists[i].team&&index===i&&Number.isFinite(angle)
  index=i;label=stage
  const a=artists[i],m=model()
  for(const [k,b] of [...el('names').children].entries())b.setAttribute('aria-pressed',i===k)
  for(const id of ['draft','review'])el(id).setAttribute('aria-pressed',label===id)
- el('idea').textContent=m.meta.idea
+ if(a.team?.plan.renovation){
+   el('idea').textContent='Switch between Original and Renovated to compare the same angle. In the cutaway, raise the layer slider to see the canopies and lighting.'
+ }else el('idea').textContent=a.team&&stage==='review'?a.team.plan.concept.split(/(?<=\.) /).slice(0,2).join(' '):m.meta.idea
  el('revision').textContent=a.review.meta.revision||''
  el('count').textContent=m.cells.filter(b=>!b.natural).length.toLocaleString()+' designed cells'
  el('badge').textContent=a.name.toUpperCase()+'   /   '+(label==='draft'?'DRAFT':'REVISED')
@@ -62,7 +76,7 @@ function choose(i,stage){
    const row=document.createElement('div'),value=document.createElement('strong')
    value.textContent=n;row.append(name.replaceAll('_',' '),value);el('counts').append(row)
  }
- camera('Exterior')
+ if(preserve&&mode!=='Changes')show();else camera(room?'Inside':'Exterior')
 }
 for(const [i,a] of artists.entries()){
  const b=document.createElement('button'),author=document.createElement('small')
@@ -79,7 +93,7 @@ for(const [i,a] of artists.entries()){
 for(const name of ['Exterior','Rear','Inside','Plan']){
  const b=document.createElement('button');b.textContent=name;b.onclick=()=>camera(name);el('modes').append(b)
 }
-el('level').oninput=e=>{cut=+e.target.value;mode='Slice';show()}
+el('level').oninput=e=>{cut=+e.target.value;if(!room||mode!=='Inside')mode='Slice';show()}
 for(const key of ['draft','review'])el(key).onclick=()=>choose(index,key)
 el('light').onclick=()=>{night=!night;canvas.parentNode.classList.toggle('night',night);el('light').textContent=night?'Daylight':'Dusk';draw()}
 el('save').onclick=()=>{
@@ -87,7 +101,7 @@ el('save').onclick=()=>{
  a.href=URL.createObjectURL(new Blob([JSON.stringify({author:artists[index].name,meta,cells})],{type:'application/json'}))
  a.download=artists[index].name+'-'+label+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
-el('home').onclick=()=>camera('Exterior')
+el('home').onclick=()=>camera(room?'Inside':'Exterior')
 el('in').onclick=()=>{zoom=Math.min(3,zoom*1.2);draw()}
 el('out').onclick=()=>{zoom=Math.max(.6,zoom/1.2);draw()}
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
@@ -97,5 +111,48 @@ canvas.onpointermove=e=>{
  if(!dragging){dragging=true;requestAnimationFrame(()=>{draw(canvas.hasPointerCapture(e.pointerId));dragging=false})}
 }
 canvas.onlostpointercapture=()=>draw()
+const additions=new Set()
+const project=artists[0].team
+if(project){
+ const {lead,partner,plan,decision,brief,corrections,access}=project
+ const isolate=document.createElement('button')
+ isolate.textContent='Changes'
+ isolate.title='Show additions and replacements since the first draft on the terrain'
+ isolate.onclick=()=>{choose(0,'review');camera('Changes')}
+ el('modes').append(isolate)
+ const panel=el('team')
+ panel.hidden=false
+ el('draft').textContent=plan.renovation?'Original':lead+'’s draft'
+ el('review').textContent=plan.renovation?'Renovated':'Joint design'
+ if(plan.renovation){
+   el('idea').before(el('draft').parentNode.parentNode)
+   el('revision').style.whiteSpace='pre-line'
+ }
+ const key=b=>[b.x,b.y,b.z].join()
+ const state=b=>JSON.stringify([b.id,b.state])
+ const original=new Map(artists[0].draft.cells.map(b=>[key(b),state(b)]))
+ let changed=0
+ for(const b of artists[0].review.cells){
+   if(original.get(key(b))!==state(b)){changed++;additions.add(b)}
+   original.delete(key(b))
+ }
+ for(const [title,text] of [
+   ['Request',brief],['Willow’s concept',plan.concept],[lead+' · lead',plan.draftTask],
+   ['Handoff',artists[0].draft.meta.handoff],[partner+' · second pass',plan.partnerTask],
+   ['Joint changes', (changed+original.size)+' positions changed. '+corrections+' additional correction rounds.'],
+   ...project.history.map(({assignee,reason,revision},i)=>['Round '+(i+1)+' · assigned to '+assignee,reason+' '+revision]),
+   ['Proposed acceptance tests',plan.acceptance],[lead+' · design review',decision.reason],
+   ['Indoor circulation',project.walk&&project.walk.connectedDoors+' of '+project.walk.doorCount+' doors connected at floor level. '+(project.walk.targets-project.walk.withoutStandingRoom.length)+' of '+project.walk.targets+' beds, storage and work blocks have a clear side.'+(project.walk.withoutStandingRoom.length?' Check '+project.walk.withoutStandingRoom.map(([id])=>id).join(', ')+'.':'')],
+   ['Estimated access',access&&access.stations.filter(s=>s.adjacent).length+' of '+access.stations.length+' bed and workstation positions have adjacent standing room reachable from the front edge. '+access.farmlandWithoutNearbyWater+' farmland blocks lack nearby water. '+access.outerRingCells+' designed cells touch the plot edge. '+access.approximation],
+   ['Scope','Studio simulation only. Movement, light levels and actual Survival use still need in-game testing.']
+ ]){
+   if(!text)continue
+   const heading=document.createElement('strong'),p=document.createElement('p')
+   p.style.whiteSpace="pre-line"
+   heading.textContent=title
+   p.append(heading,document.createElement('br'),text)
+   panel.append(p)
+ }
+}
 choose(0,'review');new ResizeObserver(()=>draw()).observe(canvas)
 </script></html>

@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Survival repeatability</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ee;color:#193e35;font:14px/1.45 system-ui}
+main{max-width:960px;margin:auto;padding:20px}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font:600 11px monospace;letter-spacing:.12em;border-bottom:1px solid #b7c1b4;padding-bottom:12px}
+h1,h2{font:normal 30px Georgia;margin:14px 0}h2{font-size:22px}strong{font-size:18px}
+article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+button{font:inherit;color:inherit;cursor:pointer;background:#fffef8;border-radius:8px;border:1px solid #bfccbd;padding:10px;text-align:left;position:relative;overflow:hidden}
+button[aria-pressed=true]{outline:2px solid #21614f;outline-offset:-2px}
+b{font:600 12px monospace;letter-spacing:.05em}button span{float:right;font-size:13px}
+meter{display:block;width:100%;height:10px}small{display:block;font-size:12px;color:#476157}
+em{font-style:normal;color:#a34822}aside{background:white;border:1px solid #cad3c5;border-radius:9px;margin-top:15px;padding:0 15px 12px}
+svg{display:block;width:100%;max-height:210px}p{margin:9px 0}footer{font-size:12px;margin-top:12px;color:#50665c}
+pre{font:12px/1.55 monospace;max-height:160px;overflow:auto;white-space:pre-wrap}summary{cursor:pointer}
+@media(max-width:580px){main{padding:10px}h1{font-size:24px}button span{display:block;float:none}button{font-size:12px}h2{font-size:18px}}
+</style>
+<main><header>ALDER &amp; WILLOW <span>SURVIVAL　/　REPEATABILITY</span></header>
+<section><h1>Six fresh worlds</h1><strong></strong></section>
+<article></article><aside><section><h2></h2><small id="result"></small></section>
+<small>Matching positions over elapsed game ticks</small>
+<svg viewBox="0 0 680 150" role="img" aria-label="Percent of positions matching the blueprint over the trial"></svg>
+<p></p><small id="extra"></small><details><summary>Inspection details</summary><pre></pre></details></aside>
+<footer>Choose a run to inspect it. <span>Prepared taiga · Supplied materials · Accelerated ticks</span></footer></main>
+<script>
+const runs=/*data*/
+const el=s=>document.querySelector(s)
+const title=r=>r.house==='croft'?'Lanternwatch Croft':'Hearthwatch Inn'
+el('strong').textContent=runs.filter(r=>r.passed).length+' of 6 complete'
+runs.forEach(r=>{
+ const b=document.createElement('button')
+ b.innerHTML='<b>0'+r.attempt+' · '+title(r)+'</b><span>'+(r.passed?'Complete':'<em>Incomplete</em>')+'</span><meter min="0" max="'+r.total+'" value="'+r.matched+'"></meter><small>'+r.matched+' / '+r.total+' matched · '+r.temporary.length+' supports left</small>'
+ el('article').append(b)
+ b.onclick=()=>{
+  for(const other of el('article').children)other.setAttribute('aria-pressed',other===b)
+  el('h2').textContent='Run '+r.attempt+' · '+title(r)
+  el('#result').textContent=r.history.length+' live checks'+(r.seconds80k?' · 80,000 ticks in '+r.seconds80k.toFixed(1)+' s':'')
+  const x=t=>49+620*t/r.ticks,y=n=>121-108*n/r.total
+  const pts=[[0,r.house==='inn'?77:0],...r.history].map(([t,n])=>x(t)+','+y(n)).join(' ')
+  el('svg').innerHTML=[0,50,100].map(v=>'<path stroke="#dce4db" d="M49 '+y(r.total*v/100)+'h620"/><text x="2" y="'+(4+y(r.total*v/100))+'" font-size="12">'+v+'%</text>').join('')+
+   '<polygon points="49,121 '+pts+' 669,121" fill="#438c7030"/><polyline points="'+pts+'" stroke="#21614f" fill="none" stroke-width="2.3"/>'+
+   [0,.25,.5,.75,1].map(k=>'<text x="'+x(k*r.ticks)+'" text-anchor="'+(k===1?'end':k===0?'start':'middle')+'" y="142" font-size="12">'+Math.round(r.ticks*k).toLocaleString()+'</text>').join('')
+  el('p').textContent=(r.roof-r.roofMissing)+'/'+r.roof+' roof pieces · '+r.roomMatches+'/'+r.roomChanges+' interior changes · '+(r.panesOK?'Window connections verified':'Window check failed')
+  el('#extra').textContent='Placements including repairs　 Alder '+r.actions.Alder+'　 Willow '+r.actions.Willow
+  el('pre').textContent=r.missing.length+' missing or mismatched · '+r.extras.length+' extra · '+r.inaccessible.length+' inaccessible fixtures\n'+r.missing.map(([x,y,z,id,b])=>[x,y,z].join(', ')+'  '+id+' → '+b).join('\n')+'\n'+r.temporary.map(t=>'Temporary support (world)  '+t.join(', ')).join('\n')
+ }
+})
+el('article').children[runs.findIndex(r=>!r.passed)<0?0:runs.findIndex(r=>!r.passed)].click()
+</script></html>

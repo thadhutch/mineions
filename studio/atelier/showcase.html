@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodland homes · Alder & Willow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4eb;color:#243b33;font:14px/1.46 system-ui,sans-serif}
+main{max-width:1120px;padding:15px;margin:auto}header,.line,.tools,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px}
+small,header{font:600 10px/1.5 ui-monospace,monospace;letter-spacing:1.5px;text-transform:uppercase}
+header{border-bottom:1px solid #c7cbbd;padding-bottom:10px;color:#476657}
+h1{font:normal 29px/1.16 Georgia,serif;margin:0}p{margin:7px 0 12px}button{cursor:pointer;color:inherit;background:#fffdf7;border:1px solid #d1d3c6;border-radius:8px;padding:7px 11px;font:inherit}
+button:hover{border-color:#346149}button[aria-pressed=true]{background:#214c3d;color:white;border-color:#214c3d}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+nav button{padding:0;overflow:hidden;text-align:left;display:flex;flex-direction:column}
+nav canvas{width:100%;height:clamp(88px,15vw,170px);background:#e6eadb}nav span{padding:7px 9px 9px;font:600 13px/1.25 system-ui}
+nav small{display:block;letter-spacing:.65px;margin-bottom:3px;font-size:9px}
+figure{margin:0 0 10px;position:relative;overflow:hidden;border-radius:13px;background:radial-gradient(ellipse at 50% 46%,#fff8de,#e9eddf 62%,#cbd8c6)}
+figure.night{background:radial-gradient(#425179,#121e33);color:white}
+#scene{width:100%;height:clamp(330px,64vw,590px);touch-action:none;display:block;cursor:grab}
+#light{position:absolute;right:10px;top:10px;color:#28493c}
+#hint{position:absolute;bottom:8px;left:12px;pointer-events:none;background:#fcfaf0e8;padding:3px 7px;color:#324c40;border-radius:4px;letter-spacing:.2px}
+.tools{justify-content:flex-start;gap:5px;font-size:13px}.tools button{padding:7px 9px}
+.line{margin:14px 0 6px}.tag{display:inline-block;font:600 11px ui-monospace,monospace;color:#476657}
+#steps{margin:8px 0}#gapTools[hidden],#steps[hidden]{display:none}
+details{border-top:1px solid #c9cfc1;padding:10px 0}summary{cursor:pointer;font-weight:600}
+input{accent-color:#28513e;vertical-align:middle;width:100px}table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:5px;border-bottom:1px solid #e1e1d6}th:first-child{text-align:left;text-transform:capitalize}
+#notes{white-space:pre-line}footer{font-size:12px;color:#506458;margin-top:10px}
+@media(max-width:550px){main{padding:8px}nav{grid-template-columns:repeat(2,1fr)}nav span{font-size:12px}nav canvas{height:92px}.tools{font-size:12px}h1{font-size:24px}#scene{height:335px}}
+</style>
+<main>
+<header><span>ALDER &amp; WILLOW　 /　 Woodland homes</span><span>STUDIO　02</span></header>
+<nav id="choices" aria-label="Proposals"></nav>
+<figure><canvas id="scene" tabindex="0" aria-label="Interactive house"></canvas><button id="light">Dusk</button><small id="hint">Drag to orbit</small></figure>
+<div class="tools" id="views"></div>
+<div class="tools" id="steps" hidden></div>
+<div class="line"><h1 id="name"></h1><span class="tag" id="tag"></span></div>
+<p id="idea"></p>
+<details><summary>Floor plan and access checks</summary><p id="plan"></p><p id="audit"></p><p id="issues"></p></details>
+<details><summary>Design decisions and critiques</summary><p id="notes"></p></details>
+<details><summary>Scoring by Alder and Willow</summary><p id="explain"></p><table id="scores"></table></details>
+<footer>Studio simulation · approximate materials, lighting and movement<button id="save">Export block model</button></footer>
+</main>
+<script>
+/* ENGINE */
+const {designs,jury}=/* MODELS */
+const el=id=>document.getElementById(id),canvas=el('scene'),view=renderer(canvas)
+const button=(parent,label,fn)=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;el(parent).append(b);return b
+}
+const trial=designs[1].trial
+const biome=designs[0].meta.biome
+if(biome){
+ const label=biome.replaceAll('_',' ').toUpperCase()
+ document.querySelector('header span').textContent='ALDER & WILLOW　 /　 '+label
+ document.title=designs[0].meta.name+' · '+label
+}
+let current=designs.length-1,mode='Exterior',yaw,pitch,zoom,night=false,feet,walk,perspective,focus,frame
+function draw(fast=false){
+ if(mode==='Walk')eyeView(canvas,perspective,feet,yaw,pitch,night,fast)
+ else view.draw(yaw,pitch,zoom,fast,night,focus)
+}
+function camera(label){
+ mode=label
+ const {cells,meta}=designs[current]
+ const [x,z,X,Z]=meta.bounds
+ const floors={Hall:0,Bedrooms:5,Cellar:-3},floor=floors[mode]
+ const top=mode==='Cellar'?-1:floor+3
+ focus=undefined;zoom=.95;yaw=meta.angle+(mode==='Rear'?Math.PI:0);pitch=.43
+ if(mode==='Inspect'){
+   const [cx,cy,cz,id,actual]=trial.gaps[gapIndex]
+   focus=[cx+.5,cy+.5,cz+.5];zoom=3.4;pitch=1.16;yaw=-.28
+   const nearby=cells.filter(b=>Math.abs(b.x-cx)<=4&&Math.abs(b.z-cz)<=4&&b.y<=cy&&b.y>=cy-3&&
+     !(b.x===cx&&b.z===cz&&b.y===cy))
+   view.load([...nearby,{x:cx,y:cy,z:cz,id:'magenta',state:{}}])
+   el('gapInfo').textContent=(gapIndex+1)+' / '+trial.gaps.length+' · '+[cx,cy,cz].join(', ')+' · Planned '+id+' · Found '+actual
+ }else if(mode==='Walk'){
+   walk=walkMap(cells);perspective=eyeScene(cells)
+   feet=[0,0,14];yaw=0;pitch=.1
+ }else if(floor!==undefined){
+   focus=[(x+X+1)/2,floor+1,(z+Z+1)/2]
+   zoom=Math.min(31/(X-x+1),21/(Z-z+1));yaw=-.16;pitch=1.13
+   view.load(cells.filter(b=>b.x>=x&&b.x<=X&&b.z>=z&&b.z<=Z&&b.y>=floor&&b.y<=top))
+ }else view.load(cells)
+ el('steps').hidden=mode!=='Walk'
+ if(el('gapTools'))el('gapTools').hidden=mode!=='Inspect'
+ for(const b of el('views').children)if(['−','+'].includes(b.textContent))b.hidden=mode==='Walk'
+ el('hint').textContent=mode==='Walk'?'Drag to look · WASD to move':'Drag to orbit'
+ if(mode==='Inspect')el('hint').textContent='Magenta marks the mismatch'
+ for(const b of el('views').children)b.setAttribute('aria-pressed',b.textContent===mode)
+ draw()
+}
+function choose(i){
+ current=i
+ const a=designs[i],k=i===3?jury.winner:i
+ for(const [n,b] of [...el('choices').children].entries())b.setAttribute('aria-pressed',i===n)
+ el('name').textContent=a.meta.name
+ el('tag').textContent=a.count.toLocaleString()+' design blocks'
+ el('idea').textContent=a.meta.idea
+ el('plan').textContent=a.meta.plan
+ const missed=a.walk.access.filter(s=>!s.reachable)
+ el('audit').textContent='Estimated access from the south edge reaches '+(a.walk.access.length-missed.length)+' of '+a.walk.access.length+' beds, chests and workstations. '+(missed.length?'Check '+missed.map(s=>s.id+' ('+[s.x,s.y,s.z].join(', ')+')').join(', ')+'. ':'')+'The model treats doors as open, allows one-block steps and ladder climbs, and approximates collision shapes.'
+ if(trial){
+   if(el('point'))el('point').closest('section').hidden=!i
+   el('tag').textContent=i?trial.score:a.count.toLocaleString()+' planned positions'
+   el('idea').textContent=i?trial.summary:'Joint revision before construction.'
+   el('issues').textContent='The route estimate assumes open doors and one-block steps. It does not test in-game interactions.'
+   el('notes').textContent=trial.notes
+   camera(mode)
+   return
+ }
+ el('issues').textContent=a.issues.length?'Studio warnings · '+a.issues.map(row=>row.join(' ')).join(' · '):'No warnings from the block checks. Survival placement remains untested.'
+ el('notes').textContent=(i===3?'Joint revision\n'+a.meta.revision+'\n\n':'')+Object.entries(jury.ballots).map(([n,v])=>n+' on the initial design\n'+v[k].strength+' '+v[k].change).join('\n\n')
+ camera(mode)
+}
+const previews=[]
+for(const [i,a] of designs.entries()){
+ a.cells=a.rows.flatMap(([id,state,natural,coords])=>{
+   const out=[];for(let k=0;k<coords.length;k+=3)out.push({x:coords[k],y:coords[k+1],z:coords[k+2],id,state,natural})
+   return out
+ })
+ const b=button('choices','',()=>choose(i))
+ const thumb=document.createElement('canvas'),caption=document.createElement('span'),by=document.createElement('small')
+ by.textContent=trial?(i?'Saved world':'Blueprint'):i===3?'Joint revision':'0'+(i+1)+' · '+jury.authors[i]
+ caption.append(by,a.meta.name);b.append(thumb,caption)
+ const preview=renderer(thumb);preview.load(a.cells)
+ previews.push(()=>preview.draw(a.meta.angle,.41,1))
+}
+const floorViews=['Exterior','Rear','Hall']
+if(!biome||designs[0].walk.access.some(a=>a.y>=6))floorViews.push('Bedrooms')
+if(!biome)floorViews.push('Cellar')
+for(const label of [...floorViews,'Walk'])button('views',label,()=>camera(label))
+let gapIndex=0
+if(trial?.gaps?.length){
+ const tools=document.createElement('div');tools.className='tools';tools.id='gapTools'
+ el('views').after(tools)
+ button('views','Inspect',()=>camera('Inspect'))
+ for(const [label,delta] of [['Previous',-1],['Next',1]])button('gapTools',label,()=>{
+   gapIndex=(gapIndex+delta+trial.gaps.length)%trial.gaps.length;camera('Inspect')
+ })
+ const info=document.createElement('span');info.id='gapInfo';tools.append(info)
+}
+button('views','−',()=>{zoom=Math.max(.55,zoom/1.18);draw()})
+button('views','+',()=>{zoom=Math.min(4,zoom*1.18);draw()})
+function move(key){
+ if(mode!=='Walk')return
+ const r=Math.round(yaw/(Math.PI/2)),v=Math.round(Math.sin(r*Math.PI/2)),w=-Math.round(Math.cos(r*Math.PI/2))
+ const direction={w:[v,w],a:[w,-v],d:[-w,v],s:[-v,-w]}[key]
+ const next=direction?walk.step(feet,...direction):walk.climb(feet,key==='e'?1:-1)
+ if(next)feet=next
+ el('hint').textContent=(next?'':'Blocked · ')+feet.join('  /  ')
+ draw()
+}
+for(const [key,name] of Object.entries({a:'Left',w:'Forward',s:'Back',d:'Right',e:'Climb',q:'Descend'}))button('steps',name,()=>move(key))
+for(const [title,y] of [['Inside',1],['Upstairs',6],['Cellar',-2]]){
+ if(biome&&y!==1)continue
+ button('steps',title,()=>{
+   const {meta,cells}=designs[current],[x,z,X,Z]=meta.bounds
+   const options=cells.filter(b=>b.y===y-1&&b.x>x&&b.x<X&&b.z>z&&b.z<Z&&walk.stand(b.x,y,b.z)&&
+     (y===-2||!b.natural)&&[2,3,4,5,6,7,8,9].some(h=>walk.at(b.x,y+h,b.z)!=='air'))
+   // Pick a wide view across the room instead of facing a wall or a doorpost.
+   let best=-Infinity,pos,heading
+   for(const b of options)for(let j=0;j<16;j++){
+     const angle=j*Math.PI/8
+     let score=0
+     for(let r=-4;r<=4;r++){
+       const dir=angle+r*.19
+       for(let n=1;n<=9;n++){
+         const a=b.x+Math.round(n*Math.sin(dir)),c=b.z-Math.round(n*Math.cos(dir))
+         if(walk.at(a,y+1,c)!=='air'||a<=x||a>=X||c<=z||c>=Z)break
+         score+=1/n
+       }
+     }
+     if(score>best){best=score;pos=b;heading=angle}
+   }
+   if(!pos){el('hint').textContent='No clear viewpoint on this floor';return}
+   feet=[pos.x,y,pos.z];yaw=heading;pitch=-.18;el('hint').textContent='Viewpoint · '+title;draw()
+ })
+}
+document.addEventListener('keydown',e=>{
+ const key=e.key.toLowerCase()
+ if(mode==='Walk'&&['w','a','s','d','e','q'].includes(key)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();move(key)}
+})
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{
+ if(!canvas.hasPointerCapture(e.pointerId))return
+ yaw+=e.movementX*.009*(mode==='Walk'?-1:1)
+ pitch=Math.max(mode==='Walk'?-1.5:.06,Math.min(1.566,pitch+e.movementY*.008))
+ if(!frame)frame=requestAnimationFrame(()=>{frame=null;draw(canvas.hasPointerCapture(e.pointerId))})
+}
+canvas.onlostpointercapture=()=>draw()
+el('light').onclick=()=>{
+ night=!night;canvas.parentNode.classList.toggle('night',night);el('light').textContent=night?'Daylight':'Dusk';draw()
+}
+el('save').onclick=()=>{
+ const a=document.createElement('a'),{meta,cells}=designs[current]
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({meta,cells})],{type:'application/json'}))
+ a.download=meta.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+if(trial){
+ el('scores').parentNode.hidden=true
+ el('notes').previousElementSibling.textContent='Placement log and mismatches'
+ el('choices').style.gridTemplateColumns='repeat(2,minmax(0,1fr))'
+ document.querySelector('header span:last-child').textContent='Survival trial'
+}else{
+el('explain').textContent='Both designers reviewed the three initial proposals without author labels. The highest mean weighted score advanced to a joint revision. Scores reflect their judgment.'
+function row(values){
+ const tr=el('scores').insertRow()
+ for(const [i,value] of values.entries()){
+   const cell=document.createElement(i?'td':'th');cell.textContent=value;tr.append(cell)
+ }
+}
+row(['Criterion','01','02','03'])
+Object.entries(jury.criteria).forEach(([label,w],j)=>row([label+' · '+w+'%',...[0,1,2].map(i=>(jury.ballots.Alder[i].scores[j]+jury.ballots.Willow[i].scores[j])/2)]))
+for(const [n,v] of Object.entries(jury.ballots))row([n,...v.map(b=>b.total)])
+row(['Mean / 100',...jury.totals.map(v=>v.toFixed(1))])
+}
+if(trial?.series?.length){
+ const rows=trial.series,total=designs[0].count
+ const panel=document.createElement('section')
+ panel.innerHTML='<div class="line"><small>Construction log</small><span id="phase"></span></div><svg role="img" aria-label="Matching positions over time in green and temporary supports in orange" viewBox="0 0 640 84" style="width:100%;display:block;margin-top:6px;background:#eaeede;border-radius:6px"></svg><input id="point" aria-label="Inspection sample" type="range" min="0" style="width:100%;margin:2px 0"><div id="reading"></div><div id="targets" style="font:12px monospace;color:#466757;margin:4px 0 12px"></div>'
+ el('idea').after(panel)
+ const svg=panel.querySelector('svg'),point=el('point'),end=rows.at(-1)[0]
+ function mark(kind,attrs){
+   const elem=document.createElementNS('http://www.w3.org/2000/svg',kind)
+   for(const [k,v] of Object.entries(attrs))elem.setAttribute(k,v)
+   svg.append(elem);return elem
+ }
+ const x=t=>5+630*t/end
+ for(const [col,stroke,max] of [[2,'#21644b',total],[3,'#b36024',total]]){
+   const points=rows.map(r=>x(r[0])+','+(79-74*r[col]/max)).join(' ')
+   mark('polyline',{points,stroke,fill:'none','stroke-width':2})
+ }
+ const cursor=mark('line',{y1:0,y2:84,stroke:'#162e26','stroke-dasharray':'3 2'})
+ point.max=rows.length-1;point.value=point.max
+ point.oninput=()=>{
+   const [tick,phase,matched,supports,blocked,a,w]=rows[point.value]
+   for(const k of ['x1','x2'])cursor.setAttribute(k,x(tick))
+   el('phase').textContent=phase+' · Tick '+tick.toLocaleString()
+   el('reading').textContent=matched.toLocaleString()+' matched · '+(total-matched).toLocaleString()+' unmatched · '+supports+' supports · '+blocked+' blocked excavations'
+   el('targets').textContent='Alder  '+(a==='-'?'idle':a)+'   /   Willow  '+(w==='-'?'idle':w)
+ }
+ point.oninput()
+}
+choose(current)
+new ResizeObserver(()=>{draw();for(const p of previews)p()}).observe(canvas)
+</script></html>

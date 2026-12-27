@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodland window repairs</title>
+<style>
+body{margin:0;padding:14px;background:#faf7f0;color:#20392f;font:14px system-ui}main{max-width:1020px;margin:auto}
+header,nav,footer{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center}
+header{border-bottom:1px solid #a8b9ab;padding-bottom:10px;font:12px monospace;letter-spacing:.08em}
+h2{font:25px Georgia;margin:16px 0 6px}section{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
+figure{margin:0;position:relative;min-width:0}canvas{display:block;width:100%;aspect-ratio:1.25;background:#e3ebde;touch-action:none;cursor:grab;border-radius:10px}
+figcaption{position:absolute;top:7px;left:7px;padding:3px 7px;background:#fffaf0e6;border-radius:4px;font-size:12px;pointer-events:none}
+button{font:inherit;background:white;border:1px solid #cbd4c9;color:inherit;border-radius:6px;padding:5px 9px;cursor:pointer}
+button[aria-pressed=true]{background:#234839;color:white}footer{font-size:13px;color:#4e6257}article{padding-bottom:14px;border-bottom:1px solid #bec9ba}
+</style>
+<main><header>WOODLAND　/　WINDOW REPAIRS<span>Drag either view to rotate both</span></header></main>
+<script>
+/* engine */
+const models=/* data */
+for(const [i,m] of models.entries()){
+ const card=document.createElement('article')
+ card.innerHTML='<h2></h2><nav></nav><section></section><footer></footer>'
+ document.querySelector('main').append(card)
+ card.querySelector('h2').textContent=m.name+' · '+m.agent
+ const scenes=m.sets.map((cells,k)=>{
+  const f=document.createElement('figure')
+  f.innerHTML='<canvas></canvas><figcaption>'+(k?'After':'Before')+'</figcaption>'
+  card.querySelector('section').append(f)
+  const c=f.querySelector('canvas'),r=renderer(c)
+  r.load(cells)
+  c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);last=e}
+  c.onpointermove=e=>{if(last){yaw+=(e.clientX-last.clientX)*.015;pitch=Math.max(-.15,Math.min(1.35,pitch+(e.clientY-last.clientY)*.012));last=e;draw(true)}}
+  c.onlostpointercapture=()=>{last=null;draw()}
+  return r
+ })
+ let yaw,pitch,zoom,focus,last
+ function draw(fast=false){for(const r of scenes)r.draw(yaw,pitch,zoom,fast,false,focus)}
+ const views=i?[['Entrance',-.34,.21,1.62,[0,5,3]],['East wall',1.35,.15,1.85,[4,6,0]],['Rear',3.48,.19,1.55,[0,6,-2]]]:
+ [['Tower',-.55,.13,2.32,[-5.7,5.4,3]],['Workshop',1.28,.19,2.65,[7,3,0]],['Chimney',2.75,.19,1.7,[1,6,-3]]]
+ views.push(['Full house',-.51,.33,1.12,[0,6,0]])
+ for(const [label,a,p,z,f] of views){
+   const b=document.createElement('button')
+   b.textContent=label;card.querySelector('nav').append(b)
+   b.onclick=()=>{for(const other of card.querySelectorAll('button'))other.setAttribute('aria-pressed',other===b);yaw=a;pitch=p;zoom=z;focus=f;draw()}
+ }
+ card.querySelector('button').click()
+ new ResizeObserver(()=>draw()).observe(card)
+ card.querySelector('footer').textContent=m.before+' → '+m.after+' panes　·　'+m.fixtures+' reachable fixtures　·　Studio simulation'
+}
+</script>

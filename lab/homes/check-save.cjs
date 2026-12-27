@@ -9,6 +9,8 @@ const lab = process.argv[2]
 assert(/^homes-[A-Za-z0-9]{6}$/.test(lab))
 const base = path.resolve(__dirname,'../../runtime',lab)
 const chunks = new Map()
+const biomeFile=path.join(base,'plugins/Workshop/biome.txt')
+const biome=fs.existsSync(biomeFile)?'minecraft:'+fs.readFileSync(biomeFile,'utf8').trim():null
 function readBlock(x,y,z) {
   const cx = x>>4, cz = z>>4, key = [cx,cz].join(',')
   if (!chunks.has(key)) {
@@ -21,11 +23,21 @@ function readBlock(x,y,z) {
     const chunk = nbt.simplify(nbt.parseUncompressed(raw))
     assert.equal(chunk.xPos,cx)
     assert.equal(chunk.zPos,cz)
-    chunks.set(key,new Map(chunk.sections.map(s=>[s.Y,s.block_states])))
+    chunks.set(key,new Map(chunk.sections.map(s=>[s.Y,s])))
   }
   const section = chunks.get(key).get(y>>4)
   if (!section) return {'':'minecraft:air'}
-  const {palette,data} = section
+  if(biome){
+    const {palette,data}=section.biomes
+    // This Paper format stores biome entries at block resolution.
+    const index=(y&15)*256+(z&15)*16+(x&15)
+    const bits=Math.max(1,Math.ceil(Math.log2(palette.length)))
+    const per=Math.floor(64/bits)
+    if(palette.length>1)assert.equal(data.length,Math.ceil(4096/per))
+    const id=palette.length===1?0:Number(BigInt.asUintN(bits,data[Math.floor(index/per)]>>BigInt(index%per*bits)))
+    assert.equal(palette[id],biome,'Biome at '+[x,y,z])
+  }
+  const {palette,data} = section.block_states
   if (palette.length===1) return palette[0]
   const bits = Math.max(4,Math.ceil(Math.log2(palette.length)))
   const per = Math.floor(64/bits)
@@ -34,7 +46,8 @@ function readBlock(x,y,z) {
   const code = Number(BigInt.asUintN(bits,word>>BigInt(index%per*bits)))
   return palette[code]
 }
-for (const [name,offset] of [['Alder',0],['Willow',48]]) {
+const single = fs.existsSync(path.join(base,'plugins/Workshop/studio.html'))
+for (const [name,offset] of (single ? [['Alder',0]] : [['Alder',0],['Willow',48]])) {
   const tag = process.argv[3] ? name+'-'+process.argv[3] : name
   assert(/^[a-zA-Z]+(-[a-zA-Z0-9]+)?$/.test(tag))
   const scan = JSON.parse(fs.readFileSync(path.join(base,'plugins/Workshop',tag+'.scan')))

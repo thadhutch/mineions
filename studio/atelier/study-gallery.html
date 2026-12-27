@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alder &amp; Willow · Biome studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f9f7f0;color:#183a31;font:14px/1.42 system-ui}main{max-width:1100px;margin:auto;padding:16px}
+header,section,nav,footer,article,label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,small{font:600 11px monospace;letter-spacing:.12em;text-transform:uppercase}header{border-bottom:1px solid #b4bfb5;padding:0 0 10px}
+aside{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 19px}
+button{font:inherit;color:inherit;border:1px solid #ccd2c9;background:#fffef9;border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:#426155}button[aria-pressed=true]{color:white;background:#1e4b40;border-color:#1e4b40}
+aside button{padding:0;overflow:hidden;text-align:left;border-radius:12px}aside button[aria-pressed=true]{box-shadow:0 0 0 2px #1e4b40}
+aside small{display:block;padding:8px 10px}
+canvas{display:block;width:100%}aside canvas{aspect-ratio:1.68}h1{font:normal 32px Georgia;margin:0}
+section{margin-bottom:10px}article{color:#45655c;margin-top:10px}footer{font-size:12px;border-top:1px solid #b4bfb5;padding-top:10px;margin-top:14px}
+#scene{height:clamp(310px,57vw,590px);border-radius:13px;cursor:grab;touch-action:none}
+#scene:active{cursor:grabbing}input{accent-color:#224e42;width:125px}
+#hint{font-size:12px}label[hidden]{display:none}
+@media(max-width:640px){main{padding:11px}h1{font-size:26px}header,small{font-size:10px;letter-spacing:.06em}aside{gap:6px}aside small{padding:6px;font-size:10px}aside canvas{aspect-ratio:1.15}button{font-size:13px;padding:6px 9px}nav{gap:5px}#scene{height:76vw}}
+#comparison{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#comparison[hidden],#scene[hidden],#zoom[hidden]{display:none}
+#comparison p{grid-column:1/-1;font-size:12px;margin:0}meter{width:73%;height:14px;margin-right:8px}meter::-webkit-meter-optimum-value{background:#417a67}
+#comparison img,#comparison canvas{width:100%;display:block;aspect-ratio:650/474;object-fit:contain;border-radius:10px;margin:6px 0}
+@media(max-width:520px){#comparison{grid-template-columns:1fr}}
+</style>
+<main><header><span>Alder &amp; Willow</span><span>Studio　 /　 Biome studies</span></header>
+<aside></aside>
+<section><h1></h1><nav></nav></section>
+<div id="comparison" hidden><div><small>Earlier palette mockup</small><img alt="Earlier biome reference"><meter min="0" max="100"></meter><b></b></div><div><small>New design</small><canvas></canvas><meter min="0" max="100"></meter><b></b></div><p>Plot area under stairs and slabs at height 4 or higher. Flat roofs made of full blocks are excluded.</p></div>
+<canvas id="scene" aria-label="Rotatable architectural model"></canvas>
+<article><span id="details"></span><label hidden>Cut height <input type="range" min="1" max="14" value="2"><output>2</output></label>
+<nav id="zoom"><button aria-label="Zoom out">−</button><button>Reset</button><button aria-label="Zoom in">+</button></nav></article>
+<footer><span id="credits"></span><span id="hint">Drag to orbit · Select a biome above</span></footer></main>
+<script>
+/* engine */
+const projects=/* projects */
+const el=selector=>document.querySelector(selector)
+const scene=el('#scene'),view=renderer(scene),thumbs=[]
+const unpack=rows=>rows.flatMap(([id,state,natural,xyz])=>{
+ const cells=[]
+ for(let i=0;i<xyz.length;i+=3)cells.push({id,state,natural,x:xyz[i],y:xyz[i+1],z:xyz[i+2]})
+ return cells
+})
+let selected=0,mode='Design',yaw,pitch,zoom,focus,active,street
+function draw(fast=false){
+ if(mode==='Street')return eyeView(scene,street,[0,0,21],yaw,pitch,false,fast)
+ if(!scene.hidden)view.draw(yaw,pitch,zoom,fast,mode==='Dusk',focus)}
+function reset(){
+ const b=projects[selected],inside=mode==='Interior',prior=mode==='First build'
+ active=prior?b.prior:b
+ const compare=mode==='Compare'
+ el('#comparison').hidden=!compare
+ scene.hidden=compare
+ el('#zoom').hidden=compare||mode==='Street'
+ el('#hint').textContent=compare?'Select a biome above':'Drag to orbit · Select a biome above'
+ const level=+el('input').value
+ el('label').hidden=!inside
+ el('output').textContent=level
+ el('h1').textContent=active.name
+ el('#details').textContent=active.count.toLocaleString('en-US')+' blocks　·　'+(prior?'Saved Survival build':b.materials)
+ el('#credits').textContent=prior?'Earlier Survival trial':'Lead design by '+b.lead+'　·　Second pass by '+b.partner+(b.draft?'　·　Draft under review':'　·　Studio model')
+ scene.style.background=mode==='Dusk'?'#1e2b3b':b.bg
+ yaw=inside?-.12:active.angle;pitch=inside?1.22:.42;
+ const cells=unpack(active.rows).filter(c=>!inside||c.y<=level)
+ if(compare){
+   el('#comparison img').src=b.reference
+   document.querySelectorAll('meter').forEach((m,i)=>{
+     m.value=b.coverage[i];m.nextElementSibling.textContent=m.value+'%'
+   })
+   const c=el('#comparison canvas'),side=renderer(c)
+   c.style.background=b.bg
+   side.load(cells)
+   const f=fitModel(cells,yaw,.39,c)
+   side.draw(yaw,.39,f.zoom,false,false,f.focus)
+ }else{
+   const fit=fitModel(cells,yaw,pitch,scene)
+   zoom=fit.zoom;focus=fit.focus
+ }
+ if(mode==='Street'){
+   street=eyeScene(cells)
+   yaw=0;pitch=.235
+   el('#hint').textContent='Drag to look around · Doors shown open'
+ }
+ view.load(cells)
+ Array.from(el('aside').children).forEach((n,i)=>n.setAttribute('aria-pressed',i===selected))
+ Array.from(el('section nav').children).forEach(n=>n.setAttribute('aria-pressed',n.textContent===mode))
+ draw()
+}
+projects.forEach((b,i)=>{
+ const button=document.createElement('button'),c=document.createElement('canvas'),s=document.createElement('small')
+ s.textContent='0'+(i+1)+'　'+b.biome.replaceAll('_',' ')+(b.draft?' · draft':'')
+ c.style.background=b.bg;button.append(c,s);el('aside').append(button)
+ const thumb=renderer(c),cells=unpack(b.rows);thumb.load(cells)
+ thumbs.push(()=>{const f=fitModel(cells,b.angle,.4,c);thumb.draw(b.angle,.4,f.zoom,false,false,f.focus)})
+ button.onclick=()=>{selected=i;reset()}
+})
+for(const label of ['Design','Compare','Street','Interior','Dusk','First build']){
+ const btn=document.createElement('button');btn.textContent=label
+ btn.onclick=()=>{mode=label;reset()};el('section nav').append(btn)
+}
+el('input').oninput=reset
+const [out,home,plus]=el('#zoom').children
+out.onclick=()=>{zoom=Math.max(.5,zoom/1.22);draw()}
+home.onclick=reset
+plus.onclick=()=>{zoom=Math.min(4,zoom*1.22);draw()}
+let last
+scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);last=e}
+scene.onpointermove=e=>{if(last){yaw+=(e.clientX-last.clientX)*.011;pitch=Math.max(mode==='Street'?-.7:.05,Math.min(1.55,pitch+(e.clientY-last.clientY)*.009));last=e;draw(true)}}
+scene.onlostpointercapture=()=>{last=null;draw()}
+reset()
+new ResizeObserver(()=>{for(const fn of thumbs)fn();reset()}).observe(el('aside'))
+</script></html>

@@ -13,3 +13,15 @@ bash lab/homes/server.sh "$1" cmd 'difficulty peaceful' 'time set day' 'weather 
  'fill -22 179 -22 70 179 22 grass_block' 'fill -22 180 -22 70 180 -12 grass_block' \
  'fp spawn Alder minecraft:overworld -4.5 180 10.5' \
  'fp spawn Willow minecraft:overworld 4.5 180 10.5'
+
+if [[ -s "$d/plugins/Workshop/biome.txt" ]]; then
+  biome=$(cat "$d/plugins/Workshop/biome.txt")
+  case "$biome" in
+    desert) bash lab/homes/server.sh "$1" cmd 'fill -22 179 -22 22 179 22 sand' 'fill -22 180 -22 22 180 -12 sand' ;;
+    taiga|cherry_grove) ;;
+    *) exit 1 ;;
+  esac
+  for x in -20 0; do
+    bash lab/homes/server.sh "$1" cmd "fillbiome $x 176 -20 $((x+19)) 199 19 minecraft:$biome"
+  done
+fi

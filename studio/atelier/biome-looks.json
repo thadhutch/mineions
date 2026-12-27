@@ -1,0 +1,50 @@
+[
+  [
+    "taiga",
+    "birch_forest",
+    "spruce",
+    "birch_planks",
+    "spruce_log",
+    "714932 e1cb91 493122 889999 386653 80984b e1e9e5"
+  ],
+  [
+    "cherry_grove",
+    "taiga",
+    "cherry",
+    "spruce_planks",
+    "cherry_log",
+    "efaeb7 886341 532f45 8c8585 f5b8cd 9cb662 f6e7e6"
+  ],
+  [
+    "desert",
+    "savanna",
+    "acacia",
+    "sandstone",
+    "acacia_log",
+    "bf6036 ead197 665952 c9a26d 7c913e e4ca89 f5ead5"
+  ],
+  [
+    "dark_forest",
+    "birch_forest",
+    "dark_oak",
+    "birch_planks",
+    "dark_oak_log",
+    "462b1d e4ca90 34231a 858684 2d593b 678340 e4eadd"
+  ],
+  [
+    "mangrove_swamp",
+    "jungle",
+    "mangrove",
+    "jungle_planks",
+    "mangrove_log",
+    "903133 c18b62 514138 797d72 457342 61864c e1eae1"
+  ],
+  [
+    "pale_garden",
+    "dark_forest",
+    "pale_oak",
+    "dark_oak_planks",
+    "pale_oak_log",
+    "e4dfd7 624027 675f54 8e8e87 a0aa98 819276 e8eae6"
+  ]
+]

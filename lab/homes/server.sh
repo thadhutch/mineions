@@ -19,7 +19,11 @@ if grep -Eq '^mineions-homes-[A-Za-z0-9]{6}$' <<< "$running"; then
  echo "A housing trial is already running. Finish it before starting another." >&2
  exit 1
 fi
-docker run -di --name "$n" --network none --tmpfs /tmp:exec --memory 1700m --cpus 2 --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges -v "$d:/data" -w /data --entrypoint java itzg/minecraft-server:java25 -Xmx1050M -XX:ActiveProcessorCount=2 -jar paper.jar --nogui
+jvm=(-Xmx1050M)
+if [[ -s "$d/plugins/Workshop/biome.txt" ]] || [[ -s "$d/plugins/Workshop/excavate.json" && $(wc -c < "$d/plugins/Workshop/excavate.json") -gt 2 ]]; then
+  jvm=(-Xmx720M -XX:+UseSerialGC -XX:ReservedCodeCacheSize=96m)
+fi
+docker run -di --name "$n" --network none --tmpfs /tmp:exec --memory 1700m --cpus 2 --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges -v "$d:/data" -w /data --entrypoint java itzg/minecraft-server:java25 "${jvm[@]}" -XX:ActiveProcessorCount=2 -jar paper.jar --nogui
 docker exec "$n" mc-monitor status -retry-limit 45 -retry-interval 1s
 ;;
 cmd|stop)

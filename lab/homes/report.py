@@ -10,6 +10,10 @@ automatic = (folder / 'trial.log').exists()
 integrated = automatic and not drill and ' SHELL jobs=' in (folder/'trial.log').read_text()
 source = (repo / 'examples/companion-homes.html').read_text()
 artists = json.loads(re.search(r'const artists=(.*)\n', source)[1])
+single = (folder/'studio.html').exists()
+if single:
+    from studio import plans
+    artists, _ = plans((folder/'studio.html').read_text())
 for a in artists:
     name = a['name']
     if drill:
@@ -72,6 +76,19 @@ for a in artists:
             a['draft']['rows'].append([c['id'],c['state'],False,[c['x'],c['y'],c['z']]])
         a['draft']['items'] = Counter(c['id'] for c in plan)
         a['draft']['meta'] = dict(meta,idea='Roof targets in isolation, including ridge blocks, trim and tower finials.',score=f'{len(plan)} planned')
+    if single:
+        a['room'] = a.pop('team').get('room')
+        a['name'] = 'Alder & Willow'
+        a['draft']['meta'] = dict(a['draft']['meta'],idea='Approved studio blueprint',score=f'{len(plan):,} planned')
+        meta['idea'] = meta['idea'].replace('Roof ', 'Upper stairs and slabs ')
+        if a['room']:
+            x,z,X,Z,y = a['room']
+            room = {pt for pt in sites if x<pt[0]<X and z<pt[2]<Z and y<=pt[1]<=y+4}
+            meta['idea'] = f"Interior {len(room-missing_sites)} / {len(room)} · " + meta['idea']
+        meta['revision'] += ' Room totals include the floor and four layers above it, excluding perimeter walls. The upper stair and slab count includes the entrance arch.'
+        for row in rows:
+            if row[0]=='iron_chain':
+                row[0]='chain'
     a['review'] = dict(rows=rows, items=counts, meta=meta)
 
 page = (repo/'studio/atelier/gallery.html').read_text()
@@ -90,6 +107,11 @@ for old,new in [('Design lab','Autonomous Survival trial' if automatic else 'Sur
 filename = 'autonomous-trial.html' if automatic else 'survival-trial.html'
 if integrated:
     filename = 'full-house-trial.html'
+if single:
+    filename = 'studio-trial.html'
+    page = page.replace('const room=artists[0].team?.room','const room=artists[0].room')
+    page = page.replace('const preserve=artists[i].team&&','const preserve=room&&')
+    page = page.replace('>Hands-off run<','>Survival build<')
 if drill:
     filename = 'roof-trial.html'
     page = page.replace('>Blueprint<','>Roof only<').replace('>Hands-off run<','>World scan<')

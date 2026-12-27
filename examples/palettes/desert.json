@@ -1,0 +1,6 @@
+{
+  "biome": "desert",
+  "radius": 96,
+  "observed": {"sand": 72, "oak_log": 0},
+  "nearby": [{"biome": "savanna", "distance": 80}, {"biome": "taiga", "distance": 190}]
+}

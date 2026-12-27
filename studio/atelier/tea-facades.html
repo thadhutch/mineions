@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hanagasa · Window studies</title>
+<style>
+*{box-sizing:border-box}body{background:#faf8f1;color:#19392f;font:14px/1.45 system-ui;margin:0;padding:16px}main{margin:auto;max-width:1080px}
+header{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #bdc9bf;padding-bottom:10px}header,small{font:600 11px monospace;text-transform:uppercase;letter-spacing:.11em}
+h1,h2{font:normal 29px Georgia;margin:12px 0}h2{font-size:20px;margin:4px 0}section{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+article{border:1px solid #d4d8cf;border-radius:12px;overflow:hidden;background:#fffef8}canvas{width:100%;aspect-ratio:1.27;display:block;background:#e7e6dc}
+div{padding:12px}p{margin:5px 0;color:#52675d;font-size:13px}footer{margin-top:13px;font-size:12px}
+@media(max-width:670px){section{grid-template-columns:1fr}article{display:grid;grid-template-columns:48% 52%;align-items:center}canvas{aspect-ratio:1}h2{font-size:18px}div{padding:8px}}
+</style>
+<main><header>Hanagasa Tea House<span>Facade studies</span></header><h1>What should the upper space do?</h1>
+<section>
+<article><canvas></canvas><div><small>A · Alder &amp; Willow</small><h2>Original gable</h2><p>The screen and eaves hide much of the high glass. The triangle reads as a closed attic.</p></div></article>
+<article><canvas></canvas><div><small>B · Codex concept</small><h2>Light the main hall</h2><p>A high strip of glass above a pale beam could bring light into a tall, open hall.</p></div></article>
+<article><canvas></canvas><div><small>C · Codex concept</small><h2>Give the loft a window</h2><p>Recess paired windows into a timber frame. This option needs a usable loft and stair plan behind it.</p></div></article>
+</section><footer>Same viewpoint and roof outline in all three. B and C are facade sketches only. The original blueprint is unchanged.</footer></main>
+<script>
+/* engine */
+const source=/* cells */
+const draws=Array.from(document.querySelectorAll('canvas'),(c,i)=>{
+ const blocks=new Map(source.map(b=>[[b.x,b.y,b.z].join(),b]))
+ function set(x,y,z,id,state={}){
+   const key=[x,y,z].join()
+   if(id)blocks.set(key,{x,y,z,id,state});else blocks.delete(key)
+ }
+ if(i===1){
+   for(let x=-12;x<=-3;x++){
+     set(x,9,0,'cherry_planks')
+     for(const y of [7,8]){
+       if([-12,-9,-6,-3].includes(x))set(x,y,0,'cherry_log',{axis:'y'})
+       else{set(x,y,0);set(x,y,-1,'glass_pane')}
+     }
+   }
+   for(let x=-11;x<=-4;x++)set(x,10,-1,'stripped_cherry_log',{axis:'x'})
+   for(let x=-10;x<=-5;x++)set(x,11,-1,'glass_pane')
+   for(let x=-9;x<=-6;x++)set(x,12,-1,'cherry_log',{axis:'x'})
+   for(const x of [-8,-7])set(x,13,-1,'stripped_cherry_log',{axis:'y'})
+ }
+ if(i===2){
+   for(let x=-10;x<=-5;x++){
+     set(x,10,0,'cherry_slab',{type:'top'})
+     set(x,10,-1,'cherry_log',{axis:'x'})
+     for(const y of [11,12]){
+       if(x>=-9&&x<=-6)set(x,y,-1,'glass_pane')
+       if(y===11&&(x===-10||x===-5))set(x,y,-1,'cherry_log',{axis:'y'})
+     }
+   }
+   for(let y=11;y<=12;y++)for(const x of [-10,-5])set(x,y,0,'cherry_log',{axis:'y'})
+   for(const x of [-9,-6])set(x,11,0,'cherry_trapdoor',{open:true,facing:'south'})
+   for(let x=-9;x<=-6;x++)set(x,13,0,'cherry_slab',{type:'bottom'})
+ }
+ const r=renderer(c)
+ r.load([...blocks.values()])
+ return ()=>r.draw(-.095,.065,2.06,false,false,[-7,10,.5])
+})
+new ResizeObserver(()=>draws.forEach(draw=>draw())).observe(document.querySelector('section'))
+</script></html>

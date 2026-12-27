@@ -87,7 +87,7 @@ final class RoofTrial {
     }
     boolean canLift(Block start){
         Block floor=start.getRelative(BlockFace.DOWN);
-        return start.getY()<=Y+1||w.plan.containsKey(floor)||w.temp.contains(floor);
+        return (w.fullStudio()&&shell.containsKey(floor))||start.getY()<=Y+1||w.plan.containsKey(floor)||w.temp.contains(floor);
     }
     boolean insideColumn(Block feet){
         Block below=feet.getRelative(BlockFace.DOWN);

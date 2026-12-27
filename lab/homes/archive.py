@@ -18,7 +18,8 @@ with ZipFile(out,"w",ZIP_DEFLATED) as archive:
             archive.write(path,Path("Alder and Willow")/rel)
 with ZipFile(out) as archive:
     assert archive.testzip() is None and "Alder and Willow/level.dat" in archive.namelist()
-    for name, origin in [("Alder",0),("Willow",48)]:
+    plots = [("Alder",0)] if (base/"plugins/Workshop/studio.html").exists() else [("Alder",0),("Willow",48)]
+    for name, origin in plots:
         plan = json.loads((base/"plugins/Workshop"/(name+".json")).read_text())
         for x,z in {((b["x"]+origin)//16,b["z"]//16) for b in plan}:
             region = archive.read(f"Alder and Willow/dimensions/minecraft/overworld/region/r.{x//32}.{z//32}.mca")

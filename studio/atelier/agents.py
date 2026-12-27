@@ -12,9 +12,40 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 NAMES = ('Alder','Willow')
 
-def turn(name, folder, review=False, repair=None):
+def invoke(name, out, label, payload, parts=None):
     if any(os.getenv(k) for k in ('ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL','ANTHROPIC_AUTH_TOKEN')):
         raise RuntimeError('Use the signed-in Claude subscription')
+    profile = name.lower()
+    args = ['claude','-p','--agent',profile,'--model','opus','--tools','','--strict-mcp-config',
+            '--setting-sources','project','--no-session-persistence','--output-format','json',
+            '--append-system-prompt','You are '+name+' in the offline Mineions design studio. Use the supplied design brief. The first-night exercise and live JSON instructions do not apply here.']
+    if parts:
+        args[args.index('--output-format')+1]='stream-json'
+        args+=['--input-format','stream-json','--verbose']
+        payload=json.dumps(dict(type='user',message=dict(role='user',content=parts)))+'\n'
+    with tempfile.TemporaryDirectory(prefix='mineions-'+profile+'-') as cwd:
+        agent=Path(cwd)/'.claude/agents'/f'{profile}.md'
+        agent.parent.mkdir(parents=True)
+        agent.write_bytes((ROOT/'.claude/agents'/agent.name).read_bytes())
+        p=subprocess.run(args,input=payload,text=True,capture_output=True,cwd=cwd,timeout=480)
+    if not p.stdout: raise RuntimeError(p.stderr[:400])
+    if parts:
+        events=(json.loads(line) for line in p.stdout.splitlines() if line.strip())
+        result=next((e for e in events if e.get('type')=='result'),None)
+        if result is None: raise RuntimeError('No result from review')
+    else:
+        result=json.loads(p.stdout)
+    models=list(result.get('modelUsage',{}))
+    if p.returncode or result.get('is_error') or not any('opus' in m for m in models):
+        raise RuntimeError('No confirmed Opus response: '+str(result.get('result',''))[:300])
+    text=result['result']
+    (out/(label+'.txt')).write_text(text)
+    (out/(label+'.json')).write_text(json.dumps(dict(agent=profile,models=models,usage=result.get('usage',{})),indent=2))
+    print(name,label,models,len(text),text[:240],flush=True)
+    return text
+
+
+def turn(name, folder, review=False, repair=None):
     profile = name.lower()
     out = folder/profile
     out.mkdir(parents=True,exist_ok=True)
@@ -32,36 +63,11 @@ def turn(name, folder, review=False, repair=None):
             path=out/f'view-{shot}.png'
             parts.append(dict(type='text',text=path.stem))
             parts.append(dict(type='image',source=dict(type='base64',media_type='image/png',data=base64.b64encode(path.read_bytes()).decode())))
-    args = ['claude','-p','--agent',profile,'--model','opus','--tools','','--strict-mcp-config',
-            '--setting-sources','project','--no-session-persistence','--output-format','json',
-            '--append-system-prompt','You are '+name+' in the offline Mineions design studio. Use the supplied design brief. The first-night exercise and live JSON instructions do not apply here.']
     payload=prompt
     if repair:
         payload+='\nYou already made the design below. The lab reports '+repair+'\nChoose the smallest correction to your own design. Keep all cells in range. For this repair turn override the previous response format. Reply with ONLY a JSON array of one or more edits [{"find":"an exact unique substring of your original code", "replace":"your corrected substring"}].\n'+(out/'review.txt').read_text()
 
-    if review:
-        args[args.index('--output-format')+1]='stream-json'
-        args+=['--input-format','stream-json','--verbose']
-        payload=json.dumps(dict(type='user',message=dict(role='user',content=parts)))+'\n'
-    with tempfile.TemporaryDirectory(prefix='mineions-'+profile+'-') as cwd:
-        agent=Path(cwd)/'.claude/agents'/f'{profile}.md'
-        agent.parent.mkdir(parents=True)
-        agent.write_bytes((ROOT/'.claude/agents'/agent.name).read_bytes())
-        p=subprocess.run(args,input=payload,text=True,capture_output=True,cwd=cwd,timeout=480)
-    if not p.stdout: raise RuntimeError(p.stderr[:400])
-    if review:
-        events=(json.loads(line) for line in p.stdout.splitlines() if line.strip())
-        result=next((e for e in events if e.get('type')=='result'),None)
-        if result is None: raise RuntimeError('No result from review')
-    else:
-        result=json.loads(p.stdout)
-    models=list(result.get('modelUsage',{}))
-    if p.returncode or result.get('is_error') or not any('opus' in m for m in models):
-        raise RuntimeError('No confirmed Opus response: '+str(result.get('result',''))[:300])
-    text=result['result']
-    (out/(label+'.txt')).write_text(text)
-    (out/(label+'.json')).write_text(json.dumps(dict(agent=profile,models=models,usage=result.get('usage',{})),indent=2))
-    print(name,label,models,len(text),text[:240],flush=True)
+    text = invoke(name, out, label, payload, parts if review else None)
     if repair:
         patch=json.loads(text)
         original=(out/'review.txt').read_text()
