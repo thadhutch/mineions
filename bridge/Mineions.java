@@ -595,6 +595,9 @@ public final class Mineions extends JavaPlugin implements Listener {
         q.addProperty("autonomous",sender==null);
         crew.prompt(q,n,social);
         if(enemy==null){
+            q.addProperty("miningRole",n.equals("Willow")?
+                "Forager and surface scout. Secure meals for both, then mine exposed iron. Deliver food to a hurt partner.":
+                "Lead miner and smith. Supply tools and torches. Check food, wood, spare pick and light before descent.");
             q.addProperty("foodRun",nightPaused(n)?"":meals.get(n).status());
             if(!meals.get(n).obstacle().isEmpty())q.addProperty("lastFoodObstacle",meals.get(n).obstacle());
         }
@@ -909,6 +912,9 @@ public final class Mineions extends JavaPlugin implements Listener {
             }
             if(p!=null) {
                 planners.get(n).notes.paths.track(p);
+                // Include manual movement, defense and errands on a mining trip.
+                Work trip=suspended.getOrDefault(n,workers.get(n));
+                if(trip!=null && p.isOnGround())trip.breadcrumb(p.getLocation().getBlock());
                 if(Bukkit.getCurrentTick()%20<5)planners.get(n).notes.sample(p);
                 if (!p.isSleepingIgnored()) p.setSleepingIgnored(true);
                 act(n,p);
@@ -977,6 +983,65 @@ public final class Mineions extends JavaPlugin implements Listener {
         inv.addItem(new ItemStack(Material.SWEET_BERRIES,2));
         return true;
     }
+    private boolean expedition(String n,Player p,Work w,Planner plan){
+        if(!plan.currentAction().equals("mine") || plan.manual() || w.recovering() ||
+            !w.ready(p) || getConfig().getBoolean("lab-mission"))return false;
+        var stage=w.stage(p);
+        var meal=meals.get(n);
+        if(stage==Expedition.Stage.FOOD && forage(n,p,w))return true;
+        String peer=partner(n);
+        Player friend=bot(peer);
+        Work partnerWork=workers.get(peer);
+        if(friend!=null && friend.getWorld()==p.getWorld() && !friend.isDead() &&
+            current(peer).equals("mine") && partnerWork!=null && !partnerWork.recovering() &&
+            planners.get(peer).currentAction().equals("mine") && !planners.get(peer).manual() &&
+            !meal.onTask() && Meals.RAW.stream().noneMatch(t->p.getInventory().contains(t)) &&
+            Expedition.follows(n.equals("Willow"),stage,partnerWork.stage(friend),
+                p.getLocation().distanceSquared(friend.getLocation())) && w.followMiner(p,friend))return true;
+        if(stage==Expedition.Stage.SCOUT)return false;
+        if(stage==Expedition.Stage.FOOD){
+            if(meal.tick(p,w,true))return true;
+            if(!Meals.outdoors(p.getLocation().getBlock())){
+                if(!w.toDaylight(p))w.blockedMining(p);
+            }
+            return true;
+        }
+        // Finish an available meal even when a lost tool sends us back to TOOLS.
+        if(meal.tick(p,w,false))return true;
+        plan.tick(p,w);
+        return true;
+    }
+    private final Map<String,Integer> nextRelief=new HashMap<>();
+    private boolean relief(String n,Player p){
+        int tick=Bukkit.getCurrentTick();
+        if(tick<nextRelief.getOrDefault(n,0) || p.getHealth()<14 || p.getFoodLevel()<18)return false;
+        String partner=partner(n);
+        Player other=bot(partner);
+        if(other==null || other.getWorld()!=p.getWorld() || !current(partner).equals("mine") ||
+            other.getInventory().firstEmpty()<0 || p.getLocation().distanceSquared(other.getLocation())>48*48)return false;
+        // A nearby partner also needs a packed meal before descending.
+        boolean urgent=other.getFoodLevel()<18;
+        boolean hungry=!Meals.fed(other) && (urgent || p.getLocation().distanceSquared(other.getLocation())<=64 &&
+            planners.get(partner).currentAction().equals("mine") && other.getInventory().contains(Material.STONE_PICKAXE));
+        for(ItemStack s:p.getInventory().getStorageContents()){
+            if(s==null || s.hasItemMeta())continue;
+            Material type=s.getType();
+            int count=0;
+            if(hungry && FOOD.contains(type.name()) && (s.getAmount()>1 || urgent && other.getHealth()<14))count=1;
+            else if(!hungry && p.getLocation().distanceSquared(other.getLocation())<=64 &&
+                    !other.getInventory().contains(type)){
+                if(type==Material.TORCH && s.getAmount()>=12)count=4;
+                if(type==Material.STICK && s.getAmount()>=8)count=4;
+                if(type==Material.COAL && s.getAmount()>=6)count=2;
+            }
+            if(count==0)continue;
+            var request=new JsonObject();
+            request.addProperty("item",type.name());request.addProperty("count",count);
+            nextRelief.put(n,tick+1200);
+            return beginStep(n,"share",request);
+        }
+        return false;
+    }
     private int nextStoneGift,waitUntil;
     private String stoneDonor;
     // Reserve the donor's own furnace and tools. Only pause an idle mining
@@ -1012,23 +1077,22 @@ public final class Mineions extends JavaPlugin implements Listener {
                 return;
             }
             battle(n,p,danger);
-            if(danger instanceof Creeper || p.getLocation().distanceSquared(danger.getLocation())<36)return;
+            // Fighting can cancel item use. Never restart a meal on the same combat tick.
+            return;
         }
         if(p.hasActiveItem()) return;
         if(planners.get(n).wantsFood() && current(n).equals("mine") && Meals.fed(p))
             planners.get(n).provisioned();
-        if(p.getFoodLevel()<=17 || (p.getHealth()<18 && p.getFoodLevel()<20)) {
-            for(int i=0;i<36;i++){
-                ItemStack item=p.getInventory().getItem(i);
-                if(item!=null && FOOD.contains(item.getType().name())) {
-                    equip(p,i);
-                    p.startUsingItem(EquipmentSlot.HAND);
-                    return;
-                }
+        if(p.getFoodLevel()<20){
+            int meal=Meals.rations(p).meal();
+            if(meal>=0){
+                equip(p,meal);
+                p.startUsingItem(EquipmentSlot.HAND);
+                return;
             }
         }
         Player leader=Bukkit.getPlayer(owner);
-        if(danger!=null || defenses.get(n).recovering(p))return;
+        if(defenses.get(n).recovering(p))return;
         if(!lab && leader==null)return;
         if(!job.equals("stay") && reflexes.collect(p))return;
         // Housekeeping runs locally even if the model is busy or unavailable.
@@ -1061,8 +1125,11 @@ public final class Mineions extends JavaPlugin implements Listener {
                 think(n,p);
                 return;
             }
+            if(!getConfig().getBoolean("lab-mission") && !planner.manual() && planner.mining() &&
+                w.ready(p) && !w.recovering() && relief(n,p))return;
             if(!getConfig().getBoolean("lab-mission") && !planner.active() && !planner.manual() && !w.recovering() &&
                 p.getHealth()>=14 && p.getFoodLevel()>12 && starterStone(n,p))return;
+            if(expedition(n,p,w,planner))return;
             if(!planner.active() && !planner.manual() && !planner.wantsFood() && !w.recovering() &&
                 w.ready(p) && homestead.starter.due(n,p) &&
                 crew.begin(n,n.equals("Alder")?"woodlot":"farm",false,new JsonObject()))return;

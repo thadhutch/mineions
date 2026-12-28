@@ -47,8 +47,11 @@ final class NightShift {
     }
     static boolean exposed(long time,int sky){return time>=NightRisk.DUSK && time<24000 && sky>8;}
     static boolean outside(Player p){
-        return p.getWorld().getEnvironment()==World.Environment.NORMAL &&
-            exposed(p.getWorld().getTime(),p.getLocation().getBlock().getLightFromSky()) && NightRisk.assess(p).restrict();
+        Block feet=p.getLocation().getBlock();
+        if(p.getWorld().getEnvironment()!=World.Environment.NORMAL ||
+            !exposed(p.getWorld().getTime(),feet.getLightFromSky()))return false;
+        var risk=NightRisk.assess(p);
+        return risk.restrict() && !risk.litCave(Work.rockRoof(feet));
     }
     static boolean permits(String mode,List<JsonObject> plan,List<NightRisk.Option> options){
         if(!"insert".equals(mode) || plan.isEmpty() || plan.size()>8)return false;
@@ -178,7 +181,8 @@ final class NightShift {
             }
         }else checkedExit=false;
         Block feet=p.getLocation().getBlock();
-        if(!opening && paused() && steps.isEmpty() && feet.getLightFromSky()>8 && !outside(p)){
+        if(!opening && paused() && steps.isEmpty() && !outside(p) &&
+                !(TerrainActions.enclosed(feet) && shelter.hasExit(p))){
             reset();
             return false;
         }
@@ -187,6 +191,8 @@ final class NightShift {
             // miner through its own seal while waiting for the dawn exit.
             boolean sealed=TerrainActions.enclosed(feet) && shelter.hasExit(p);
             if(!deferWork(daytimeAction,outside(p),sealed))return false;
+            if(!sealed && Set.of("mine","iron","coal","diamond").contains(daytimeAction) &&
+                NightRisk.assess(p).canEnterCave() && w.enterAtDusk(p))return true;
             pausedAction=daytimeAction;
             anchor=feet;
             fallbackAt=now()+15000;

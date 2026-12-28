@@ -1,6 +1,6 @@
 """Summarize an already verified FarmTrial bare run, including offhand shield."""
 import json
-from observations import observe, read_trace
+from observations import observe, proximity, read_log, read_trace
 import sys
 import math
 import re
@@ -9,7 +9,7 @@ from pathlib import Path
 folder = Path(sys.argv[1])
 data = json.loads((folder / "plugins/Mineions/result.json").read_text())
 assert data["startingArmor"] == "none" and data["auto"]
-log = (folder / "logs/latest.log").read_text()
+log = read_log(folder)
 summary = {key: data[key] for key in ("seed", "site", "ticks")}
 summary["run"] = folder.name
 if "timing" in data:
@@ -38,6 +38,7 @@ if (folder / "mind").exists():
 
 summary["rockLimit"] = int(re.search(r"MAX_ROCK=(\d+)", (folder / "src/Work.java").read_text())[1])
 rows = read_trace(folder)
+summary["proximity"] = proximity(rows)
 summary["milestones"] = data.get("milestones", {})
 _, home_x, _, home_z = data["site"].split()
 for name in ("Alder", "Willow"):
@@ -58,6 +59,7 @@ for name in ("Alder", "Willow"):
         "fullIron": armor == ["IRON_BOOTS", "IRON_LEGGINGS", "IRON_CHESTPLATE", "IRON_HELMET"],
         "inventory": inventory,
         "offhand": data.get(name + "Offhand"),
+        "stoneHarvests": log.count(name + " harvested STONE"),
         "ironOreBroken": log.count(name + " harvested IRON_ORE") + log.count(name + " harvested DEEPSLATE_IRON_ORE"),
         "scouting": [line.split(name + " scouting ")[1] for line in log.splitlines() if name + " scouting " in line],
     }

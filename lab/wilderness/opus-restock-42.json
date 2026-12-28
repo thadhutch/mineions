@@ -1,0 +1,201 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 30000,
+  "run": "homes-D9Y3n9",
+  "timing": {
+    "normalTicks": 7908,
+    "targetTPS": 200,
+    "rateChanges": 114,
+    "fastTicks": 22086,
+    "elapsedSeconds": 507.523169685,
+    "effectiveTPS": 59.1
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "budget",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 44,
+      "acceptedPlans": 21,
+      "errors": 0,
+      "sharedLegs": 4
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 24,
+      "acceptedPlans": 6,
+      "errors": 0,
+      "sharedLegs": 3
+    }
+  },
+  "rockLimit": 320,
+  "milestones": {
+    "Alder stone or better": 6880,
+    "Willow stone or better": 3200
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 35.4,
+    "minSampledY": 61,
+    "sampledReturnTick": null,
+    "tablesCrafted": 3,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "STICK": 4,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 13,
+      "CRAFTING_TABLE": 1,
+      "DARK_OAK_PLANKS": 12,
+      "TORCH": 3
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 34,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -20 63 20",
+      "rock world -16 64 2",
+      "rock world -17 64 2",
+      "rock world -1 64 -16",
+      "rock world 6 65 -4",
+      "rock world -3 64 -18",
+      "rock world -35 63 16"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {
+          "sparePick": 8400,
+          "fourTorches": 8400
+        },
+        "longestSamePositionTicks": 13000,
+        "caveArrivals": 0,
+        "localTorchPlacements": 1,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 5
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -42 64 25",
+      "lastActivity": "dig_staircase at world -42 64 25: Cannot cut into a drop moving south after 0 steps",
+      "sampledActivities": {
+        "job": 1,
+        "work": 35,
+        "blocked": 39,
+        "errand": 4,
+        "physical": 3,
+        "night": 65,
+        "review": 3
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 24,
+      "repeatFailures": {
+        "surface at world -42 64 25: No walkable route to daylight; need a safe ladder wall or clear staircase": 5,
+        "dig_staircase at world -42 64 25: Cannot cut into a drop moving south after 0 steps": 2
+      },
+      "dryMiningReviews": 0
+    }
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 41.0,
+    "minSampledY": 58,
+    "sampledReturnTick": null,
+    "tablesCrafted": 4,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "CHARCOAL": 3,
+      "COOKED_MUTTON": 2,
+      "STICK": 4,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 16,
+      "CRAFTING_TABLE": 1,
+      "OAK_PLANKS": 11,
+      "TORCH": 16,
+      "WHITE_WOOL": 1
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 36,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -52 63 16",
+      "rock world -70 64 11",
+      "cave world -39 58 -35",
+      "cave world -50 61 -24",
+      "cave world -54 58 -14",
+      "cave world -42 58 -36",
+      "cave world -45 64 -20",
+      "cave world -48 62 -22",
+      "cave world -38 58 -36",
+      "cave world -54 57 -13",
+      "cave world -57 57 -15",
+      "rock world -39 58 -32",
+      "rock world -50 61 -25",
+      "rock world -6 63 -30",
+      "rock world -10 63 -30"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {
+          "fourTorches": 6200,
+          "twelveBelowStart": 6200,
+          "food": 6800,
+          "sparePick": 7400
+        },
+        "longestSamePositionTicks": 13000,
+        "caveArrivals": 5,
+        "localTorchPlacements": 4,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 3
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -35 63 -32",
+      "lastActivity": "Reviewing recent observations",
+      "sampledActivities": {
+        "job": 1,
+        "work": 57,
+        "blocked": 6,
+        "defense": 1,
+        "meal": 12,
+        "night": 65,
+        "errand": 2,
+        "furnace": 3,
+        "review": 3
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 5,
+      "repeatFailures": {},
+      "dryMiningReviews": 0
+    }
+  }
+}

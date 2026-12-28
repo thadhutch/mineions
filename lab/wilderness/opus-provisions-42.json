@@ -1,0 +1,189 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 30000,
+  "run": "homes-So4Gih",
+  "timing": {
+    "targetTPS": 200,
+    "normalTicks": 4210,
+    "elapsedSeconds": 341.143868752,
+    "fastTicks": 25784,
+    "rateChanges": 79,
+    "effectiveTPS": 87.9
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "budget",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 28,
+      "acceptedPlans": 0,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 33,
+      "acceptedPlans": 1,
+      "errors": 0,
+      "sharedLegs": 0
+    }
+  },
+  "rockLimit": 320,
+  "proximity": {
+    "pairedSamples": 150,
+    "within12Blocks": 131
+  },
+  "milestones": {
+    "Alder stone or better": 3060,
+    "Willow stone or better": 3540
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 47.8,
+    "minSampledY": 63,
+    "sampledReturnTick": null,
+    "tablesCrafted": 3,
+    "tablesBroken": 0,
+    "fullIron": false,
+    "inventory": {
+      "COOKED_MUTTON": 1,
+      "STICK": 3,
+      "STONE_PICKAXE": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "DARK_OAK_PLANKS": 16,
+      "WHITE_WOOL": 1
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 13,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -23 63 16",
+      "rock world -20 63 28",
+      "rock world -25 63 23",
+      "rock world -25 63 33",
+      "rock world -25 63 15"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {
+          "food": 4400
+        },
+        "longestSamePositionTicks": 12400,
+        "dryCaveDepartures": 0,
+        "confirmedDryCaveExits": 0,
+        "retracedLegs": 0,
+        "caveArrivals": 0,
+        "localTorchPlacements": 0,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 11
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -53 64 39",
+      "lastActivity": "mine at world -53 64 39: no productive progress; changing route. No safe route to stone nearby logs=12 mined=6 need=stone stone for pick and furnace",
+      "sampledActivities": {
+        "job": 1,
+        "work": 28,
+        "blocked": 43,
+        "meal": 7,
+        "night": 66,
+        "defense": 5
+      },
+      "minimumSampledHealth": 18.83333396911621,
+      "minimumSampledFood": 19,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 11,
+      "repeatFailures": {
+        "mine at world -47 63 42: no productive progress; changing route. No safe route to stone nearby logs=12 mined=6 need=stone stone for pick and furnace": 5,
+        "mine at world -53 64 39: no productive progress; changing route. No safe route to stone nearby logs=12 mined=6 need=stone stone for pick and furnace": 3,
+        "mine at world -50 63 44: no productive progress; changing route. No safe route to stone nearby logs=12 mined=6 need=stone stone for pick and furnace": 2
+      },
+      "dryMiningReviews": 0
+    }
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 47.3,
+    "minSampledY": 63,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 0,
+    "fullIron": false,
+    "inventory": {
+      "ARROW": 1,
+      "BONE": 2,
+      "STICK": 4,
+      "STONE_PICKAXE": 1,
+      "WOODEN_PICKAXE": 1,
+      "CRAFTING_TABLE": 1,
+      "DARK_OAK_LOG": 1,
+      "DARK_OAK_PLANKS": 19
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 6,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -16 64 2",
+      "rock world -1 64 -16",
+      "rock world -24 63 29",
+      "rock world -20 63 33",
+      "rock world -25 63 25",
+      "rock world -26 63 36",
+      "rock world -45 63 35"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {
+          "hurt": 26800,
+          "movedAfterInjury": 27000
+        },
+        "longestSamePositionTicks": 13000,
+        "dryCaveDepartures": 0,
+        "confirmedDryCaveExits": 0,
+        "retracedLegs": 0,
+        "caveArrivals": 0,
+        "localTorchPlacements": 0,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 9
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -43 63 46",
+      "lastActivity": "I need food to heal at world -43 63 46 logs=12 mined=11 need=stone stone for pick and furnace",
+      "sampledActivities": {
+        "job": 1,
+        "work": 46,
+        "blocked": 32,
+        "night": 66,
+        "defense": 5
+      },
+      "minimumSampledHealth": 12.333335876464844,
+      "minimumSampledFood": 17,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 9,
+      "repeatFailures": {
+        "mine at world -42 63 43: no productive progress; changing route. No safe route to stone nearby logs=12 mined=11 need=stone stone for pick and furnace": 6,
+        "mine at world -43 63 43: no productive progress; changing route. No safe route to stone nearby logs=12 mined=11 need=stone stone for pick and furnace": 2
+      },
+      "dryMiningReviews": 0
+    }
+  }
+}

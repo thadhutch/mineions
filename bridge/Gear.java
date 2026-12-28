@@ -155,7 +155,10 @@ final class Gear {
             Bukkit.getPluginManager().callEvent(event);
             if(event.isCancelled() || !event.canBuild()){old.update(true,false);continue;}
             inv.removeItem(item);
-            if(type==TORCH)plugin.light(spot);
+            if(type==TORCH){
+                plugin.light(spot);
+                plugin.getLogger().info(name+" placed torch "+plugin.coords(spot.getLocation()));
+            }
             else plugin.trackStation(name,spot);
             if(type==FURNACE){
                 Furnace f=(Furnace)spot.getState();
@@ -285,13 +288,46 @@ final class Gear {
         }
         return request("wait","smelting "+amount(in)+" raw iron");
     }
+    // Keep the saved ownership roles intact. A nearby personal smith furnace
+    // can cook between ore batches, including collecting an interrupted meal.
+    Furnace cookingStation(Player p){
+        Furnace dedicated=furnace(p);
+        if(dedicated!=null || !kitchen)return dedicated;
+        Furnace shared=new Gear(plugin,name).furnace(p);
+        if(shared==null || shared.isLocked())return null;
+        var inv=shared.getInventory();
+        ItemStack in=inv.getSmelting(),out=inv.getResult();
+        if(!inv.getViewers().isEmpty() ||
+           amount(in)>0 && (in.hasItemMeta() || !Meals.RAW.contains(in.getType())) ||
+           amount(out)>0 && (out.hasItemMeta() || !Meals.COOKED.contains(out.getType())))return null;
+        if(amount(in)==0 && amount(out)==0 && !accessible(p,shared.getBlock()))return null;
+        return shared;
+    }
+    // The first furnace is often placed by Meals. Keep its owner and role,
+    // but let the smith use it while idle or finishing this exact batch.
+    Furnace smeltingStation(Player p,Material input,Material output){
+        Furnace dedicated=furnace(p);
+        if(dedicated!=null || kitchen)return dedicated;
+        Furnace shared=new Gear(plugin,name,true).furnace(p);
+        if(shared==null || shared.isLocked() || !accessible(p,shared.getBlock()))return null;
+        var inv=shared.getInventory();
+        ItemStack in=inv.getSmelting(),out=inv.getResult(),fuel=inv.getFuel();
+        if(!inv.getViewers().isEmpty() ||
+           amount(in)>0 && (in.hasItemMeta() || in.getType()!=input) ||
+           amount(out)>0 && (out.hasItemMeta() || out.getType()!=output) ||
+           amount(fuel)>0 && fuel.hasItemMeta())return null;
+        return shared;
+    }
     boolean hasMeal(Player p){
-        Furnace f=furnace(p);
-        return f!=null && (amount(f.getInventory().getSmelting())>0 || amount(f.getInventory().getResult())>0);
+        Furnace f=cookingStation(p);
+        if(f==null)return false;
+        var inv=f.getInventory();
+        return amount(inv.getSmelting())>0 && Meals.RAW.contains(inv.getSmelting().getType()) ||
+            amount(inv.getResult())>0 && Meals.COOKED.contains(inv.getResult().getType());
     }
     boolean cook(Player p){
         goal=null;move=false;
-        Furnace f=furnace(p);
+        Furnace f=cookingStation(p);
         if(f==null){
             if(plugin.getConfig().getLocation(key())!=null){
                 Location old=plugin.getConfig().getLocation(key());
@@ -333,9 +369,11 @@ final class Gear {
             return request("wait","need raw meat");
         }
         if(f.getBurnTime()<=0 && amount(inv.getFuel())==0){
-            for(ItemStack item:p.getInventory().getStorageContents()){
-                if(item==null || item.hasItemMeta() || !(item.getType()==COAL || item.getType()==CHARCOAL ||
-                    Tag.PLANKS.isTagged(item.getType()) || Tag.LOGS.isTagged(item.getType())) || !inv.isFuel(item))continue;
+            // Save the log for charcoal and the first coal for torches.
+            for(boolean plankFirst:new boolean[]{true,false})for(ItemStack item:p.getInventory().getStorageContents()){
+                if(item==null || item.hasItemMeta() || !inv.isFuel(item))continue;
+                if(plankFirst ? !Tag.PLANKS.isTagged(item.getType()) :
+                   !(item.getType()==COAL || item.getType()==CHARCOAL || Tag.LOGS.isTagged(item.getType())))continue;
                 ItemStack fuel=new ItemStack(item.getType());
                 p.getInventory().removeItem(fuel.clone());
                 inv.setFuel(fuel);phase="fuelled kitchen";return true;
@@ -344,9 +382,47 @@ final class Gear {
         }
         phase="cooking "+in.getType();return true;
     }
+    // Reuse the checked vanilla furnace operation for a small charcoal batch.
+    private ItemActions kiln;
+    private Material timber;
+    private int nextKiln;
+    static boolean needsFuel(Player p){
+        return IronSurvey.needsFuel(count(p,TORCH),count(p,COAL),count(p,CHARCOAL));
+    }
+    boolean makingLight(){return kiln!=null;}
+    boolean charcoal(Player p,Work work){
+        if(kiln==null){
+            if(p.getTicksLived()<nextKiln || !needsFuel(p) ||
+                count(p,RAW_IRON)>0 || boards(p).size()<10 || new Progression(p).workingPicks()<1 ||
+                !Meals.outdoors(p.getLocation().getBlock()))return false;
+            timber=null;
+            for(ItemStack stack:p.getInventory().getStorageContents())
+                if(stack!=null && !stack.hasItemMeta() && stack.getType().name().endsWith("_LOG")){
+                    timber=stack.getType();break;
+                }
+            if(timber==null)return false;
+            Furnace existing=smeltingStation(p,timber,CHARCOAL);
+            if(existing!=null && !accessible(p,existing.getBlock()))return false;
+            if(existing==null && count(p,FURNACE)==0){
+                if(count(p,COBBLESTONE)+count(p,COBBLED_DEEPSLATE)<8)return false;
+                if(bench(p)==null)return makeBench(p,boards(p));
+                Material[] m=rocks(p,8);
+                return craft(p,FURNACE,m[0],m[1],m[2],m[3],null,m[4],m[5],m[6],m[7]);
+            }
+            kiln=new ItemActions(plugin,name);
+        }
+        var step=new com.google.gson.JsonObject();
+        step.addProperty("action","smelt");step.addProperty("item",timber.name());step.addProperty("count",1);
+        String result=kiln.tick(p,work,step);
+        phase="smelting charcoal";
+        if(result==null)return true;
+        kiln=null;nextKiln=p.getTicksLived()+600;
+        plugin.getLogger().info(name+" charcoal: "+result);
+        return result.startsWith("OK ");
+    }
     // Prepare at the entrance. Missing trees or fuel must not prevent prospecting.
     boolean provision(Player p){
-        if(p.getLocation().getBlock().getLightFromSky()<12)return false;
+        if(!Meals.outdoors(p.getLocation().getBlock()))return false;
         List<Material> wood=boards(p);
         if(wood.size()<12)for(ItemStack i:p.getInventory().getStorageContents()){
             if(i==null || !Tag.LOGS.isTagged(i.getType()) || i.hasItemMeta())continue;
@@ -391,6 +467,7 @@ final class Gear {
         Material prep=bag.stationPrep(p);
         if(bag.missing.isEmpty() && prep==null)return request("done","diamond kit ready for enchanting and smithing");
         for(ItemStack i:inv.getStorageContents())if(i!=null && i.getType().name().endsWith("_LOG") && !i.hasItemMeta()){
+            if(boards(p).size()>=12 && i.getAmount()==1 && needsFuel(p))continue;
             Material plank=Material.matchMaterial(i.getType().name().replace("_LOG","_PLANKS"));
             if(plank!=null)return craft(p,plank,i.getType());
         }
@@ -401,16 +478,19 @@ final class Gear {
         if(prep!=null)return upgrade(p,prep,0,prep==SMITHING_TABLE?4:0,wood,bag);
         var u=bag.affordable(wood.size());
         if(u!=null)return upgrade(p,u.item(),u.sticks(),u.boards(),wood,bag);
-        if(bag.workingPicks()>0 && rocks>=3 && (bag.plain(STICK)>=2 || wood.size()>=2)){
-            if(!bag.has(STONE_SWORD))return upgrade(p,STONE_SWORD,1,0,wood,bag);
-            if(!bag.has(STONE_SHOVEL))return upgrade(p,STONE_SHOVEL,2,0,wood,bag);
-            if(!bag.has(STONE_AXE))return upgrade(p,STONE_AXE,2,0,wood,bag);
+        Furnace f=smeltingStation(p,RAW_IRON,IRON_INGOT);
+        boolean needsFurnace=f==null && count(p,FURNACE)==0;
+        if(bag.workingPicks()>0 && (bag.plain(STICK)>=2 || wood.size()>=2)){
+            if(rocks>=2 && !bag.has(STONE_SWORD))return upgrade(p,STONE_SWORD,1,0,wood,bag);
+            // Preserve the furnace budget until a usable station exists.
+            int spare=rocks-(needsFurnace?8:0);
+            if(spare>=1 && !bag.has(STONE_SHOVEL))return upgrade(p,STONE_SHOVEL,2,0,wood,bag);
+            if(spare>=3 && !bag.has(STONE_AXE))return upgrade(p,STONE_AXE,2,0,wood,bag);
         }
         if(!bag.has(BOW) && bag.plain(STRING)>=3 && bag.plain(ARROW)>0)
             return upgrade(p,BOW,3,0,wood,bag);
         if(bag.cost(false)==0)return request("diamond","diamond kit "+bag.plain(DIAMOND)+"/"+bag.cost(true));
         if(missing<=0)return request("logs","wood for shield");
-        Furnace f=furnace(p);
         if(f!=null && accessible(p,f.getBlock())){
             FurnaceInventory fi=f.getInventory();
             if(amount(fi.getResult())>0 || amount(fi.getSmelting())>0)return smelt(p,f,missing,wood);
@@ -431,7 +511,7 @@ final class Gear {
         }
         boolean stone=bag.workingPicks()>0;
         if(!stone && (rocks>=3 || count(p,WOODEN_PICKAXE)==0))return tools(p,wood,rocks>=3);
-        if(!stone || (f==null && count(p,FURNACE)==0 && rocks<8))return request("stone","stone for pick and furnace");
+        if(!stone || (needsFurnace && rocks<8 && (bag.plain(RAW_IRON)>0 || needsFuel(p))))return request("stone","stone for pick and furnace");
         // Keep enough boards to set up a workbench at the ore seam. A new
         // table can cost four planks that would otherwise be counted as fuel.
         int reserve=count(p,CRAFTING_TABLE)>0 ? 0 : 4;

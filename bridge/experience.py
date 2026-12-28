@@ -147,7 +147,14 @@ def observe(obs, folder):
                 ranked[key] = (priority, example)
 
     result = []
-    for _, example in sorted(reversed(list(ranked.values())), key=lambda pair: pair[0], reverse=True):
+    # Rank only after deduplication, so a later failed retry can supersede
+    # a success. Keep local repeat warnings, then prefer verified recoveries
+    # from either companion over equally relevant unsuccessful experiments.
+    def relevance(pair):
+        (matching, near, own), example = pair
+        return matching, near, 'failures' in example, example.get('retry') == 'succeeded', own
+
+    for _, example in sorted(reversed(list(ranked.values())), key=relevance, reverse=True):
         if len(json.dumps(result + [example])) <= 1200:
             result.append(example)
         if len(result) == 3:

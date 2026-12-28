@@ -1,0 +1,195 @@
+{
+  "seed": 42,
+  "site": "world -32 71 0",
+  "ticks": 30000,
+  "run": "homes-ySh8G3",
+  "timing": {
+    "fastTicks": 26104,
+    "rateChanges": 83,
+    "targetTPS": 200,
+    "normalTicks": 3890,
+    "elapsedSeconds": 327.017610569,
+    "effectiveTPS": 91.7
+  },
+  "difficulty": "NORMAL",
+  "stopReason": "budget",
+  "opus": {
+    "Alder": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 19,
+      "acceptedPlans": 3,
+      "errors": 0,
+      "sharedLegs": 0
+    },
+    "Willow": {
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "confirmedResponses": 25,
+      "acceptedPlans": 7,
+      "errors": 0,
+      "sharedLegs": 3
+    }
+  },
+  "rockLimit": 320,
+  "proximity": {
+    "pairedSamples": 150,
+    "within12Blocks": 84
+  },
+  "milestones": {
+    "Alder stone or better": 4360,
+    "Willow stone or better": 4180
+  },
+  "Alder": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 103.6,
+    "minSampledY": 61,
+    "sampledReturnTick": null,
+    "tablesCrafted": 5,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "COOKED_CHICKEN": 1,
+      "FEATHER": 2,
+      "STICK": 3,
+      "STONE_AXE": 1,
+      "STONE_PICKAXE": 2,
+      "STONE_SHOVEL": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "BIRCH_PLANKS": 6,
+      "OAK_PLANKS": 24,
+      "TORCH": 6
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 33,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -23 63 16",
+      "rock world -20 63 28",
+      "rock world -25 63 23",
+      "rock world -25 63 33",
+      "rock world -25 63 15",
+      "rock world -24 63 15",
+      "rock world -33 63 37",
+      "rock world -51 63 34",
+      "rock world -57 64 32"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {
+          "food": 9400,
+          "fourTorches": 9600,
+          "twelveBelowStart": 25600,
+          "sparePick": 26000,
+          "backNearStartingElevation": 26800
+        },
+        "longestSamePositionTicks": 10400,
+        "dryCaveDepartures": 0,
+        "confirmedDryCaveExits": 0,
+        "retracedLegs": 0,
+        "caveArrivals": 0,
+        "localTorchPlacements": 2,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 3
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -51 68 28",
+      "lastActivity": "walking to -51.0,67.0,28.0 logs=22 mined=34 need=iron placed TORCH",
+      "sampledActivities": {
+        "job": 1,
+        "work": 55,
+        "blocked": 5,
+        "meal": 14,
+        "night": 66,
+        "errand": 9
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 5,
+      "repeatFailures": {},
+      "dryMiningReviews": 0
+    }
+  },
+  "Willow": {
+    "armor": [
+      "AIR",
+      "AIR",
+      "AIR",
+      "AIR"
+    ],
+    "hitLimit": false,
+    "maxSampledDistance": 90.0,
+    "minSampledY": 61,
+    "sampledReturnTick": null,
+    "tablesCrafted": 2,
+    "tablesBroken": 1,
+    "fullIron": false,
+    "inventory": {
+      "COOKED_CHICKEN": 1,
+      "FEATHER": 2,
+      "ROTTEN_FLESH": 2,
+      "STICK": 3,
+      "STONE_PICKAXE": 1,
+      "STONE_SWORD": 1,
+      "WOODEN_PICKAXE": 1,
+      "COBBLESTONE": 33,
+      "DARK_OAK_PLANKS": 28
+    },
+    "offhand": "AIR",
+    "stoneHarvests": 42,
+    "ironOreBroken": 0,
+    "scouting": [
+      "rock world -16 64 2",
+      "rock world -1 64 -16",
+      "rock world -24 63 29",
+      "rock world -20 63 33",
+      "rock world -25 63 25",
+      "rock world -24 63 15",
+      "rock world -47 63 33",
+      "rock world -25 63 16"
+    ],
+    "observations": {
+      "expedition": {
+        "firstSampleTicks": {},
+        "longestSamePositionTicks": 12400,
+        "dryCaveDepartures": 0,
+        "confirmedDryCaveExits": 0,
+        "retracedLegs": 6,
+        "caveArrivals": 0,
+        "localTorchPlacements": 0,
+        "nightTorchPlacements": 0,
+        "deathReports": 0,
+        "routeChanges": 1
+      },
+      "lastTick": 29800,
+      "lastPosition": "world -50 78 87",
+      "lastActivity": "cooking CHICKEN",
+      "sampledActivities": {
+        "job": 1,
+        "work": 57,
+        "blocked": 4,
+        "meal": 14,
+        "errand": 9,
+        "night": 64,
+        "defense": 1
+      },
+      "minimumSampledHealth": 20.0,
+      "minimumSampledFood": 20,
+      "bestRemainingIronCost": 33,
+      "blockedEvents": 6,
+      "repeatFailures": {},
+      "dryMiningReviews": 0
+    }
+  }
+}

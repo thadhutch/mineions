@@ -169,20 +169,33 @@ final class FieldNotes {
     private boolean confirmed(Player p,SpatialMemory.Site s){
         if(s.kind().equals("waypoint"))return true;
         if(s.kind().equals("surface"))return Work.openGround(p.getLocation().getBlock());
+        Block b=observedBlock(p,s);
+        return b!=null && visible(p,b);
+    }
+    private Block observedBlock(Player p,SpatialMemory.Site s){
         String[] parts=s.evidence().split(" ");
-        if(parts.length!=4)return false;
+        if(parts.length!=4)return null;
         try{
             int x=Integer.parseInt(parts[1]),y=Integer.parseInt(parts[2]),z=Integer.parseInt(parts[3]);
             if(Math.abs((long)x-s.x())>4 || Math.abs((long)y-s.y())>3 || Math.abs((long)z-s.z())>4 ||
-                    !p.getWorld().isChunkLoaded(x>>4,z>>4))return false;
+                    !p.getWorld().isChunkLoaded(x>>4,z>>4))return null;
             Block b=p.getWorld().getBlockAt(x,y,z);
-            return visible(p,b) && parts[0].equals(b.getType().name()) && s.kind().equals(kind(b.getType()));
-        }catch(NumberFormatException bad){return false;}
+            return parts[0].equals(b.getType().name()) && s.kind().equals(kind(b.getType()))?b:null;
+        }catch(NumberFormatException bad){return null;}
+    }
+    List<Block> nearbyIron(Player p){
+        Block b=p.getLocation().getBlock();
+        return sites.nearby(world(p),b.getX(),b.getY(),b.getZ(),"iron",12).stream()
+            .filter(s->local(p,s)).map(s->observedBlock(p,s)).filter(Objects::nonNull).distinct().toList();
     }
     String visit(Player p,Work w,String id){
         var s=sites.find(world(p),id);
         if(!eligible(s))return "Landmark expired or temporarily unavailable";
         Block goal=p.getLocation().getBlock();
+        // An ore sighting may have been made from a ledge that no longer
+        // connects. A new safe viewpoint with a verified sightline suffices.
+        if(s.kind().equals("iron") && Work.safe(goal) && confirmed(p,s))
+            return "Reached iron at "+plugin.coords(goal.getLocation());
         if(distanceSquared(goal,s)!=0)
             return paths.walk(p,w,s,local(p,s))?null:"No safe walking route to "+s.kind();
         if(Work.safe(goal) && confirmed(p,s))return "Reached "+s.kind()+" at "+plugin.coords(goal.getLocation());

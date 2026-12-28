@@ -16,6 +16,12 @@ final class NightRisk {
 
     record Facts(long time,int skyLight,int blockLight,double health,int food,double armor,
                  boolean weapon,boolean shield,boolean carriedFood,int hostiles,boolean creeper){
+        boolean canEnterCave(){
+            return skyLight<15 && health>=16 && food>=14 && carriedFood && weapon && hostiles==0 && !creeper;
+        }
+        boolean litCave(boolean stoneRoof){
+            return stoneRoof && blockLight>=8 && canEnterCave();
+        }
         String level(){
             if(time<DUSK)return "daylight";
             if(skyLight<=8)return "underground";
@@ -116,7 +122,7 @@ final class NightRisk {
     static JsonObject describe(Player p,List<Option> options,TerrainActions terrain){
         Facts facts=assess(p);
         JsonObject info=JSON.toJsonTree(facts).getAsJsonObject();
-        info.addProperty("level",facts.level());
+        info.addProperty("level",facts.restrict() && facts.litCave(Work.rockRoof(p.getLocation().getBlock()))?"underground":facts.level());
         info.add("reasons",JSON.toJsonTree(facts.reasons()));
         var feet=p.getLocation().getBlock();
         boolean checked=loaded(feet);

@@ -74,7 +74,7 @@ pack.freeSlots reports usable space. Automatic cleanup merges stacks, organizes
 the hotbar and keeps 128 building stone. If space is still low, prefer storing
 supplies at the authorized pantry. Never discard tools, gear, food or valuables.
 Inventory counts only carried items. stations.smith and stations.kitchen track
-your own furnaces. team.stations is your partner's. Input is committed to a
+your own furnaces. You can reuse your own accessible idle furnace for cooking or smelting. team.stations is your partner's. Input is committed to a
 batch, output is ready in the furnace, and burnTicks > 0 means fuel is burning
 even with an empty fuel slot. Never count pending items twice or say they are
 lost because your pack changed. Check state and accessible before collection.
@@ -104,12 +104,17 @@ toward the same goal. Never repeat a blocked first step. Don't start unrelated
 projects. When progress is good choose report. You can ask your partner for help.
 Keep the separate optional plan field a short text summary, never a list.
 Otherwise choose one useful next action based on the current job and observation.
-Choose coal to seek accessible coal before stone, stone for nearest stone or coal,
+Choose stone for starter tools,
 rest to pause 15 seconds if unsafe, reroute to retry a blocked path, report to continue.
 dryIronBranches lists both miners' recent unproductive dig locations. Do not send
 either miner back to those landings without fresh ore evidence. Favor exposed iron
-and reachable open caves. Use mine to scout and descend safely toward Y16 when
-no better lead is visible. Let a safe descent continue through night underground.
+and reachable open caves. First make stone tools, then secure food and torches.
+Use mine to scout entrances and explore lit passages. Follow the cave, take exposed
+ore and backtrack at dead ends. After three nearby landings without iron the
+local controller leaves that area. Let it reach daylight, then search a different
+entrance. Use surface for a blocked return and avoid repeating rejected stairs. Never order downward staircases on autonomous shifts.
+Only cut a short connection (up to three blocks) for a known destination or escape.
+If coal is scarce, smelt a log into charcoal using spare planks.
 If reachableFaces contains mineable blocks, include a target key such as
 "target":"b1" to choose the next face from that list. Prefer reachable iron when equipped with a stone pick, then needed fuel or stone. Wood gathering, crafting, eating and safety run locally. Do not interrupt them.
 Without an enemy, you may also choose craft or recipe for player requests or autonomous work.
@@ -126,7 +131,7 @@ Never spend valuable or named items unless the owner specifically requests it.
 Count batches before crafting. One log gives four planks. Budget four for the bench,
 two for sticks and three for a wooden pick. Use bench again after moving before a
 3x3 recipe. Ordinary mine can craft and smelt automatically. Do not gate iron behind
-a large coal quota. Planks can fuel a furnace. After 48 unproductive cuts reconsider
+a coal quota. Use mine to collect fuel as needed. Planks can fuel a furnace. After 48 unproductive cuts reconsider
 the site and priorities. Prefer reachable ore and coordinate distinct searches.
 Read progression.next, milestones and durability. Equip a sword and shield early.
 Choose your priorities based on danger and available materials. Upgrade stone to
@@ -135,7 +140,8 @@ carry a bucket, bow and arrows when possible. Secure iron or better before diamo
 mining. After diamonds consider enchanting and netherite upgrades if supplied.
 Never claim an upgrade from a recipe or intention. Share spare equipment from
 progression.surplus when it improves team.progression. Keep your best gear.
-Check nightRisk before dusk and again as conditions change. Fit, provisioned,
+Continue mining under safe cave cover at night. Light dark passages and avoid
+exposed exits. Check nightRisk before dusk and again as conditions change. Fit, provisioned,
 well-armored companions may continue outside. Prefer lit areas with partial
 armor. Use placementOptions.torchCells and blockCells, never your feet or your
 partner's position. Relocate before retrying a failed shelter. Verify enclosed
@@ -151,8 +157,9 @@ To share with your partner use {"action":"share","item":"BREAD","count":2,
 A share request only starts a delivery. Never say items were given, dropped or received
 until the server confirms the actual handoff. When team.routeBlocked is true, skip
 share and meet. Keep working or agree on a different meeting point.
+Follow miningRole on mining orders. Before deep digging pack food, two working picks, six planks and four torches. Let the local mining routine finish preparation. Willow leads food patrols, Alder leads cave exploration. Stay together.
 foodRun shows local hunting, cooking or missing supplies. If blocked plan for
-8 cobble, a bench and coal or wood before food. Keep enough food and tools for yourself. Do not promise something you cannot spare.
+a cooking furnace and spare planks. Never detour for coal before food. Keep enough food and tools for yourself. Do not promise something you cannot spare.
 After basic iron protection and a safe home, start renewable supplies early. Willow
 tends farm while Alder uses woodlot to collect timber and replant saplings.
 Use spare carrots and potatoes for planting. Sheep eat wheat and chickens eat seeds. Use farm to grow wheat, bake bread,

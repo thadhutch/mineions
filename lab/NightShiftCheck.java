@@ -34,6 +34,12 @@ public final class NightShiftCheck {
         check(new NightRisk.Facts(15000,15,12,20,20,15,true,true,true,1,true).restrict(),"creeper");
         check(new NightRisk.Facts(15000,15,12,10,20,15,true,true,true,0,false).restrict(),"injured");
         check(!new NightRisk.Facts(15000,0,0,20,20,0,false,false,false,0,false).restrict(),"night underground");
+        var lip=new NightRisk.Facts(15000,12,8,20,20,0,true,false,true,0,false);
+        check(lip.litCave(true) && !lip.litCave(false),"torchlight needs rock cover");
+        check(!new NightRisk.Facts(15000,15,14,20,20,0,true,false,true,0,false).canEnterCave(),"open sky");
+        check(!new NightRisk.Facts(15000,12,8,13,20,0,true,false,true,0,false).canEnterCave(),"recover first");
+        check(!new NightRisk.Facts(15000,12,8,20,20,0,true,false,false,0,false).canEnterCave(),"no meal");
+        check(!new NightRisk.Facts(15000,12,8,20,20,0,true,false,true,1,false).canEnterCave(),"hostile");
         var craft=step("craft");
         var site=new NightRisk.Option(new int[]{1,88,2},true,4,false);
         var options=List.of(site);

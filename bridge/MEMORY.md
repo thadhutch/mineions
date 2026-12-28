@@ -17,6 +17,9 @@ other kinds of memory help with decisions that need coordinates or evidence.
   blocker avoids the ambiguity of similarity search over chat. A successful
   retry is evidence of a sequence, with no guarantee of causation. Partners
   can learn from each other's attempts. Landmark IDs stay private.
+  When examples match equally well on blocker and location, repeated failures
+  come first, followed by successful recoveries from either companion. A newer
+  failed retry of the same sequence can supersede a previous success.
 
 ## A decision in a cave
 
@@ -27,6 +30,11 @@ plank recipe for the wood she has found. She may also ask Alder for supplies.
 Opus chooses the sequence using the current inventory, nearby terrain, planner,
 up to eight landmarks and up to three matching experiences. The existing
 combat controller retains priority. No extra model calls are scheduled.
+
+If an inserted prerequisite fails three times in a row, the server drops
+the remaining detour and resumes the saved steps. The failure stays in the
+outcome history. This limit does not discard an original objective. Visits
+and physical actions keep their existing immediate failure handling.
 
 A visit step takes the form `{"action":"visit","site":"<id from landmarks>"}`.
 Only server-issued IDs resolve. The server validates world, availability,

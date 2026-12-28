@@ -54,6 +54,20 @@ class ExperienceTests(unittest.TestCase):
         self.assertEqual(self.observe(event(11), event(12, STICK, True), event(13, ok=True)), self.observe(event(11)))
         self.assertEqual(len(self.observe()), 1)
 
+    def test_verified_partner_recovery_survives_three_example_limit(self):
+        self.observe(event(1), event(2, STICK, True), event(3, ok=True), name='Willow')
+        failures = [event(1)]
+        for i in range(1, 4):
+            failures.extend([event(2*i, dict(action='wood', count=i), True), event(2*i+1)])
+        examples = self.observe(*failures)
+        self.assertEqual(len(examples), 3)
+        self.assertEqual(examples[0]['failures'], 4)
+        self.assertEqual(examples[1]['bot'], 'Willow')
+        self.assertEqual(examples[1]['retry'], 'succeeded')
+        # The exact same approach later failed for Willow.
+        self.observe(event(4), event(5, STICK, True), event(6), name='Willow')
+        self.assertFalse(any(e.get('retry') == 'succeeded' for e in self.observe()))
+
     def test_visit_ids_are_private(self):
         self.assertTrue(self.observe(event(1), event(2, VISIT, True), event(3, ok=True)))
         self.assertEqual(self.observe(name='Willow'), [])

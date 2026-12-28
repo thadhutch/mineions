@@ -197,6 +197,23 @@ final class Planner {
         }
         return list;
     }
+    // Local mining makes torches as soon as fuel arrives. Waiting for a
+    // stockpile before resuming mine can therefore keep consuming the target.
+    // Leave explicit orders and batches that spend or deliver coal intact.
+    static void skipCoalQuota(List<JsonObject> next,boolean auto){
+        if(!auto || next.isEmpty() || !next.getLast().get("action").getAsString().equals("mine"))return;
+        for(int i=next.size()-2;i>=0;i--){
+            String a=next.get(i).get("action").getAsString();
+            if(a.equals("coal"))next.remove(i);
+            // The mining controller restocks torches with either coal or charcoal.
+            else if(a.equals("craft") && i>0 && next.get(i).has("recipe") &&
+                    Set.of("torch","minecraft:torch").contains(next.get(i).get("recipe").getAsString()) &&
+                    next.get(i-1).get("action").getAsString().equals("coal")){
+                next.remove(i);
+                next.remove(--i);
+            }else if(!a.equals("stone") && !a.equals("iron"))break;
+        }
+    }
     boolean accept(JsonObject q,boolean auto){
         if(auto && !night.paused() && (executing()||!plugin.current(name).equals("mine")))return false;
         try{
@@ -205,6 +222,12 @@ final class Planner {
             var next=validate(q.getAsJsonArray("steps"),8);
             if(next.isEmpty())return false;
             if(auto && night.paused())return night.accept(mode,next);
+            skipCoalQuota(next,auto);
+            if(auto)for(var step:next){
+                String a=step.get("action").getAsString();
+                if(!IronSurvey.allowedDig(a,step.has("vertical")?step.get("vertical").getAsString():"",
+                        step.has("length")?step.get("length").getAsInt():0))return false;
+            }
             for(var step:next)if(step.has("site") && !notes.allowed(plugin.bot(name),step.get("site").getAsString()))return false;
             boolean insert=mode.equals("insert");
             // Models sometimes include the interrupted step again after their
@@ -256,9 +279,20 @@ final class Planner {
         String location=bot==null?"offline":plugin.coords(bot.getLocation());
         blocked=action()+" at "+location+": "+reason;
         // A failed detour must not trap the original task if Opus is offline.
-        if(PhysicalActions.known(action()))discardBatch();
-        else if(action().equals("visit"))notes.avoid(steps.removeFirst().get("site").getAsString());
         plugin.getLogger().info(name+" blocked "+blocked);
+        if(PhysicalActions.known(action())){
+            discardBatch();
+            failures=0;
+        }else if(action().equals("visit")){
+            notes.avoid(steps.removeFirst().get("site").getAsString());
+            failures=0;
+        }else if(resumeCount>0 && steps.size()>resumeCount && failures>=3){
+            // Keep the failure receipt, but don't penalize the interrupted step.
+            result="Abandoned detour after three failures: "+blocked;
+            discardBatch();
+            blocked="";
+            retry=failures=0;
+        }
         save();
     }
     void errand(String job,boolean success,String message){
@@ -293,9 +327,16 @@ final class Planner {
         if(running.isEmpty()||!w.ready(p))return false;
         return stalled(p,w);
     }
+    private int aimless;
     private boolean stalled(Player p,Work w){
         String mark=w.progressMark()+":"+Arrays.hashCode(p.getInventory().getStorageContents());
-        if(!mark.equals(progress)){progress=mark;idle=0;visited.clear();}
+        if(!mark.equals(progress)){progress=mark;idle=aimless=0;visited.clear();}
+        // Moving in circles should not buy unlimited time on a mining step.
+        if(mining() && !w.smelting() && ++aimless>=180){
+            aimless=0;
+            if(w.oreTarget().equals("iron"))w.dryBranch(p);
+            return true;
+        }
         int limit=Set.of("visit","surface","wood","mine").contains(action())?NavigationGraph.MAX_STEPS*2:128;
         if(visited.size()<limit && visited.add(plugin.coords(p.getLocation())))idle=0;
         return ++idle>=60;
@@ -376,7 +417,7 @@ final class Planner {
         if(stalled(p,w)){
             if(mining())w.blockedMining(p);
             w.changeRoute();
-            fail("no progress for 15 active seconds. "+w.status());
+            fail("no productive progress; changing route. "+w.status());
             return;
         }
         if(a.equals("food")){

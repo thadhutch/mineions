@@ -145,7 +145,7 @@ final class ItemActions {
         if(recipe==null)return "No matching "+(cooking?"food":"smelting")+" recipe for "+type;
         PlayerInventory bag=p.getInventory();
         Gear gear=cooking?kitchen:w.gear;
-        Furnace f=gear.furnace(p);
+        Furnace f=cooking?gear.cookingStation(p):gear.smeltingStation(p,type,recipe.getResult().getType());
         if(f==null){
             Location old=plugin.getConfig().getLocation((cooking?"kitchen.":"smith.")+name);
             if(loaded || old!=null && (!old.isWorldLoaded() || old.getWorld()!=p.getWorld()
