@@ -15,6 +15,10 @@ Alder and Willow join your Paper server as two players with their own inventorie
 
 Claude Code helps them choose what to do next. The Java plugin handles movement, crafting and combat between decisions. You can check on both companions from a local map or look through their eyes as they explore.
 
+[![Alder’s first-person cave view with Willow ahead, a pickaxe in hand and the camp journal alongside](docs/cave.png)](docs/dashboard.md)
+
+*Watch Alder* in the [local dashboard](docs/dashboard.md). This screenshot uses a staged cave and sample journal entries to keep private worlds and chat out of the demo.
+
 ## Try it offline
 
 Run a first-night rehearsal with Node.js 22.13 or newer.
