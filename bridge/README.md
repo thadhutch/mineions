@@ -1,11 +1,24 @@
 # In-game companions
 
-On this Mac, run `source .env.local.sh` from the checkout before Docker commands.
-The live server uses the dedicated Colima profile. Keep online mode and allowlisting on.
-After login run `python3 bridge/start.py` once per macOS login session.
-It runs a local worker under launchd. Stop it with
-`launchctl remove local.mineions.brain`. Its log is `runtime/brain.log`.
-It uses the signed-in Claude Code CLI. Never put credentials in the server folder.
+## Install on macOS
+
+[Start the server](../docs/server.md) and join once with the allowlisted Java
+profile. Use the same Docker context throughout. You also need Python 3.11,
+an authenticated GitHub CLI and a signed-in Claude Code CLI.
+
+1. Stop Paper with `docker compose down` and back up the entire `data/` directory.
+2. Run `sh bridge/build.sh` to compile against the initialized server libraries.
+3. Run `python3 lab/pair.py` to [test the pinned plugins](../docs/experiments.md#server-side-companions-without-extra-player-accounts)
+   in an isolated world. Use the resulting `runtime/pair-*` directory below.
+4. Run `python3 bridge/install.py runtime/pair-XXXX/plugins JavaName`, replacing
+   the example directory and profile name. Keep the generated owner config private.
+5. Start Paper with `docker compose up -d`. Run `python3 bridge/start.py` once
+   per macOS login session to start the local worker. Keep credentials outside
+   the server folder.
+
+The worker logs to `runtime/brain.log`. Stop it with
+`launchctl remove local.mineions.brain`. Read the usage notes below before
+issuing orders.
 
 ## Play
 

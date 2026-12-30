@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 112" width="1440" height="448" shape-rendering="crispEdges">
+<title>Mineions · Alder and Willow at camp</title>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#101631"/><stop offset=".43" stop-color="#394076"/><stop offset=".72" stop-color="#bd6983"/><stop offset="1" stop-color="#ffbb76"/>
+  </linearGradient>
+  <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#92749b"/><stop offset="1" stop-color="#243660"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#ffae43" stop-opacity=".75"/><stop offset="1" stop-color="#fe6332" stop-opacity="0"/></radialGradient>
+  <path id="fir" d="M-2 0v-8h-13v-4h4v-4h3v-4h-4v-4h4v-5h3v-4h-3v-4h4v-6h2v-6h4v6h2v6h4v4H5v4h3v5h4v4H8v4h3v4h4v4H2v8z"/>
+  <g id="grove"><use xlink:href="#fir" transform="scale(.7)"/><use xlink:href="#fir" x="14"/><use xlink:href="#fir" transform="translate(25) scale(.55)"/></g>
+  <path id="star" fill="#fff2c5" d="M0 -2h1v2h2v1H1v2H0V1h-2V0h2z"/>
+  <g id="traveler">
+    <path fill="#151629" d="M-6 0v-15h1v-9h11v11h1v9H5v4z"/>
+    <path fill="#54405a" d="M-5 -7h9v5H1v-3h-2v3h-4z"/>
+    <path fill="currentColor" d="M-5 -15H5v8H-5zM-5 -23H5v6H-5z"/>
+    <path fill="#f9ab72" d="M-1 -21h6v5h-6zM4 -10h2v3H4z"/>
+    <path fill="#342237" d="M2 -20h1v2H2z"/>
+    <path fill="#ffdf95" d="M-2 -15h8v2h-8zM4 -12h1v2H4z"/>
+    <path fill="#864538" d="M-7 -14h5v8h-5z"/><path fill="#ce7850" d="M-7 -13h5v2h-5z"/>
+  </g>
+  <path id="word" fill-rule="evenodd" d="M0 7V0h1v1h1v1h1V1h1V0h1v7H4V3H3v1H2V3H1v4z M7 0h3v1H9v5h1v1H7V6h1V1H7z M12 7V0h1v1h1v1h1v2h1V0h1v7h-1V6h-1V5h-1V3h-1v4z M19 0h5v1h-4v2h3v1h-3v2h4v1h-5z M26 0h3v1h-1v5h1v1h-3V6h1V1h-1z M32 0h3v1h1v5h-1v1h-3V6h-1V1h1z M32 1v5h3V1z M38 7V0h1v1h1v1h1v2h1V0h1v7h-1V6h-1V5h-1V3h-1v4z M46 0h4v1h-4v2h3v1h1v2h-1v1h-4V6h4V4h-3V3h-1V1h1z"/>
+</defs>
+<style>
+@media (prefers-reduced-motion:no-preference){
+ .spark{animation:rise 2.8s steps(8) infinite}.late{animation-delay:-1.4s}
+ .glow{animation:gleam 2s steps(4) infinite alternate}
+ @keyframes rise{to{transform:translate(4px,-17px);opacity:0}}
+ @keyframes gleam{to{opacity:.45}}
+}
+</style>
+<rect width="360" height="112" fill="url(#sky)"/>
+<path fill="#ffdfaa" d="M43 14h10v3h3v10h-3v3H43v-3h-3V17h3z"/>
+<g class="glow"><use xlink:href="#star" x="85" y="17"/><use xlink:href="#star" x="259" y="9"/><use xlink:href="#star" x="300" y="32"/><use xlink:href="#star" x="137" y="10"/></g>
+<path stroke="#fceed6" d="M17 9h1m46 24h1m31 -25h1m15 36h1m40 -32h1m48 -5h1m31 6h1m38 25h1m18 -28h1m32 9h1m15 -12h1M74 45h1m204 -22h1M29 34h1"/>
+<path fill="#ee9a98" opacity=".55" d="M36 53h28v-3h17v3h15v2H36zM232 51h27v-3h21v3h21v2h-69z"/>
+<path fill="#594b79" d="M0 70V48h43v6h13v6h24v-4h11v-6h10v5h9v6h12v4h23v5h51v-5h20v-5h11v-6h13v5h9v5h23V51h51v19z"/>
+<rect y="70" width="360" height="42" fill="url(#lake)"/>
+<path stroke="#ec9e98" d="M95 72h44m4 3h14m43 -3h32m-8 5h25M80 82h46m-17 4h26m87 0h39M133 79h10"/>
+<g fill="#25305a"><use xlink:href="#grove" transform="translate(55 73) scale(.65)"/><use xlink:href="#grove" transform="translate(93 73) scale(.47)"/><use xlink:href="#grove" transform="translate(249 73) scale(.43)"/><use xlink:href="#grove" transform="translate(296 73) scale(.85)"/></g>
+<g fill="#14243d"><use xlink:href="#grove" transform="translate(15 89) scale(1.45)"/><use xlink:href="#grove" transform="translate(72 85) scale(.7)"/><use xlink:href="#grove" transform="translate(310 89) scale(1.4)"/>
+<path d="M0 99V71h68v5h24v3h11v2H65v11h226v-9h-26v-3h27V70h68v29z"/></g>
+<g transform="translate(105 20) scale(3)"><use xlink:href="#word" y="1" stroke="#171932" stroke-width=".9"/><use xlink:href="#word" y=".65" fill="#cb7755"/><use xlink:href="#word" fill="#fff1c7"/></g>
+<path fill="#10192b" d="M0 112V79h40v9h40v5h44v-5h20v-3h65v3h24v6h51v-8h37v-7h39v33z"/>
+<path fill="#38716b" d="M83 93h41v-5h20v-3h65v3h24v6h47v2h-58v-4h-85v4H83z"/>
+<g fill="#0b1527"><use xlink:href="#fir" transform="translate(6 103) scale(2.1)"/><use xlink:href="#fir" transform="translate(57 103) scale(1.08)"/><use xlink:href="#fir" transform="translate(349 102) scale(1.95)"/><use xlink:href="#fir" transform="translate(294 105) scale(1.15)"/></g>
+<ellipse cx="180" cy="91" rx="45" ry="11" fill="url(#light)"/>
+<circle class="glow" fill="url(#light)" cx="180" cy="82" r="27"/>
+<use xlink:href="#traveler" color="#ce5935" transform="translate(160 91)"/>
+<use xlink:href="#traveler" color="#35978c" transform="translate(200 91) scale(-1 1)"/>
+<path fill="#843e30" d="M171 89h18v4h-18z"/><path fill="#ff6c26" d="M174 89v-8h3v3h2V73h2v4h2v6h2v-3h2v9z"/>
+<path fill="#fff08a" d="M177 89v-4h3v-5h1v4h2v5z"/>
+<g fill="#ffca62"><path class="spark" d="M176 77h2v2h-2z"/><path class="spark late" d="M184 74h1v2h-1z"/></g>
+<path stroke="#32706b" stroke-width="2" d="M39 95h7m30 6h15m17 -2h6m118 4h7m14 -4h9m51 -5h8M128 105h8m151 -1h5"/>
+</svg>
