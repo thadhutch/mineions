@@ -52,6 +52,12 @@ Press **T** in Java Edition and enter one line at a time as the configured owner
 | `/mineions status` | Check location, health, hunger and orders. |
 | `/mineions stop` | Cancel work for both. They can still evade danger. |
 
+## Follow the crew underground
+
+[![The dashboard’s 3D cave cutaway showing Alder and Willow at Y 12, with torchlit passages branching above and below them](docs/cave-system.png)](docs/cave-system.png)
+
+In the [dashboard](docs/dashboard.md), select **Caves** and scroll out to see how the tunnels connect. Choose **Follow Alder** or **Follow Willow** to keep a companion in view as they change depth. This demo uses staged terrain and movement trails.
+
 ## From the workshop
 
 <p>
